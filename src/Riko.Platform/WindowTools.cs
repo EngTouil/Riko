@@ -16,6 +16,17 @@ public static class WindowTools
     public static void Place(IntPtr self, int x, int y, int width, int height) =>
         SetWindowPos(self, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
+    /// <summary>
+    /// Only moves the window (no resize, no change in stacking): the cheap call for every frame
+    /// of a flight. <see cref="Place"/> is for size changes, <see cref="StayOnTop"/> keeps it on top.
+    /// </summary>
+    public static void Move(IntPtr self, int x, int y) =>
+        SetWindowPos(self, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+
+    /// <summary>Puts the window back above other always-on-top windows (like the taskbar after a click).</summary>
+    public static void StayOnTop(IntPtr self) =>
+        SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+
     /// <summary>The window's DPI (96 = 100% scaling).</summary>
     public static int Dpi(IntPtr self)
     {

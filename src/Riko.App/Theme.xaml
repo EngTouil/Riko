@@ -285,13 +285,12 @@
                             <Grid Grid.Column="1" Width="44" Height="26" VerticalAlignment="Center">
                                 <Border CornerRadius="13" Background="{StaticResource ToggleOff}" />
                                 <Border x:Name="On" CornerRadius="13" Background="{StaticResource Accent}" Opacity="0" />
-                                <Ellipse x:Name="Thumb" Width="20" Height="20" Fill="White"
-                                         HorizontalAlignment="Left" Margin="3,0,0,0">
-                                    <Ellipse.RenderTransform><TranslateTransform X="0" /></Ellipse.RenderTransform>
-                                    <Ellipse.Effect>
-                                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.18" Color="#000000" />
-                                    </Ellipse.Effect>
-                                </Ellipse>
+                                <!-- The knob and its soft shadow (a plain circle: much cheaper than a shadow effect) -->
+                                <Grid x:Name="Thumb" Width="21" Height="21" HorizontalAlignment="Left" Margin="3,1,0,0">
+                                    <Grid.RenderTransform><TranslateTransform X="0" /></Grid.RenderTransform>
+                                    <Ellipse Fill="#24000000" Margin="0,1,0,0" />
+                                    <Ellipse Fill="White" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                </Grid>
                             </Grid>
                         </Grid>
                     </Grid>
@@ -453,11 +452,8 @@
                 <ControlTemplate TargetType="Thumb">
                     <Grid x:Name="Root" Width="22" Height="22" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                        <Ellipse Fill="White">
-                            <Ellipse.Effect>
-                                <DropShadowEffect BlurRadius="5" ShadowDepth="1" Opacity="0.22" Color="#000000" />
-                            </Ellipse.Effect>
-                        </Ellipse>
+                        <Ellipse Fill="#2A000000" Margin="0,1.5,0,-1.5" />
+                        <Ellipse Fill="White" />
                     </Grid>
                     <ControlTemplate.Triggers>
                     <Trigger Property="IsDragging" Value="True">

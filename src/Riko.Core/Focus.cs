@@ -6,8 +6,6 @@ public sealed record FocusPreset(string Name, int FocusMinutes, int BreakMinutes
     public static readonly FocusPreset Long = new("Long", 50, 10);
     public static readonly FocusPreset Deep = new("Deep", 90, 15);
     public static readonly FocusPreset[] All = { Short, Long, Deep };
-
-    public string Label => $"{Name}: {FocusMinutes} min focus, {BreakMinutes} min break";
 }
 
 public enum FocusPhase { Off, Focus, Break }

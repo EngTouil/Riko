@@ -73,6 +73,7 @@ public partial class App : Application
         }
         bird.Landed += FirstLanding;
         bird.Show();
+        SpriteAssets.WarmUpWhenIdle();
 
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, () => _bird, () => _flock.Friend);
         _main = main;
@@ -127,11 +128,35 @@ public partial class App : Application
     private void ApplySettings(RikoSettings changed)
     {
         changed.FirstRunDone = _settings.FirstRunDone;
+        bool startupChanged = changed.StartWithWindows != _settings.StartWithWindows;
         _settings = changed;
-        SaveSettings();
-        if (_settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
+        // Changes apply right away; the file is written once things settle (dragging the volume
+        // slider used to write settings.json and the registry dozens of times a second).
+        SaveSoon();
+        if (startupChanged && _settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
         RikoSounds.Apply(_settings);
         _bird?.ApplySettings(_settings.Clone());
+    }
+
+    private DispatcherTimer? _saveTimer;
+
+    private void SaveSoon()
+    {
+        if (_saveTimer is null)
+        {
+            _saveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(0.6) };
+            _saveTimer.Tick += (_, _) => FlushSettings();
+        }
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    /// <summary>Writes settings now if a save is waiting (also on quit).</summary>
+    private void FlushSettings()
+    {
+        if (_saveTimer is not { IsEnabled: true }) return;
+        _saveTimer.Stop();
+        SaveSettings();
     }
 
     private void SaveSettings()
@@ -303,6 +328,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        FlushSettings();
         if (_main is not null) _main.AllowClose = true;
         if (_ownsMutex)
         {

@@ -13,15 +13,24 @@
         FontSize="14"
         UseLayoutRounding="True">
 
-    <Border x:Name="Root" Margin="24,20,24,32" CornerRadius="22" Background="{StaticResource Cream}"
-            RenderTransformOrigin="0.5,0.5">
-        <Border.RenderTransform>
+    <!-- Root: animated as a whole when the window opens and closes. -->
+    <Grid x:Name="Root" Margin="24,20,24,32" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
             <ScaleTransform />
-        </Border.RenderTransform>
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#4A3A2A" />
-        </Border.Effect>
+        </Grid.RenderTransform>
 
+        <!-- The soft shadow is its own layer, drawn once and kept as a picture (BitmapCache).
+             Before, the shadow wrapped all the content, so every little change inside redrew the whole window. -->
+        <Border CornerRadius="22" Background="{StaticResource Cream}" IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#4A3A2A" />
+            </Border.Effect>
+            <Border.CacheMode>
+                <BitmapCache SnapsToDevicePixels="True" />
+            </Border.CacheMode>
+        </Border>
+
+        <Border CornerRadius="22" Background="{StaticResource Cream}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -70,5 +79,6 @@
                 <local:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
             </Grid>
         </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

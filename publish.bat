@@ -1,7 +1,7 @@
 @echo off
 rem Builds the release:
 rem   publish\Riko.exe                 one file with everything inside (send it, or run it directly)
-rem   publish\RikoSetup-1.0.0.exe      the installer (Start menu, optional desktop shortcut, uninstall)
+rem   publish\RikoSetup-1.0.1.exe      the installer (Start menu, optional desktop shortcut, uninstall)
 rem The installer needs Inno Setup 6 or 7 (free): https://jrsoftware.org/isdl.php
 cd /d "%~dp0"
 echo Building Riko.exe (the first time takes a minute)...
@@ -47,6 +47,6 @@ if errorlevel 1 (
 echo.
 echo Done! In the publish folder:
 echo   Riko.exe                 - the app itself
-echo   RikoSetup-1.0.0.exe      - the installer to share
+echo   RikoSetup-1.0.1.exe      - the installer to share
 explorer "%~dp0publish"
 pause

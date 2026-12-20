@@ -43,7 +43,16 @@ public static class DesktopSensors
     /// <summary>
     /// The birds' own windows. A bird's tail hanging over an edge doesn't hide that edge from the other bird.
     /// </summary>
-    public static readonly HashSet<IntPtr> OwnWindows = new();
+    public static readonly OwnWindowSet OwnWindows = new();
+
+    /// <summary>Riko's own windows (never perches). Safe to read from the background window scan.</summary>
+    public sealed class OwnWindowSet
+    {
+        private readonly HashSet<IntPtr> _set = new();
+        public void Add(IntPtr h) { lock (_set) _set.Add(h); }
+        public void Remove(IntPtr h) { lock (_set) _set.Remove(h); }
+        public bool Contains(IntPtr h) { lock (_set) return _set.Contains(h); }
+    }
 
     /// <summary>Puts the mouse cursor at a point on screen (physical pixels).</summary>
     public static void SetCursor(PixelPoint point) => SetCursorPos(point.X, point.Y);
@@ -139,6 +148,20 @@ public static class DesktopSensors
         if (visibleRight - visibleLeft < minWidth) return false;
 
         edge = new PerchEdge(hWnd, visibleLeft, visibleRight, y);
+        return true;
+    }
+
+    /// <summary>
+    /// The cheap check, fine to call every frame: the window still exists, is shown, and where its
+    /// visible frame is now. Unlike <see cref="TryGetTopEdge"/> it doesn't check whether other windows cover it.
+    /// </summary>
+    public static bool TryGetPerchFrame(IntPtr hWnd, out PixelRect frame)
+    {
+        frame = default;
+        if (!IsWindow(hWnd) || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return false;
+        if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
+        if (!TryGetFrame(hWnd, out var r)) return false;
+        frame = new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
         return true;
     }
 

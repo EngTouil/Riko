@@ -2,6 +2,15 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.0.1: Smoother
+- App window: the soft shadow is drawn once instead of with every little change inside, so tabs, scrolling and the live Riko on Home are lighter; switch knobs use a plain shadow; only the page you look at is refreshed
+- Flying is in step with the screen's refresh, so motion is even instead of skipping frames now and then
+- Riko rides a window you drag smoothly, and the friend beside it rides along
+- Looking for perches runs in the background during a flight, and the window checks while sitting are much lighter
+- Sprites are loaded once and shared, the rest load quietly after start
+- Settings are saved once when you stop changing them (the volume slider used to save constantly)
+- Removed a few unused bits of code
+
 ## 1.0.0
 - Installer: installs just for you (no admin), Start menu entry, optional desktop shortcut, and an uninstaller that asks before deleting Riko's memories
 - About section in Settings with the version and a link to the project

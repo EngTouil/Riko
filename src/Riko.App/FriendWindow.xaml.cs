@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -36,7 +37,7 @@ public partial class FriendWindow : Window
     private readonly FlockTiming _timing;
     private readonly SpritePlayer _player;
     private readonly DispatcherTimer _behaviorTimer;
-    private readonly DispatcherTimer _motionTimer;
+    private readonly FrameTimer _motionTimer = new();   // one tick per screen refresh, only while moving
     private readonly Stopwatch _flightClock = new();
 
     private IntPtr _hwnd;
@@ -63,6 +64,7 @@ public partial class FriendWindow : Window
     private TimeSpan _lastMotionTime;
     private TimeSpan _nextRetargetCheck;
     private bool _perchRechosen;
+    private Task<IReadOnlyList<PerchEdge>>? _edgeScan;   // background perch search during a free flight
 
     private PixelPoint _grabOffset;
     private PixelPoint _pressAt;
@@ -89,7 +91,7 @@ public partial class FriendWindow : Window
         _friend = friend;
         _counted = counted;
         _timing = new FlockTiming(_rng);
-        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
+        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.Frames);
 
         DateTime now = DateTime.UtcNow;
         _nextChaseAt = now + _timing.NextChase();
@@ -98,7 +100,6 @@ public partial class FriendWindow : Window
 
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
         _behaviorTimer.Tick += (_, _) => OnBehaviorTick();
-        _motionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
         _motionTimer.Tick += (_, _) => OnMotionTick();
 
         Sprite.MouseLeftButtonDown += OnGrab;
@@ -109,6 +110,7 @@ public partial class FriendWindow : Window
         _leader.Grabbed += OnLeaderGrabbed;
         _leader.MischiefDone += OnLeaderMischiefDone;
         _leader.QuoteSaid += OnLeaderQuote;
+        _leader.PerchMoved += OnLeaderPerchMoved;
 
         SourceInitialized += (_, _) =>
         {
@@ -130,6 +132,7 @@ public partial class FriendWindow : Window
             _leader.Grabbed -= OnLeaderGrabbed;
             _leader.MischiefDone -= OnLeaderMischiefDone;
             _leader.QuoteSaid -= OnLeaderQuote;
+            _leader.PerchMoved -= OnLeaderPerchMoved;
             _bubble?.Close();
             DesktopSensors.OwnWindows.Remove(_hwnd);
         };
@@ -173,6 +176,7 @@ public partial class FriendWindow : Window
     {
         _dipsPerPixel = 96.0 / dpi;
         _scale = Math.Clamp((int)Math.Round(3 * dpi / 96.0), 2, 8);
+        _sizedForScale = 0;   // the next move sets the size again
         Width = CanvasUnitsW * _scale * _dipsPerPixel;
         Height = CanvasUnitsH * _scale * _dipsPerPixel;
     }
@@ -205,9 +209,20 @@ public partial class FriendWindow : Window
     {
         _anchor = anchor;
         if (_hwnd == IntPtr.Zero) return;
-        WindowTools.Place(_hwnd, anchor.X - AnchorUnitsX * _scale, anchor.Y - AnchorUnitsY * _scale,
-                          CanvasUnitsW * _scale, CanvasUnitsH * _scale);
+        int x = anchor.X - AnchorUnitsX * _scale, y = anchor.Y - AnchorUnitsY * _scale;
+        if (_sizedForScale != _scale)
+        {
+            // First time, or the scale changed (another monitor or DPI): set the size too.
+            WindowTools.Place(_hwnd, x, y, CanvasUnitsW * _scale, CanvasUnitsH * _scale);
+            _sizedForScale = _scale;
+        }
+        else
+        {
+            WindowTools.Move(_hwnd, x, y);   // just move: cheap enough for every frame
+        }
     }
+
+    private int _sizedForScale;
 
     private void Face(bool right)
     {
@@ -372,12 +387,22 @@ public partial class FriendWindow : Window
             _lastMotionTime = now;
             if (_freeFlight.IsHeadingHome && !_perchRechosen)
             {
+                // Look for the perch below on a background thread, so the flight never stutters.
                 _perchRechosen = true;
                 PixelRect work = DesktopSensors.WorkArea();
-                var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
-                PerchTarget perch = PerchPlanner.DropBelow(_freeFlight.Position, edges, work, EdgeMargin);
-                _freeFlight.Retarget(perch);
-                _flightTarget = perch;
+                IntPtr self = _hwnd;
+                int minWidth = EdgeMargin * 2, headroom = Headroom;
+                _edgeScan = Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
+            }
+            if (_edgeScan is { IsCompleted: true } scan)
+            {
+                _edgeScan = null;
+                if (scan.Status == TaskStatus.RanToCompletion && !_freeFlight.IsOnFinalApproach)
+                {
+                    PerchTarget perch = PerchPlanner.DropBelow(_freeFlight.Position, scan.Result, DesktopSensors.WorkArea(), EdgeMargin);
+                    _freeFlight.Retarget(perch);
+                    _flightTarget = perch;
+                }
             }
             MoveTo(_freeFlight.Position);
             if (_freeFlight.IsOnFinalApproach) Play(Anim("land"));
@@ -494,6 +519,7 @@ public partial class FriendWindow : Window
         _flightClock.Restart();
         _lastMotionTime = TimeSpan.Zero;
         _perchRechosen = false;
+        _edgeScan = null;   // forget a search from an earlier flight
         _motionTimer.Start();
     }
 
@@ -620,7 +646,11 @@ public partial class FriendWindow : Window
     {
         _ticks++;
         if (SyncHidden()) return;
-        if (_ticks % 4 == 0) UpdateMood();
+        if (_ticks % 4 == 0)
+        {
+            UpdateMood();
+            WindowTools.StayOnTop(_hwnd);
+        }
         if (_state != State.Perched) return;
 
         // Riko being carried: flap worriedly until it's let go.
@@ -695,14 +725,26 @@ public partial class FriendWindow : Window
         _friend.Mood.LastUpdate = DateTime.Now;
     }
 
+    /// <summary>Riko's window is being moved: ride along in the same frame, so the two stay side by side.</summary>
+    private void OnLeaderPerchMoved(PixelPoint delta)
+    {
+        if (!_beside || _state != State.Perched) return;
+        MoveTo(new PixelPoint(_leader.Anchor.X + _offset.X, _leader.Anchor.Y + _offset.Y));
+    }
+
+    private int _coverCheckTicks;
+
     /// <summary>While sitting next to Riko, move along when Riko's window moves (or Riko hops).</summary>
     private void StickToRiko()
     {
         if (!_beside)
         {
             // Sitting somewhere else: if that window closed or got covered, go back to Riko soon.
+            // Cheap check every tick; the full "is it covered?" check every 2 seconds.
             if (_perchWindow != 0 && _followAt is null &&
-                !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out _))
+                (!DesktopSensors.TryGetPerchFrame(_perchWindow, out _) ||
+                 (++_coverCheckTicks % 8 == 0 &&
+                  !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out _))))
                 _followAt = DateTime.UtcNow;
             if (_followAt is null && _leader.IsPerched) _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
             return;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -38,7 +39,7 @@ public partial class BirdWindow : Window
     private readonly PerchPlanner _planner = new(new Random());
     private readonly Random _rng = new();
     private readonly DispatcherTimer _behaviorTimer;
-    private readonly DispatcherTimer _motionTimer;
+    private readonly FrameTimer _motionTimer = new();   // one tick per screen refresh, only while moving
     private readonly Stopwatch _flightClock = new();
 
     private IntPtr _hwnd;
@@ -84,6 +85,7 @@ public partial class BirdWindow : Window
     private readonly List<(TimeSpan Time, PixelPoint Point)> _dragTrail = new();   // recent cursor positions
     private TimeSpan _lastMotionTime;
     private bool _perchRechosen;            // the free flight picked its final perch when heading home
+    private Task<IReadOnlyList<PerchEdge>>? _edgeScan;   // that perch search, running on a background thread
     private DateTime _nextFlightAt;
 
     public BirdWindow(RikoSettings settings)
@@ -93,13 +95,13 @@ public partial class BirdWindow : Window
         _breaks = new BreakTracker(TimeSpan.FromMinutes(settings.BreakMinutes));
         _isNight = IsNightNow();
 
-        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
+        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.Frames);
 
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
         _behaviorTimer.Tick += (_, _) => OnBehaviorTick();
 
-        _motionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
         _motionTimer.Tick += (_, _) => OnMotionTick();
+        _followTimer.Tick += (_, _) => OnFollowFrame();
 
         Sprite.MouseLeftButtonDown += OnGrab;
         Sprite.MouseLeftButtonUp += (_, _) => Release();
@@ -247,6 +249,7 @@ public partial class BirdWindow : Window
         _dipsPerPixel = 96.0 / dpi;
         // 3 physical pixels per sprite pixel at 100% scaling, more on high-DPI screens. Whole numbers only.
         _scale = Math.Clamp((int)Math.Round(3 * dpi / 96.0), 2, 8);
+        _sizedForScale = 0;   // the next move sets the size again
         Width = CanvasUnitsW * _scale * _dipsPerPixel;
         Height = CanvasUnitsH * _scale * _dipsPerPixel;
     }
@@ -276,12 +279,20 @@ public partial class BirdWindow : Window
     {
         _anchor = anchor;
         if (_hwnd == IntPtr.Zero) return;
-        WindowTools.Place(_hwnd,
-            anchor.X - AnchorUnitsX * _scale,
-            anchor.Y - AnchorUnitsY * _scale,
-            CanvasUnitsW * _scale,
-            CanvasUnitsH * _scale);
+        int x = anchor.X - AnchorUnitsX * _scale, y = anchor.Y - AnchorUnitsY * _scale;
+        if (_sizedForScale != _scale)
+        {
+            // First time, or the scale changed (another monitor or DPI): set the size too.
+            WindowTools.Place(_hwnd, x, y, CanvasUnitsW * _scale, CanvasUnitsH * _scale);
+            _sizedForScale = _scale;
+        }
+        else
+        {
+            WindowTools.Move(_hwnd, x, y);   // just move: cheap enough for every frame
+        }
     }
+
+    private int _sizedForScale;
 
     private void Face(bool right)
     {
@@ -342,8 +353,6 @@ public partial class BirdWindow : Window
 
     public PixelPoint Anchor => _anchor;
     public nint PerchWindow => _perchWindow;
-    public int Scale => _scale;
-    public bool FacingRight => _facingRight;
     public bool IsPerched => _state == State.Perched && !_hiddenForFullscreen;
     public bool IsBeingCarried => _state == State.Dragging;
     public bool IsHidden => _hiddenForFullscreen;
@@ -430,6 +439,7 @@ public partial class BirdWindow : Window
         _flightClock.Restart();
         _lastMotionTime = TimeSpan.Zero;
         _perchRechosen = false;
+        _edgeScan = null;   // forget a search from an earlier flight
         _motionTimer.Start();
     }
 
@@ -443,11 +453,9 @@ public partial class BirdWindow : Window
 
         _perchWindow = _flightTarget.Window;
         _perchOffsetX = 0;
-        if (_perchWindow != 0 &&
-            DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out var edge))
-        {
-            _perchOffsetX = _anchor.X - edge.Left;
-        }
+        _coverCheckTicks = 0;
+        if (_perchWindow != 0 && DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame))
+            _perchOffsetX = _anchor.X - EdgeLeft(frame);
 
         AfterLanding();
         if (_remindOnLanding)
@@ -549,12 +557,22 @@ public partial class BirdWindow : Window
             // Done wandering: pick the perch below where Riko is now (windows may have moved meanwhile).
             if (_freeFlight.IsHeadingHome && !_perchRechosen)
             {
+                // Look for the perch below on a background thread, so the flight never stutters.
                 _perchRechosen = true;
                 PixelRect work = DesktopSensors.WorkArea();
-                var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
-                PerchTarget perch = PerchPlanner.DropBelow(_freeFlight.Position, edges, work, EdgeMargin);
-                _freeFlight.Retarget(perch);
-                _flightTarget = perch;
+                IntPtr self = _hwnd;
+                int minWidth = EdgeMargin * 2, headroom = Headroom;
+                _edgeScan = Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
+            }
+            if (_edgeScan is { IsCompleted: true } scan)
+            {
+                _edgeScan = null;
+                if (scan.Status == TaskStatus.RanToCompletion && !_freeFlight.IsOnFinalApproach)
+                {
+                    PerchTarget perch = PerchPlanner.DropBelow(_freeFlight.Position, scan.Result, DesktopSensors.WorkArea(), EdgeMargin);
+                    _freeFlight.Retarget(perch);
+                    _flightTarget = perch;
+                }
             }
 
             MoveTo(_freeFlight.Position);
@@ -732,6 +750,7 @@ public partial class BirdWindow : Window
     private void EverySecond()
     {
         TimeSpan idle = DesktopSensors.IdleTime();
+        if (_hwnd != IntPtr.Zero && !_hiddenForFullscreen) WindowTools.StayOnTop(_hwnd);   // e.g. above the taskbar after you click it
         UpdateMood();
         BondEverySecond(idle);
 
@@ -838,9 +857,8 @@ public partial class BirdWindow : Window
     private (int Lo, int Hi) PerchSpan()
     {
         PixelRect work = DesktopSensors.WorkArea();
-        if (_perchWindow != 0 &&
-            DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
-            return (edge.Left + EdgeMargin, edge.Right - EdgeMargin);
+        if (_perchWindow != 0 && DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame))
+            return (EdgeLeft(frame) + EdgeMargin, Math.Min(frame.Right, work.Right) - EdgeMargin);
         return (work.Left + EdgeMargin, work.Right - EdgeMargin);
     }
 
@@ -917,20 +935,62 @@ public partial class BirdWindow : Window
             return;
         }
 
-        if (!DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
+        // Cheap every tick: is the window still there, and where is it? The expensive check
+        // (is another window covering Riko's spot?) runs every 2 seconds.
+        bool gone = !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame);
+        if (!gone && ++_coverCheckTicks % 8 == 0)
+            gone = !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out _);
+        if (gone)
         {
             StartFlight(ChooseNewPerch());
             return;
         }
 
-        int x = Math.Clamp(edge.Left + _perchOffsetX, edge.Left + EdgeMargin, Math.Max(edge.Left + EdgeMargin, edge.Right - EdgeMargin));
-        var point = new PixelPoint(x, edge.Y);
-        if (point != _anchor)
+        if (_motionTimer.IsEnabled) return;   // mid-hop or mid-dance: that motion places Riko itself
+        if (StickToFrame(frame, work))
         {
-            MoveTo(point);
-            _perchOffsetX = x - edge.Left;
+            // The window is moving: follow it every frame for a moment, so Riko rides it smoothly.
+            _followUntil = DateTime.UtcNow.AddSeconds(1);
+            _followTimer.Start();
         }
     }
+
+    /// <summary>Puts Riko back on its spot on the window. True if it had to move.</summary>
+    private bool StickToFrame(PixelRect frame, PixelRect work)
+    {
+        int left = EdgeLeft(frame), right = Math.Min(frame.Right, work.Right);
+        int x = Math.Clamp(left + _perchOffsetX, left + EdgeMargin, Math.Max(left + EdgeMargin, right - EdgeMargin));
+        var point = new PixelPoint(x, frame.Top);
+        if (point == _anchor) return false;
+        var delta = new PixelPoint(point.X - _anchor.X, point.Y - _anchor.Y);
+        MoveTo(point);
+        _perchOffsetX = x - left;
+        PerchMoved?.Invoke(delta);
+        return true;
+    }
+
+    /// <summary>Where Riko's spot is measured from: the window's left side, inside the screen.</summary>
+    private static int EdgeLeft(PixelRect frame) => Math.Max(frame.Left, DesktopSensors.WorkArea().Left);
+
+    /// <summary>While the window moves: every frame, keep Riko on it.</summary>
+    private void OnFollowFrame()
+    {
+        if (DateTime.UtcNow > _followUntil || _state != State.Perched || _perchWindow == 0 || _hiddenForFullscreen ||
+            !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame))
+        {
+            _followTimer.Stop();
+            return;
+        }
+        if (_motionTimer.IsEnabled) return;
+        if (StickToFrame(frame, DesktopSensors.WorkArea())) _followUntil = DateTime.UtcNow.AddSeconds(1);
+    }
+
+    /// <summary>Riko's window moved and Riko moved with it (the friend sitting beside moves along).</summary>
+    public event Action<PixelPoint>? PerchMoved;
+
+    private readonly FrameTimer _followTimer = new();
+    private DateTime _followUntil;
+    private int _coverCheckTicks;
 
     /// <summary>Now and then, Riko turns to look at the cursor when it is close.</summary>
     private void WatchCursor()

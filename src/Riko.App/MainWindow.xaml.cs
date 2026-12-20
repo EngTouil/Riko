@@ -198,7 +198,7 @@ public partial class MainWindow : Window
         BirdWindow? bird = _bird();
         if (_page == MainPage.Home)
             HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", FocusLine(now));
-        FocusPage.Update(_focus, now);
-        if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
+        else if (_page == MainPage.Focus) FocusPage.Update(_focus, now);   // only the page you see is refreshed
+        else if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
     }
 }

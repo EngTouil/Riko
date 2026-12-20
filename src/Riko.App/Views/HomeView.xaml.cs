@@ -28,7 +28,7 @@ public partial class HomeView : UserControl
     public void Attach(RikoMood mood)
     {
         _mood = mood;
-        _live = new SpritePlayer(LiveRiko, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
+        _live = new SpritePlayer(LiveRiko, SpriteAssets.Manifest, SpriteAssets.Frames);
         _live.Play("idle");
     }
 

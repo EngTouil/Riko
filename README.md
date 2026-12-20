@@ -6,7 +6,7 @@ A tiny pixel-art cockatiel that lives on your Windows desktop. It sits on your w
 
 ## Install
 
-1. Download **RikoSetup-1.0.0.exe** from the [Releases](../../releases) page and run it.
+1. Download **RikoSetup-1.0.1.exe** from the [Releases](../../releases) page and run it.
 2. Windows may say **"Windows protected your PC"** because Riko is a new app that isn't code-signed yet. Click **More info**, then **Run anyway**.
 3. Riko installs just for you (no admin rights) and starts. Find it later in the Start menu.
 

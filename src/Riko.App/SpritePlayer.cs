@@ -17,7 +17,9 @@ public sealed class SpritePlayer
     private sealed record Clip(AnimationInfo Info, BitmapSource[] Frames, IReadOnlyList<FrameRun> Runs);
 
     private readonly Image _image;
-    private readonly Dictionary<string, Clip> _clips = new();
+    private readonly SpriteManifest _manifest;
+    private readonly Func<string, BitmapSource[]> _frames;
+    private readonly Dictionary<string, Clip> _clips = new();   // built the first time each animation plays
     private readonly DispatcherTimer _timer;
     private readonly TimeSpan _tick;
     private Clip? _current;
@@ -27,29 +29,19 @@ public sealed class SpritePlayer
     public string? CurrentName { get; private set; }
     public AnimationInfo Current => _current?.Info ?? throw new InvalidOperationException("Nothing is playing.");
 
-    public SpritePlayer(Image image, SpriteManifest manifest, Func<string, BitmapSource> loadSheet)
+    /// <param name="frames">Gives the (shared, cached) frames of an animation by name.</param>
+    public SpritePlayer(Image image, SpriteManifest manifest, Func<string, BitmapSource[]> frames)
     {
         _image = image;
+        _manifest = manifest;
+        _frames = frames;
         _tick = TimeSpan.FromSeconds(1.0 / Math.Max(1, manifest.Fps));
-
-        foreach (var (name, info) in manifest.Animations)
-        {
-            BitmapSource sheet = loadSheet(info.Sheet);
-            var frames = new BitmapSource[info.Frames];
-            for (int i = 0; i < info.Frames; i++)
-            {
-                var frame = new CroppedBitmap(sheet, new Int32Rect(i * info.FrameWidth, 0, info.FrameWidth, info.FrameHeight));
-                frame.Freeze();
-                frames[i] = frame;
-            }
-            _clips[name] = new Clip(info, frames, FrameRuns.FromOrder(info.Order));
-        }
 
         _timer = new DispatcherTimer(DispatcherPriority.Render);
         _timer.Tick += (_, _) => Advance();
     }
 
-    public bool Has(string name) => _clips.ContainsKey(name);
+    public bool Has(string name) => _manifest.Animations.ContainsKey(name);
 
     /// <summary>True while a play-once animation (touchdown, stretch) is running.</summary>
     public bool IsPlayingOnce => _onFinished is not null;
@@ -62,7 +54,12 @@ public sealed class SpritePlayer
     {
         if (CurrentName == name && onFinished is null && _onFinished is null) return;
         if (!_clips.TryGetValue(name, out var clip))
-            throw new ArgumentException($"No animation named '{name}' in riko_sprites.json.", nameof(name));
+        {
+            if (!_manifest.Animations.TryGetValue(name, out var info))
+                throw new ArgumentException($"No animation named '{name}' in riko_sprites.json.", nameof(name));
+            clip = new Clip(info, _frames(name), FrameRuns.FromOrder(info.Order));
+            _clips[name] = clip;
+        }
         CurrentName = name;
         _current = clip;
         _onFinished = onFinished;
