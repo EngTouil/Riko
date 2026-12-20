@@ -10,7 +10,7 @@ namespace Riko.App;
 /// </summary>
 public partial class BirdWindow
 {
-    private enum TrickPhase { FlyIn, Hold, Tug, Hidden, PeekIn, Peeking, PeekOut }
+    private enum TrickPhase { Hesitate, FlyIn, Hold, Tug, Hidden, PeekIn, Peeking, PeekOut }
 
     /// <summary>One trick in progress (cursor theft or peekaboo).</summary>
     private sealed class Trick
@@ -27,6 +27,9 @@ public partial class BirdWindow
         public PixelPoint Placed;              // where Riko last put the cursor
         public CursorCarry Carry;
         public PixelPoint RiderOffset;         // Riko's feet relative to the cursor
+        public double[] Looks = Array.Empty<double>();   // hesitation: when Riko turns its head
+        public int NextLook;
+        public double DecideAt;                // hesitation ends: off it goes
         // peekaboo
         public PixelPoint HiddenAt, PeekAt;
         public int Peeks;
@@ -113,7 +116,68 @@ public partial class BirdWindow
         };
         // Carry: feet on the cursor's tip. Push: right next to it.
         trick.RiderOffset = trick.Push ? new PixelPoint(trick.Side * 12 * _scale, 2 * _scale) : new PixelPoint(0, 0);
-        var target = new PixelPoint(cursor.X + trick.RiderOffset.X, cursor.Y + trick.RiderOffset.Y);
+        BeginHesitation(trick);
+    }
+
+    /// <summary>
+    /// Curious, a bit unsure: Riko looks around two to four times (is anyone watching?),
+    /// then stares at the cursor for a moment, then goes for it.
+    /// </summary>
+    private void BeginHesitation(Trick trick)
+    {
+        trick.Phase = TrickPhase.Hesitate;
+        int looks = _rng.Next(2, 5);
+        var times = new double[looks];
+        double t = 0.2 + _rng.NextDouble() * 0.3;
+        for (int i = 0; i < looks; i++)
+        {
+            times[i] = t;
+            t += 0.35 + _rng.NextDouble() * 0.45;       // uneven, like real head turns
+        }
+        trick.Looks = times;
+        trick.NextLook = 0;
+        trick.DecideAt = t + 0.8 + _rng.NextDouble() * 0.8;   // the final stare
+
+        _trickHome = _anchor;
+        _trick = trick;
+        _flight = null;
+        _freeFlight = null;
+        _state = State.Flying;          // busy: no wandering or perch-following meanwhile
+        PlayRestingAnimation();
+        _flightClock.Restart();
+        _motionTimer.Start();
+    }
+
+    private void StepHesitation(Trick trick, double t)
+    {
+        // You came back (moved the mouse or typed): Riko changes its mind.
+        if (DesktopSensors.IdleTime() < TimeSpan.FromSeconds(1))
+        {
+            _trick = null;
+            _motionTimer.Stop();
+            _state = State.Perched;
+            _thief.Rethink();
+            Face(DesktopSensors.CursorPosition().X > _anchor.X);   // "who, me? I wasn't doing anything"
+            PlayRestingAnimation();
+            return;
+        }
+
+        bool cursorRight = trick.CursorStart.X > _anchor.X;
+        if (trick.NextLook < trick.Looks.Length && t >= trick.Looks[trick.NextLook])
+        {
+            // Alternate: look away, look at the cursor, look away...
+            bool lookAtCursor = trick.NextLook % 2 == 1;
+            Face(lookAtCursor ? cursorRight : !cursorRight);
+            trick.NextLook++;
+            if (trick.NextLook == trick.Looks.Length)
+            {
+                Face(cursorRight);
+                Play(Anim("stare"));     // big eyes on the prize
+            }
+        }
+
+        if (t < trick.DecideAt) return;
+        var target = new PixelPoint(trick.CursorStart.X + trick.RiderOffset.X, trick.CursorStart.Y + trick.RiderOffset.Y);
         BeginTrick(trick, target);
     }
 
@@ -124,6 +188,10 @@ public partial class BirdWindow
 
         switch (trick.Phase)
         {
+            case TrickPhase.Hesitate:
+                StepHesitation(trick, t);
+                return;
+
             case TrickPhase.FlyIn:
                 // You moved the mouse before Riko got there: never mind.
                 if (TugOfWar.IsPulling(trick.CursorStart, actual, 6))
@@ -322,7 +390,8 @@ public partial class BirdWindow
 
     private void BeginTrick(Trick trick, PixelPoint flyTo)
     {
-        _trickHome = _anchor;
+        if (trick.Phase != TrickPhase.Hesitate) _trickHome = _anchor;
+        trick.Phase = TrickPhase.FlyIn;
         _trick = trick;
         _flight = null;
         _freeFlight = null;

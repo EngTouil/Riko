@@ -111,11 +111,26 @@ public class AwayThiefTests
     private static readonly DateTime T0 = new(2026, 12, 20, 13, 0, 0);
 
     [Fact]
-    public void StealsAfter15SecondsAway()
+    public void StealsAfter10To15SecondsAway()
     {
         var thief = new AwayThief(new Random(1));
-        Assert.False(thief.ShouldSteal(T0, TimeSpan.FromSeconds(10)));
+        Assert.InRange(thief.StillFor.TotalSeconds, 10, 15);
+        Assert.False(thief.ShouldSteal(T0, TimeSpan.FromSeconds(9)));
         Assert.True(thief.ShouldSteal(T0, TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
+    public void TheWaitIsDifferentEachTime()
+    {
+        var thief = new AwayThief(new Random(5));
+        var waits = new HashSet<double>();
+        for (int i = 0; i < 10; i++)
+        {
+            waits.Add(Math.Round(thief.StillFor.TotalSeconds, 2));
+            thief.Rethink();
+        }
+        Assert.True(waits.Count > 5);
+        Assert.All(waits, w => Assert.InRange(w, 10, 15));
     }
 
     [Fact]

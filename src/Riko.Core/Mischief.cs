@@ -112,28 +112,39 @@ public static class TugOfWar
 }
 
 /// <summary>
-/// The cursor thief's rule: every time you step away (no mouse or keyboard for 15 seconds),
-/// Riko steals the cursor once. If you're still away after that, only once in a while
+/// The cursor thief's rule: every time you step away (no mouse or keyboard for a random
+/// 10 to 15 seconds, different each time), Riko steals the cursor once. If you're still away after that, only once in a while
 /// (every 4 to 8 minutes). Moving the cursor itself doesn't count as you coming back:
 /// only input after the last theft does.
 /// </summary>
 public sealed class AwayThief
 {
-    public static readonly TimeSpan StillFor = TimeSpan.FromSeconds(15);
+    public const double MinStillSeconds = 10, MaxStillSeconds = 15;
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(1.5);
 
     private readonly Random _rng;
     private DateTime? _lastTheftEnd;
     private DateTime _next;
 
-    public AwayThief(Random rng) => _rng = rng;
+    public AwayThief(Random rng)
+    {
+        _rng = rng;
+        Rethink();
+    }
+
+    /// <summary>How long you must be away this time before Riko goes for the cursor.</summary>
+    public TimeSpan StillFor { get; private set; }
+
+    /// <summary>Picks a new random wait (after a theft, or when Riko changed its mind).</summary>
+    public void Rethink() =>
+        StillFor = TimeSpan.FromSeconds(MinStillSeconds + _rng.NextDouble() * (MaxStillSeconds - MinStillSeconds));
 
     /// <summary>Time for a theft? <paramref name="idle"/>: how long the mouse and keyboard have been untouched.</summary>
     public bool ShouldSteal(DateTime now, TimeSpan idle)
     {
         DateTime lastInput = now - idle;
         bool cameBack = _lastTheftEnd is not { } end || lastInput > end + Grace;
-        if (cameBack) return idle >= StillFor;     // a new time away: steal once after 15 s
+        if (cameBack) return idle >= StillFor;     // a new time away: steal once after 10–15 s
         return now >= _next;                        // still away: once in a while
     }
 
@@ -142,5 +153,6 @@ public sealed class AwayThief
     {
         _lastTheftEnd = end;
         _next = end + TimeSpan.FromMinutes(4 + _rng.NextDouble() * 4);
+        Rethink();
     }
 }
