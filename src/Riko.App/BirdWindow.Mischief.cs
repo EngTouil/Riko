@@ -33,7 +33,7 @@ public partial class BirdWindow
         public int Edge;                       // +1 right edge, -1 left edge
     }
 
-    private MischiefPlanner? _planner;
+    private MischiefPlanner? _mischiefPlanner;
     private Trick? _trick;
     private PixelPoint _trickHome;
     private DateTime _stareUntil;
@@ -51,38 +51,38 @@ public partial class BirdWindow
     private bool TryMischief()
     {
         if (_player.IsPlayingOnce || _trick is not null) return false;
-        _planner ??= new MischiefPlanner(new Random(), DateTime.Now);
+        _mischiefPlanner ??= new MischiefPlanner(new Random(), DateTime.Now);
         DateTime now = DateTime.Now;
         bool bored = Mood?.IsBored == true;
 
         if (_settings.CursorThief &&
-            _planner.IsDue(MischiefKind.CursorThief, now, bored, DesktopSensors.IdleTime()))
+            _mischiefPlanner.IsDue(MischiefKind.CursorThief, now, bored, DesktopSensors.IdleTime()))
         {
-            _planner.Done(MischiefKind.CursorThief, now);
+            _mischiefPlanner.Done(MischiefKind.CursorThief, now);
             StartCursorTheft();
             return true;
         }
 
         if (!_settings.Playful) return false;
 
-        if (_planner.IsDue(MischiefKind.Stare, now, bored, TimeSpan.Zero))
+        if (_mischiefPlanner.IsDue(MischiefKind.Stare, now, bored, TimeSpan.Zero))
         {
-            _planner.Done(MischiefKind.Stare, now);
+            _mischiefPlanner.Done(MischiefKind.Stare, now);
             _stareUntil = DateTime.UtcNow.AddSeconds(5 + _rng.NextDouble() * 4);
             Face(DesktopSensors.CursorPosition().X > _anchor.X);
             PlayRestingAnimation();
             return true;
         }
-        if (_planner.IsDue(MischiefKind.Tap, now, bored, TimeSpan.Zero))
+        if (_mischiefPlanner.IsDue(MischiefKind.Tap, now, bored, TimeSpan.Zero))
         {
-            _planner.Done(MischiefKind.Tap, now);
+            _mischiefPlanner.Done(MischiefKind.Tap, now);
             Face(_rng.Next(2) == 0);
             Play(Anim("tap"), () => { if (_state == State.Perched) PlayRestingAnimation(); });   // silent
             return true;
         }
-        if (_planner.IsDue(MischiefKind.Peekaboo, now, bored, TimeSpan.Zero))
+        if (_mischiefPlanner.IsDue(MischiefKind.Peekaboo, now, bored, TimeSpan.Zero))
         {
-            _planner.Done(MischiefKind.Peekaboo, now);
+            _mischiefPlanner.Done(MischiefKind.Peekaboo, now);
             StartPeekaboo();
             return true;
         }
@@ -180,7 +180,7 @@ public partial class BirdWindow
             int dx = _rng.Next(15, 41) * _scale * (_rng.Next(2) == 0 ? -1 : 1);
             int dy = -_rng.Next(5, 21) * _scale;
             to = new PixelPoint(from.X + dx, from.Y + dy);
-            seconds = _planner!.HoldTime().TotalSeconds;
+            seconds = _mischiefPlanner!.HoldTime().TotalSeconds;
             Face(dx > 0);
         }
         to = new PixelPoint(Math.Clamp(to.X, work.Left + 4, work.Right - 4), Math.Clamp(to.Y, work.Top + 4, work.Bottom - 4));
