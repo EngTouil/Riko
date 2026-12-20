@@ -428,7 +428,22 @@ def build(night=False):
     step_b = step(perch, front=0, back=-1)
     walk = [step_a] * 2 + [step(up, front=-1, back=-1)] * 2 + [step_b] * 2 + [up] * 2
 
+    # pet: eyes closed, leaning into your cursor, little hearts float up (2 s loop)
+    blissful = blink(lean1)
+    pet = []
+    for i in range(24):
+        rise = (i % 12) // 3                           # a heart rises 4 steps, every second
+        side = 2 if (i // 12) % 2 == 0 else 13         # one heart on each side, taking turns
+        pet.append(with_heart(blissful, side, HEADROOM - 1 - rise))
+    # huff (annoyed): a quick indignant "!" above the head, feathers puffed
+    puffed = fluffed(perch)
+    huff = [with_bang(puffed)] * 10 + [with_bang(blink(puffed))] * 2 + [with_bang(puffed)] * 12
+    # sulk: crouched, head down, eyes shut, an occasional peek
+    sulk_closed = blink(low)
+    sulk = [sulk_closed] * 30 + [low] * 3 + [sulk_closed] * 9
+
     return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "walk": walk, "carry": carry,
+            "pet": pet, "huff": huff, "sulk": sulk,
             "stare": stare, "tap": tap, "giggle": giggle, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
 
@@ -510,6 +525,19 @@ def with_tap_lines(img):
     for px, py in ((1, y - 2), (0, y), (1, y + 2)):
         if out.getpixel((px, py))[3] == 0:
             out.putpixel((px, py), TAP_COLOR)
+    return out
+
+
+BANG_COLOR = (226, 72, 64, 255)
+
+
+def with_bang(img):
+    """A tiny red "!" above the head."""
+    out = img.copy()
+    x = 12
+    for y in (0, 1, 2):
+        out.putpixel((x, y), BANG_COLOR)
+    out.putpixel((x, 4), BANG_COLOR)
     return out
 
 
@@ -705,7 +733,8 @@ FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
            "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y),
-           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "walk": (10, FEET_Y), "carry": CLAW, "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "walk": (10, FEET_Y), "carry": CLAW,
+           "pet": (10, FEET_Y), "huff": (10, FEET_Y), "sulk": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):

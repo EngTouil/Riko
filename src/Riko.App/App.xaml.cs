@@ -54,7 +54,13 @@ public partial class App : Application
         _focusTimer.Tick += (_, _) => OnFocusTick();
         RikoSounds.Apply(_settings);
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
-        _moodSaver.Tick += (_, _) => { SaveMood(); SaveFlock(); };
+        _moodSaver.Tick += (_, _) =>
+        {
+            // A day you're at the PC together brings you closer (counted once a day).
+            if (DesktopSensors.IdleTime() < TimeSpan.FromMinutes(1)) _mood.Visit(DateTime.Now);
+            SaveMood();
+            SaveFlock();
+        };
         _moodSaver.Start();
 
         var bird = new BirdWindow(_settings.Clone()) { Mood = _mood };
@@ -79,6 +85,7 @@ public partial class App : Application
         main.TaskCompleted += () =>
         {
             _mood.TaskDone();
+            _bird?.NoticeMe();
             RikoSounds.Play(RikoSound.Pop);
         };
         main.AdoptRequested += Adopt;
@@ -145,6 +152,7 @@ public partial class App : Application
     private void StartFocus(FocusPreset preset)
     {
         _focus.Start(preset, DateTime.Now);
+        _bird?.NoticeMe();
         _bird?.StartFocus();
         _focusTimer.Start();
         FocusChanged();

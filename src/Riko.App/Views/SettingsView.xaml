@@ -103,6 +103,24 @@
                     </CheckBox>
                     <Rectangle Style="{StaticResource Divider}" />
 
+                    <CheckBox x:Name="QuotesBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Quotes on your desktop" />
+                            <TextBlock Text="When you go back to your desktop, I share a little thought to cheer you on"
+                                       Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
+                    <CheckBox x:Name="RideBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Ride your cursor" />
+                            <TextBlock Text="Once we're good friends, I sometimes hop on your resting cursor. Move fast and I'll fly off"
+                                       Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
                     <CheckBox x:Name="SoundsBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Sounds" />

@@ -17,6 +17,18 @@ public sealed class RikoMood
     public double Boredom { get; set; } = 20;
     public DateTime LastUpdate { get; set; } = DateTime.Now;
 
+    // ---- bond: how close you two are. Grows a little every day you're together and with petting.
+    // About a week of days together (plus some petting) makes best friends.
+    public double Bond { get; set; }
+    public DateTime FirstMet { get; set; } = DateTime.Now;
+    public DateTime LastVisitDay { get; set; }
+    public DateTime PetBondDay { get; set; }
+    public double PetBondToday { get; set; }
+
+    public const double BondPerDay = 9, PetBondPerSession = 1, PetBondPerDayMax = 5;
+    /// <summary>From here Riko sometimes rides on your cursor.</summary>
+    public const double BuddiesBond = 50, BestFriendsBond = 80;
+
     // Changes per minute.
     private const double AwakeEnergyDrain = 0.15;     // full to empty in about 11 hours awake
     private const double DanceEnergyDrain = 0.4;
@@ -104,6 +116,40 @@ public sealed class RikoMood
         Happiness += 4;
         Clamp();
     }
+
+    /// <summary>A day you used the PC together. Counts once per day.</summary>
+    public void Visit(DateTime now)
+    {
+        if (LastVisitDay.Date == now.Date) return;
+        LastVisitDay = now.Date;
+        Bond = Math.Min(100, Bond + BondPerDay);
+    }
+
+    /// <summary>A petting session: happier, less bored, a bit closer (bond from petting is capped per day).</summary>
+    public void Petted(DateTime now)
+    {
+        Happiness += 6;
+        Boredom -= 15;
+        if (PetBondDay.Date != now.Date)
+        {
+            PetBondDay = now.Date;
+            PetBondToday = 0;
+        }
+        if (PetBondToday < PetBondPerDayMax)
+        {
+            PetBondToday += PetBondPerSession;
+            Bond = Math.Min(100, Bond + PetBondPerSession);
+        }
+        Clamp();
+    }
+
+    /// <summary>0 to 5 hearts for the Home page.</summary>
+    public int Hearts => (int)Math.Ceiling(Math.Clamp(Bond, 0, 100) / 20);
+
+    public string BondWord =>
+        Bond >= BestFriendsBond ? "Best friends" :
+        Bond >= BuddiesBond ? "Buddies" :
+        Bond >= 25 ? "Getting close" : "New friends";
 
     public string HappinessWord =>
         Happiness >= 80 ? "Over the moon" :

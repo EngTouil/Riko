@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Riko.Core;
 
 namespace Riko.App;
@@ -11,6 +13,8 @@ public partial class HomeView : UserControl
     private SpritePlayer? _live;
     private RikoMood? _mood;
     private string _lastActivity = "";
+    private int _shownHearts = -1;
+    private const string HeartShape = "M12,21 C5,15 2,12 2,8 A5,5 0 0 1 12,6 A5,5 0 0 1 22,8 C22,12 19,15 12,21 Z";
 
     public HomeView()
     {
@@ -42,6 +46,34 @@ public partial class HomeView : UserControl
         FocusStatusText.Visibility = focusLine is null ? Visibility.Collapsed : Visibility.Visible;
         if (_live is not null && _live.Has(animation)) _live.Play(animation);
         DrawBars(animate: true);
+        DrawHearts();
+    }
+
+    /// <summary>Five hearts: how close you and Riko are.</summary>
+    private void DrawHearts()
+    {
+        if (_mood is null) return;
+        BondText.Text = _mood.BondWord;
+        if (_mood.Hearts == _shownHearts) return;
+        bool grew = _shownHearts >= 0 && _mood.Hearts > _shownHearts;
+        _shownHearts = _mood.Hearts;
+        HeartRow.Children.Clear();
+        for (int i = 0; i < 5; i++)
+        {
+            var heart = new Viewbox
+            {
+                Width = 16,
+                Height = 16,
+                Margin = new Thickness(1.5, 0, 1.5, 0),
+                Child = new Path
+                {
+                    Data = Geometry.Parse(HeartShape),
+                    Fill = (Brush)FindResource(i < _mood.Hearts ? "HappyColor" : "ToggleOff"),
+                },
+            };
+            HeartRow.Children.Add(heart);
+            if (grew && i == _mood.Hearts - 1) Motion.FadeIn(heart, fromY: 6, seconds: 0.5);   // the new heart pops in
+        }
     }
 
     private void DrawBars(bool animate)

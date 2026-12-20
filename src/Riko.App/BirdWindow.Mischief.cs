@@ -71,6 +71,11 @@ public partial class BirdWindow
         if (_mischiefPlanner.IsDue(MischiefKind.Stare, now, bored, TimeSpan.Zero))
         {
             _mischiefPlanner.Done(MischiefKind.Stare, now);
+            if (bored && _rng.Next(2) == 0)
+            {
+                StartBoredVisit();          // fly over and stare from up close
+                return true;
+            }
             _stareUntil = DateTime.UtcNow.AddSeconds(5 + _rng.NextDouble() * 4);
             Face(DesktopSensors.CursorPosition().X > _anchor.X);
             PlayRestingAnimation();

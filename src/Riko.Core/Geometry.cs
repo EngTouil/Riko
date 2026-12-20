@@ -8,6 +8,7 @@ public readonly record struct PixelRect(int Left, int Top, int Right, int Bottom
 {
     public int Width => Right - Left;
     public int Height => Bottom - Top;
+    public bool Contains(PixelPoint p) => p.X >= Left && p.X < Right && p.Y >= Top && p.Y < Bottom;
 }
 
 /// <summary>

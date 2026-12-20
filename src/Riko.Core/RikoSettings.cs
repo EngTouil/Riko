@@ -30,6 +30,10 @@ public sealed class RikoSettings
     public bool Sounds { get; set; } = false;   // off until you turn it on
     /// <summary>Sound volume, 0–100. Quiet by default.</summary>
     public int Volume { get; set; } = 20;
+    /// <summary>A little thought in a speech bubble when you go back to the desktop.</summary>
+    public bool Quotes { get; set; } = true;
+    /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>
+    public bool RideCursor { get; set; } = true;
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
 

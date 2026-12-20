@@ -103,7 +103,11 @@ public partial class BirdWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
-        Closed += (_, _) => _audio.Dispose();
+        Closed += (_, _) =>
+        {
+            _audio.Dispose();
+            _bubble?.Close();
+        };
     }
 
     /// <summary>Called from the tray menu.</summary>
@@ -144,6 +148,9 @@ public partial class BirdWindow : Window
     /// <summary>What Riko is up to, in its own words, for the Home page.</summary>
     public string Activity =>
         _state == State.Dragging ? "Wheee! Carry me gently" :
+        _ride is not null ? "Riding your cursor, wheee!" :
+        _petting ? "Mmm... that's the spot" :
+        IsAnnoyed ? "Hmph! That's enough petting" :
         _state == State.Flying ? "Flap flap flap!" :
         _hiddenForFullscreen ? "Shh, hiding while you watch" :
         Asleep ? "Zzz... sweet dreams" :
@@ -152,6 +159,7 @@ public partial class BirdWindow : Window
         _cpu.IsBusy ? "Phew, your PC is working hard" :
         _lowBattery ? "Sleepy... the battery is low" :
         Mood?.IsExhausted == true ? "So sleepy... nap soon?" :
+        IsSulking ? "Hmph... you forgot about me" :
         Mood?.IsBored == true ? "Bored... play with me?" :
         "Just chilling on my spot";
 
@@ -291,10 +299,13 @@ public partial class BirdWindow : Window
     {
         if (Asleep) return "sleep";
         if (_focusing) return "focus";
+        if (IsAnnoyed) return "huff";
+        if (_petting) return "pet";
         if (_music.IsPlaying) return _danceFast ? "dance_fast" : "dance";
         if (_cpu.IsBusy) return "tired";
         if (_lowBattery) return "droopy";
         if (Mood?.IsExhausted == true) return "tired";
+        if (IsSulking) return "sulk";
         if (IsStaring) return "stare";
         return "idle";
     }
@@ -339,6 +350,7 @@ public partial class BirdWindow : Window
 
     /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
     public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying && !IsStaring && _trick is null && _walk is null &&
+                          _ride is null && !_petting && !IsTalking &&
                           !_player.IsPlayingOnce && !_remindOnLanding && !_breakDue;
 
     /// <summary>Plays a shared moment (preen, bump) facing the friend. False if Riko is busy.</summary>
@@ -433,6 +445,7 @@ public partial class BirdWindow : Window
             _perchOffsetX = _anchor.X - edge.Left;
         }
 
+        AfterLanding();
         if (_remindOnLanding)
         {
             // Break reminder: face the cursor and stretch (twice), then rest.
@@ -485,6 +498,12 @@ public partial class BirdWindow : Window
         if (_walk is not null)
         {
             StepWalk();
+            return;
+        }
+
+        if (_ride is not null)
+        {
+            StepRide();
             return;
         }
 
@@ -556,6 +575,11 @@ public partial class BirdWindow : Window
         _chase = null;
         _trick = null;
         _walk = null;
+        _ride = null;
+        _stareOnLanding = false;
+        _petting = false;
+        PetSensor.Reset();
+        _attention.Noticed();
         _giggleOnLanding = false;
         _remindOnLanding = false;
         _state = State.Dragging;
@@ -628,6 +652,7 @@ public partial class BirdWindow : Window
     {
         _ticks++;
         if (_ticks % 8 == 0) CheckFullscreen();      // every 2 s
+        BondTick();                                  // petting watch
         if (_ticks % 4 == 0) EverySecond();
         if (_ticks % 8 == 0) CheckPcHealth();        // every 2 s
         ListenForMusic();                            // every 0.25 s
@@ -651,11 +676,15 @@ public partial class BirdWindow : Window
             return;
         }
 
+        // Being petted, huffy, talking, or your cursor is resting on Riko: stay put.
+        if (_petting || IsAnnoyed || IsTalking || CursorOnMe()) return;
+
         KeepStaring();
         if (TryMischief()) return;
+        if (TryRide()) return;
 
         if (!_settings.Wandering) return;
-        if (!IsStaring && TryWalk()) return;
+        if (!IsStaring && !IsSulking && TryWalk()) return;   // sulking: no happy little walks
         if (_ticks % 4 == 0 && !_music.IsPlaying && !IsStaring) WatchCursor();          // every 1 s
         if (DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }
@@ -665,6 +694,7 @@ public partial class BirdWindow : Window
     {
         TimeSpan idle = DesktopSensors.IdleTime();
         UpdateMood();
+        BondEverySecond(idle);
 
         bool night = IsNightNow();
         if (night != _isNight)
@@ -883,6 +913,8 @@ public partial class BirdWindow : Window
         if (fullscreen && !_hiddenForFullscreen)
         {
             CancelTrick();
+            if (_ride is not null) GetOffCursor();
+            _bubble?.FadeAway();
             _hiddenForFullscreen = true;
             _player.Pause();
             Hide();

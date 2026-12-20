@@ -55,6 +55,18 @@ public static class DesktopSensors
         SHQueryUserNotificationState(out int state) == 0 &&
         state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE or QUNS_QUIET_TIME;
 
+    /// <summary>
+    /// The desktop itself is the active window: you pressed Win+D, minimized everything,
+    /// or clicked on the wallpaper.
+    /// </summary>
+    public static bool IsDesktopForeground()
+    {
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+        string cls = ClassName(fg);
+        return cls is "Progman" or "WorkerW";
+    }
+
     public static bool IsFullscreenActive(IntPtr self)
     {
         if (SHQueryUserNotificationState(out int state) == 0 &&

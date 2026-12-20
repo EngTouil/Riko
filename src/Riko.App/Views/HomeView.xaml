@@ -12,6 +12,11 @@
 
         <TextBlock x:Name="ActivityText" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
                    HorizontalAlignment="Center" Margin="0,20,0,0" />
+        <!-- How close you two are -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+            <StackPanel x:Name="HeartRow" Orientation="Horizontal" VerticalAlignment="Center" />
+            <TextBlock x:Name="BondText" Style="{StaticResource Hint}" FontSize="13.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
         <TextBlock x:Name="FocusStatusText" Style="{StaticResource Hint}" FontSize="14"
                    HorizontalAlignment="Center" Visibility="Collapsed" />
 

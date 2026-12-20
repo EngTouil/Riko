@@ -68,6 +68,9 @@ public partial class FriendWindow : Window
     private readonly List<(TimeSpan Time, PixelPoint Point)> _dragTrail = new();
 
     private bool _worried;                  // Riko is being carried
+    private PetSensor? _petSensor;
+    private bool _petting;
+    private SpeechBubble? _bubble;
     private bool _napping;                  // napping through your focus session
     private bool _hiddenWithLeader;         // Riko hid for a fullscreen app, so did we
     private DateTime _celebrateUntil;
@@ -103,6 +106,7 @@ public partial class FriendWindow : Window
         _leader.Landed += OnLeaderLanded;
         _leader.Grabbed += OnLeaderGrabbed;
         _leader.MischiefDone += OnLeaderMischiefDone;
+        _leader.QuoteSaid += OnLeaderQuote;
 
         SourceInitialized += (_, _) =>
         {
@@ -123,6 +127,8 @@ public partial class FriendWindow : Window
             _leader.Landed -= OnLeaderLanded;
             _leader.Grabbed -= OnLeaderGrabbed;
             _leader.MischiefDone -= OnLeaderMischiefDone;
+            _leader.QuoteSaid -= OnLeaderQuote;
+            _bubble?.Close();
             DesktopSensors.OwnWindows.Remove(_hwnd);
         };
     }
@@ -223,13 +229,14 @@ public partial class FriendWindow : Window
     private string RestingAnimation()
     {
         if (_worried) return "land";                                 // flapping in place, worried
+        if (_petting) return "pet";
         if (_napping || _leader.IsAsleep) return "sleep";
         if (DateTime.UtcNow < _celebrateUntil || _leader.IsDancing) return "dance_fast";
         if (_friend.Mood.IsExhausted) return "tired";
         return "idle";
     }
 
-    private bool IsFree => _state == State.Perched && !_player.IsPlayingOnce && !_worried && !_napping &&
+    private bool IsFree => _state == State.Perched && !_player.IsPlayingOnce && !_worried && !_napping && !_petting &&
                            !_leader.IsAsleep && !_leader.IsDancing && !_hiddenWithLeader;
 
     // ------------------------------------------------------------------ where to sit
@@ -414,6 +421,8 @@ public partial class FriendWindow : Window
         _walk = null;
         _beside = false;
         _followAt = null;
+        _petting = false;
+        PetSensor.Reset();
         _state = State.Dragging;
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
@@ -487,6 +496,72 @@ public partial class FriendWindow : Window
         _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
     }
 
+    // ------------------------------------------------------------------ petting (by personality)
+
+    private PetSensor PetSensor => _petSensor ??= CreatePetSensor();
+
+    private PetSensor CreatePetSensor()
+    {
+        // Shy: only lets you for a moment. Clingy: loves it, could go on for ages.
+        TimeSpan enough = _friend.Personality == Personality.Shy ? TimeSpan.FromSeconds(2.5) : TimeSpan.FromSeconds(25);
+        var sensor = new PetSensor(PettableBody, minStroke: 3 * _scale, tooMuchAfter: enough);
+        sensor.Started += () =>
+        {
+            _petting = true;
+            Face(DesktopSensors.CursorPosition().X > _anchor.X);
+            PlayResting();
+        };
+        sensor.Stopped += () =>
+        {
+            if (!_petting) return;
+            _petting = false;
+            _friend.Mood.Petted(DateTime.Now);
+            if (_state == State.Perched) PlayResting();
+        };
+        sensor.TooMuch += () =>
+        {
+            _petting = false;
+            _friend.Mood.Petted(DateTime.Now);
+            if (_friend.Personality == Personality.Shy && _beside && _leader.IsPerched)
+            {
+                // Too shy for more: scoots to Riko's other side.
+                _side = -_side;
+                _shyHopAllowedAt = DateTime.UtcNow.AddSeconds(20);
+                StartFlight(SpotBesideLeader(), beside: true);
+            }
+            else if (_state == State.Perched)
+            {
+                PlayResting();   // clingy: happily done
+            }
+        };
+        return sensor;
+    }
+
+    private PixelRect? PettableBody()
+    {
+        if (_state != State.Perched || _hiddenWithLeader || _napping || _leader.IsAsleep) return null;
+        return new PixelRect(_anchor.X - 8 * _scale, _anchor.Y - 20 * _scale, _anchor.X + 8 * _scale, _anchor.Y);
+    }
+
+    /// <summary>Now and then, after Riko shares a thought, the friend chimes in.</summary>
+    private void OnLeaderQuote(string quote)
+    {
+        if (_rng.NextDouble() > 0.15 || _state != State.Perched || _napping || _hiddenWithLeader) return;
+        string reply = Quotes.FriendReplies[_rng.Next(Quotes.FriendReplies.Length)];
+        var later = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        later.Tick += (_, _) =>
+        {
+            later.Stop();
+            if (_state != State.Perched || _hiddenWithLeader) return;
+            Face(_leader.Anchor.X > _anchor.X);
+            _bubble?.FadeAway();
+            _bubble = new SpeechBubble(reply, new PixelPoint(_anchor.X, _anchor.Y - 24 * _scale), 2.5, small: true);
+            _bubble.Closed += (_, _) => _bubble = null;
+            _bubble.Show();
+        };
+        later.Start();
+    }
+
     /// <summary>Riko just pulled off a trick: the friend giggles along (a moment after Riko).</summary>
     private void OnLeaderMischiefDone()
     {
@@ -526,6 +601,9 @@ public partial class FriendWindow : Window
             PlayResting();
         }
         if (_worried) return;
+
+        PetSensor.Check();
+        if (_petting) return;                     // enjoying it (or about to run away, if shy)
 
         // Riko is up to mischief: watch it closely.
         if (_leader.IsUpToMischief && !_player.IsPlayingOnce && Math.Abs(_leader.Anchor.X - _anchor.X) > 6 * _scale)
@@ -663,6 +741,7 @@ public partial class FriendWindow : Window
     {
         if (!_beside || DateTime.UtcNow < _shyHopAllowedAt || !_leader.IsPerched) return false;
         PixelPoint cursor = DesktopSensors.CursorPosition();
+        if (PettableBody() is { } body && body.Contains(cursor)) return false;   // you caught it: it may let you pet, briefly
         int near = 45 * _scale;
         if (Math.Abs(cursor.X - _anchor.X) > near || Math.Abs(cursor.Y - (_anchor.Y - 10 * _scale)) > near) return false;
         // Only hide if Riko is between us and the cursor afterwards: go to the side away from the cursor.
