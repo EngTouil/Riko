@@ -136,6 +136,7 @@
                     </CheckBox>
                 </StackPanel>
             </Border>
+            <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" HorizontalAlignment="Center" Margin="0,14,0,0" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

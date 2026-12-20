@@ -37,6 +37,9 @@ public partial class SettingsView : UserControl
         // Let go of the slider: a little chirp at the new volume.
         VolumeSlider.PreviewMouseLeftButtonUp += (_, _) => RikoSounds.Preview(RikoSound.LandingChirp);
 
+        Version? version = typeof(SettingsView).Assembly.GetName().Version;
+        VersionText.Text = version is null ? "Riko" : $"Riko {version.Major}.{version.Minor}.{version.Build}";
+
         LetsGoButton.Click += (_, _) =>
         {
             WelcomeBanner.Visibility = Visibility.Collapsed;

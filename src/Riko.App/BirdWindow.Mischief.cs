@@ -106,7 +106,7 @@ public partial class BirdWindow
         {
             Kind = MischiefKind.CursorThief,
             Phase = TrickPhase.FlyIn,
-            Push = _rng.Next(2) == 0,
+            Push = false,                         // always the claw carry (the push is kept in the code)
             CursorStart = cursor,
             Placed = cursor,
             Side = cursor.X > _anchor.X ? -1 : 1,   // push: Riko comes from its own side

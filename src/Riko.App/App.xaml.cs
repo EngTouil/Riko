@@ -38,6 +38,9 @@ public partial class App : Application
         _singleInstance = new Mutex(initiallyOwned: true, "Riko.DesktopPet.SingleInstance", out _ownsMutex);
         if (!_ownsMutex)
         {
+            // Don't vanish silently: say why nothing new appeared.
+            MessageBox.Show("Riko is already running.\n\nQuit it first (right-click Riko's icon near the clock → Quit), then start Riko again.",
+                            "Riko", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
