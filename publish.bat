@@ -2,7 +2,7 @@
 rem Builds the release:
 rem   publish\Riko.exe                 one file with everything inside (send it, or run it directly)
 rem   publish\RikoSetup-1.0.0.exe      the installer (Start menu, optional desktop shortcut, uninstall)
-rem The installer needs Inno Setup 6 (free): https://jrsoftware.org/isdl.php
+rem The installer needs Inno Setup 6 or 7 (free): https://jrsoftware.org/isdl.php
 cd /d "%~dp0"
 echo Building Riko.exe (the first time takes a minute)...
 dotnet publish src\Riko.App -c Release -r win-x64 --self-contained true ^
@@ -18,13 +18,17 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem Find the Inno Setup compiler (version 7 or 6, installed for all users or just for you).
 set "ISCC="
-if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
-if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
-if exist "%LocalAppData%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LocalAppData%\Programs\Inno Setup 6\ISCC.exe"
+for %%V in (6 7) do (
+  if exist "%ProgramFiles(x86)%\Inno Setup %%V\ISCC.exe" set "ISCC=%ProgramFiles(x86)%\Inno Setup %%V\ISCC.exe"
+  if exist "%ProgramFiles%\Inno Setup %%V\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup %%V\ISCC.exe"
+  if exist "%LocalAppData%\Programs\Inno Setup %%V\ISCC.exe" set "ISCC=%LocalAppData%\Programs\Inno Setup %%V\ISCC.exe"
+)
+if not defined ISCC for /f "delims=" %%P in ('where ISCC.exe 2^>nul') do set "ISCC=%%P"
 if not defined ISCC (
   echo.
-  echo Riko.exe is ready, but Inno Setup 6 isn't installed, so there's no installer yet.
+  echo Riko.exe is ready, but Inno Setup isn't installed, so there's no installer yet.
   echo Get it free from https://jrsoftware.org/isdl.php , then run publish.bat again.
   explorer "%~dp0publish"
   pause

@@ -42,7 +42,7 @@ Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows.
 
 - `run.bat` builds and starts Riko
 - `test.bat` runs the automatic tests
-- `publish.bat` makes `publish\Riko.exe` and, with [Inno Setup 6](https://jrsoftware.org/isdl.php) installed, the installer
+- `publish.bat` makes `publish\Riko.exe` and, with [Inno Setup](https://jrsoftware.org/isdl.php) 6 or 7 installed, the installer
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 

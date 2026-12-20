@@ -1,4 +1,4 @@
-; Riko installer (Inno Setup 6, free: https://jrsoftware.org/isinfo.php)
+; Riko installer (Inno Setup 6 or 7, free: https://jrsoftware.org/isinfo.php)
 ; Built by publish.bat. Installs just for the current user: no admin rights needed.
 
 #define AppName "Riko"
