@@ -402,8 +402,83 @@ def build(night=False):
              + [desk(smart)] * 3 + [desk(smart, tap=5)] + [desk(smart)] + [desk(smart, SCREEN_GLOW_2, tap=4)]
              + [desk(smart)] * 4 + [desk(smart_closed)] * 2 + [desk(smart, SCREEN_GLOW_2)] * 4)
 
-    return {"focus": focus, "idle": idle, "sleep": sleep, "fly": fly, "held": held, "land": land,
+    # preen (flock): lean toward the other bird and nibble its feathers, then a tiny heart. Faces left.
+    lean1, lean2 = lean(perch, 1, 0), lean(perch, 1, 1)
+    nibble = [lean1] * 3 + [lean2] * 2 + [lean1] * 2 + [lean2] * 2
+    preen = [perch] * 3 + nibble * 3 + [with_heart(perch, 3, HEADROOM - 4)] * 8 + [perch] * 3
+    # bump (flock, plays once): lean in, a quick head bump, a little sparkle, back up
+    bump = ([perch] * 2 + [lean1] * 2 + [lean(perch, 2, 0)] * 3 + [with_spark(lean1, 1, HEADROOM)] * 4
+            + [lean1] * 2 + [perch] * 3)
+
+    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
+
+
+def lean(img, dx, dy):
+    """The head and chest lean dx pixels forward (left) and dy down; the legs stay put."""
+    cut = HEADROOM + 8                                  # rows above this move
+    top = img.crop((0, 0, img.width, cut))
+    out = img.copy()
+    out.paste((0, 0, 0, 0), (0, 0, img.width, cut))
+    out.alpha_composite(top, (-dx, dy))
+    return out
+
+
+HEART = ["h.h", "hhh", ".h."]
+HEART_COLOR = (242, 120, 140, 255)
+
+
+def with_heart(img, x, y):
+    out = img.copy()
+    for dy, row in enumerate(HEART):
+        for dx, ch in enumerate(row):
+            if ch == "h" and 0 <= y + dy < out.height:
+                out.putpixel((x + dx, y + dy), HEART_COLOR)
+    return out
+
+
+def with_spark(img, x, y):
+    out = img.copy()
+    for px, py in ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)):
+        if 0 <= px < out.width and 0 <= py < out.height and out.getpixel((px, py))[3] == 0:
+            out.putpixel((px, py), (255, 214, 90, 255))
+    return out
+
+
+# ---------------------------------------------------------------- the white friend
+# Same drawings, recolored: all white with a pale blue tail. A very pale blue-gray rim keeps
+# the white bird visible on white windows.
+FRIEND_COLORS = {
+    "h": (255, 255, 255), "g": (243, 245, 250), "G": (214, 220, 232),
+    "d": (205, 212, 226), "l": (228, 233, 242),
+    "y": (250, 251, 254), "Y": (226, 231, 241),
+    "s": (176, 196, 232),
+    "t": (168, 212, 238), "T": (124, 178, 216),
+}
+FRIEND_RIM = (190, 200, 220, 255)
+
+
+def whiten(frame):
+    swap = {PALETTE[k] + (255,): v + (255,) for k, v in FRIEND_COLORS.items()}
+    out = frame.copy()
+    px = out.load()
+    w, h = out.size
+    for y in range(h):
+        for x in range(w):
+            px[x, y] = swap.get(px[x, y], px[x, y])
+    # pale rim: transparent pixels touching a white feather pixel
+    feathers = set(swap.values())
+    src = out.copy().load()
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3]:
+                continue
+            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= nx < w and 0 <= ny < h and src[nx, ny] in feathers and src[nx, ny][:3] in (
+                        FRIEND_COLORS["h"], FRIEND_COLORS["g"], FRIEND_COLORS["y"]):
+                    px[x, y] = FRIEND_RIM
+                    break
+    return out
 
 
 SWEAT = (150, 200, 245, 255)
@@ -487,7 +562,7 @@ def raised_wing(perch):
 FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
-           "focus": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):
@@ -511,7 +586,7 @@ def export(anims):
         for scale in (1, 2, 3, 4):
             sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(
                 SPRITES / f"riko_{name}_{scale}x.png")
-        ax, ay = ANCHORS[name.removesuffix("_night")]
+        ax, ay = ANCHORS[name.removesuffix("_night").removeprefix("friend_")]
         meta["animations"][name] = {"sheet": f"riko_{name}_1x.png", "frame_width": w, "frame_height": h,
                                     "frames": len(unique), "order": order, "anchor_x": ax, "anchor_y": ay}
     (SPRITES / "riko_sprites.json").write_text(json.dumps(meta, indent=2))
@@ -548,6 +623,23 @@ def preview_gif(anims):
                 duration=83, loop=0, disposal=2)
 
 
+def flock_preview(anims):
+    """A still of Riko and its white friend side by side, for checking the colors."""
+    scale = 8
+    out = Image.new("RGBA", (420, 260), (232, 236, 244, 255))
+    riko = anims["idle"][0]
+    friend = whiten(anims["idle"][0]).transpose(Image.FLIP_LEFT_RIGHT)
+    for img, x in ((riko, 40), (friend, 220)):
+        big = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+        out.alpha_composite(big, (x, 20))
+    preen = whiten(anims["preen"][5])
+    out.save(PREVIEW / "flock_preview.png")
+    big = preen.resize((preen.width * 4, preen.height * 4), Image.NEAREST)
+    sheet = Image.new("RGBA", (big.width + 20, big.height + 20), (255, 255, 255, 255))
+    sheet.alpha_composite(big, (10, 10))
+    sheet.save(PREVIEW / "friend_on_white.png")
+
+
 def export_icon():
     """App + tray icon. Small sizes use the head only, so it stays readable at 16 px."""
     icon_dir = ROOT / "assets" / "icon"
@@ -571,7 +663,10 @@ def export_icon():
 if __name__ == "__main__":
     a = build()
     night = build(night=True)
-    export({**a, **{f"{name}_night": frames for name, frames in night.items()}})
+    riko = {**a, **{f"{name}_night": frames for name, frames in night.items()}}
+    friend = {f"friend_{name}": [whiten(f) for f in frames] for name, frames in riko.items()}
+    export({**riko, **friend})
+    flock_preview(a)
     export_icon()
     preview_gif(a)
     print("done")

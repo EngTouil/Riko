@@ -40,6 +40,11 @@ public static class DesktopSensors
     }
 
     /// <summary>True while a fullscreen app, game or presentation is in front.</summary>
+    /// <summary>
+    /// The birds' own windows. A bird's tail hanging over an edge doesn't hide that edge from the other bird.
+    /// </summary>
+    public static readonly HashSet<IntPtr> OwnWindows = new();
+
     public static bool IsFullscreenActive(IntPtr self)
     {
         if (SHQueryUserNotificationState(out int state) == 0 &&
@@ -120,7 +125,7 @@ public static class DesktopSensors
         IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y + 3 });
         if (hit == IntPtr.Zero) return false;
         IntPtr root = GetAncestor(hit, GA_ROOT);
-        return root == hWnd || root == self;
+        return root == hWnd || root == self || OwnWindows.Contains(root);
     }
 
     private static bool IsPerchableWindow(IntPtr hWnd)

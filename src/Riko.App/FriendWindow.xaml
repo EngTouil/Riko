@@ -1,0 +1,23 @@
+<Window x:Class="Riko.App.FriendWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Riko friend"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Width="96" Height="84">
+    <!-- Fully transparent pixels let clicks pass through to the window underneath. -->
+    <Canvas x:Name="Stage">
+        <Image x:Name="Sprite"
+               Stretch="Fill"
+               RenderOptions.BitmapScalingMode="NearestNeighbor"
+               RenderTransformOrigin="0.5,0.5"
+               Cursor="Hand" />
+    </Canvas>
+</Window>

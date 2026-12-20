@@ -24,6 +24,10 @@ public partial class App : Application
     private RikoMood _mood = new();
     private readonly DispatcherTimer _moodSaver = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly FocusSession _focus = new();
+    private readonly FlockStore _flockStore = new(FlockStore.DefaultPath);
+    private FlockData _flock = new();
+    private FriendWindow? _friendWindow;
+    private readonly Random _rng = new();
     private readonly DispatcherTimer _focusTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     protected override void OnStartup(StartupEventArgs e)
@@ -42,15 +46,24 @@ public partial class App : Application
         _todo = _todoStore.Load();
         _mood = _moodStore.Load();
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
+        _flock = _flockStore.Load();
+        _flock.Friend?.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
-        _moodSaver.Tick += (_, _) => SaveMood();
+        _moodSaver.Tick += (_, _) => { SaveMood(); SaveFlock(); };
         _moodSaver.Start();
 
         var bird = new BirdWindow(_settings.Clone()) { Mood = _mood };
         _bird = bird;
+        // The friend comes along once Riko has landed for the first time.
+        void FirstLanding()
+        {
+            bird.Landed -= FirstLanding;
+            if (_flock.Friend is { Away: false }) ShowFriend();
+        }
+        bird.Landed += FirstLanding;
         bird.Show();
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, () => _bird);
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, () => _bird, () => _flock.Friend);
         _main = main;
         main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
         main.StartFocusRequested += StartFocus;
@@ -59,6 +72,16 @@ public partial class App : Application
         main.StopFocusRequested += StopFocus;
         main.SettingsChanged += ApplySettings;
         main.TaskCompleted += () => _mood.TaskDone();
+        main.AdoptRequested += Adopt;
+        main.RenameFriendRequested += name =>
+        {
+            if (_flock.Friend is null) return;
+            _flock.Friend.Name = name;
+            SaveFlock();
+            main.RefreshNow();
+        };
+        main.GoodbyeRequested += SayGoodbye;
+        main.CallBackRequested += CallBack;
         main.WelcomeDone += () =>
         {
             _settings.FirstRunDone = true;
@@ -161,6 +184,73 @@ public partial class App : Application
         _main?.RefreshNow();
     }
 
+    // ------------------------------------------------------------------ flock
+
+    private void Adopt(string name)
+    {
+        if (_flock.Friend is not null) return;   // max 2 birds
+        _flock.Adopt(name, _rng, DateTime.Now);
+        SaveFlock();
+        ShowFriend();
+        _main?.RefreshNow();
+    }
+
+    private void SayGoodbye()
+    {
+        if (_flock.Friend is not { Away: false } friend) return;
+        friend.Away = true;
+        SaveFlock();
+        if (_friendWindow is { } window) window.FlyAway();
+        _main?.RefreshNow();
+    }
+
+    private void CallBack()
+    {
+        if (_flock.Friend is not { Away: true } friend) return;
+        friend.Away = false;
+        SaveFlock();
+        ShowFriend();
+        _main?.RefreshNow();
+    }
+
+    /// <summary>Opens the friend's window; it flies in from the edge of the screen.</summary>
+    private void ShowFriend()
+    {
+        if (_bird is null || _flock.Friend is not { } friend) return;
+        if (_friendWindow is { } old)
+        {
+            // Still flying off from an earlier goodbye: let it go and send a fresh one in.
+            old.FlewAway -= OnFriendLeft;
+            old.Close();
+        }
+        var window = new FriendWindow(_bird, friend, moment =>
+        {
+            friend.Count(moment, DateTime.Now);
+            SaveFlock();
+        });
+        window.FlewAway += OnFriendLeft;
+        _friendWindow = window;
+        window.Show();
+    }
+
+    private void OnFriendLeft()
+    {
+        _friendWindow?.Close();
+        _friendWindow = null;
+    }
+
+    private void SaveFlock()
+    {
+        try
+        {
+            _flockStore.Save(_flock);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a popup: the friend just forgets a little.
+        }
+    }
+
     // ------------------------------------------------------------------ mood
 
     private void SaveMood()
@@ -195,7 +285,11 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         if (_main is not null) _main.AllowClose = true;
-        if (_ownsMutex) SaveMood();
+        if (_ownsMutex)
+        {
+            SaveMood();
+            SaveFlock();
+        }
         _tray?.Dispose();
         if (_singleInstance is not null)
         {

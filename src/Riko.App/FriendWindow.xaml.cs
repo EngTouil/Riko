@@ -1,0 +1,696 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Riko.Core;
+using Riko.Platform;
+
+namespace Riko.App;
+
+/// <summary>
+/// Riko's white friend. It lives next to Riko and takes its cues from it: it follows Riko to new
+/// perches (sometimes late), sleeps and dances when Riko does, naps while you focus, and now and
+/// then preens Riko, bumps heads or starts a chase. Shy friends hop behind Riko when the cursor
+/// comes close; clingy ones sometimes visit your cursor. You can grab and throw it like Riko.
+/// </summary>
+public partial class FriendWindow : Window
+{
+    private enum State { Perched, Flying, Dragging, Chasing }
+
+    // Same canvas as Riko's window.
+    private const int CanvasUnitsW = 32, CanvasUnitsH = 28;
+    private const int AnchorUnitsX = 16, AnchorUnitsY = 22;
+    private const int BesideUnits = 17;                    // distance from Riko when sitting together
+    private const double FlightSpeedUnitsPerSecond = 85;
+    private const double NightSpeed = 0.7;
+    private static readonly TimeSpan BehaviorTick = TimeSpan.FromMilliseconds(250);
+
+    private readonly BirdWindow _leader;
+    private readonly FlockFriend _friend;
+    private readonly Action<FlockMoment> _counted;          // tells the app a moment happened (log + save)
+    private readonly Random _rng = new();
+    private readonly FlockTiming _timing;
+    private readonly SpritePlayer _player;
+    private readonly DispatcherTimer _behaviorTimer;
+    private readonly DispatcherTimer _motionTimer;
+    private readonly Stopwatch _flightClock = new();
+
+    private IntPtr _hwnd;
+    private int _scale = 3;
+    private double _dipsPerPixel = 1.0;
+
+    private State _state = State.Flying;
+    private PixelPoint _anchor;
+    private bool _facingRight;
+    private int _side = 1;                  // +1: sits right of Riko, -1: left
+    private bool _beside;                   // sitting next to Riko (moves along with it)
+    private PixelPoint _offset;             // where it sits relative to Riko while beside
+    private nint _perchWindow;              // the window it stands on when not beside Riko
+    private DateTime? _followAt;            // when to fly back to Riko
+    private bool _visitingCursor;           // a clingy visit to the cursor is under way
+
+    private FlightPath? _flight;
+    private FreeFlight? _freeFlight;
+    private ChasePath? _chase;
+    private PerchTarget _flightTarget;
+    private bool _flightGoesBeside;
+    private Action? _onArrive;              // instead of landing (flying off-screen when saying goodbye)
+    private TimeSpan _lastMotionTime;
+    private TimeSpan _nextRetargetCheck;
+    private bool _perchRechosen;
+
+    private PixelPoint _grabOffset;
+    private readonly List<(TimeSpan Time, PixelPoint Point)> _dragTrail = new();
+
+    private bool _worried;                  // Riko is being carried
+    private bool _napping;                  // napping through your focus session
+    private bool _hiddenWithLeader;         // Riko hid for a fullscreen app, so did we
+    private DateTime _celebrateUntil;
+    private DateTime _nextChaseAt, _nextMomentAt, _nextCursorVisitAt, _shyHopAllowedAt;
+    private int _ticks;
+
+    /// <summary>The friend has flown off-screen after "Say goodbye".</summary>
+    public event Action? FlewAway;
+
+    public FriendWindow(BirdWindow leader, FlockFriend friend, Action<FlockMoment> counted)
+    {
+        InitializeComponent();
+        _leader = leader;
+        _friend = friend;
+        _counted = counted;
+        _timing = new FlockTiming(_rng);
+        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
+
+        DateTime now = DateTime.UtcNow;
+        _nextChaseAt = now + _timing.NextChase();
+        _nextMomentAt = now + TimeSpan.FromSeconds(_rng.Next(40, 120));   // a first hello soon after arriving
+        _nextCursorVisitAt = now + _timing.NextCursorVisit();
+
+        _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
+        _behaviorTimer.Tick += (_, _) => OnBehaviorTick();
+        _motionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+        _motionTimer.Tick += (_, _) => OnMotionTick();
+
+        Sprite.MouseLeftButtonDown += OnGrab;
+        Sprite.MouseLeftButtonUp += (_, _) => Release();
+        Sprite.LostMouseCapture += (_, _) => Release();
+
+        _leader.Landed += OnLeaderLanded;
+        _leader.Grabbed += OnLeaderGrabbed;
+
+        SourceInitialized += (_, _) =>
+        {
+            _hwnd = new WindowInteropHelper(this).Handle;
+            WindowTools.MakeQuietOverlay(_hwnd);
+            DesktopSensors.OwnWindows.Add(_hwnd);
+            UpdateScale(WindowTools.Dpi(_hwnd));
+        };
+        Loaded += (_, _) =>
+        {
+            FlyIn();
+            _behaviorTimer.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _behaviorTimer.Stop();
+            _motionTimer.Stop();
+            _leader.Landed -= OnLeaderLanded;
+            _leader.Grabbed -= OnLeaderGrabbed;
+            DesktopSensors.OwnWindows.Remove(_hwnd);
+        };
+    }
+
+    private string Anim(string name)
+    {
+        string full = "friend_" + name;
+        return _leader.IsNight && _player.Has(full + "_night") ? full + "_night" : full;
+    }
+
+    // ------------------------------------------------------------------ arriving and leaving
+
+    /// <summary>Flies in from the right edge of the screen and lands next to Riko.</summary>
+    private void FlyIn()
+    {
+        PixelRect work = DesktopSensors.WorkArea();
+        MoveTo(new PixelPoint(work.Right + 30 * _scale, Math.Max(work.Top + 40 * _scale, _leader.Anchor.Y - 80 * _scale)));
+        StartFlight(SpotBesideLeader(), beside: true);
+    }
+
+    /// <summary>"Say goodbye": flies off the right edge of the screen, then raises <see cref="FlewAway"/>.</summary>
+    public void FlyAway()
+    {
+        if (_state == State.Dragging) Release();
+        PixelRect work = DesktopSensors.WorkArea();
+        var exit = new PerchTarget(0, work.Right + 40 * _scale, Math.Max(work.Top, _anchor.Y - 120 * _scale));
+        _followAt = null;
+        StartFlight(exit, beside: false);
+        _onArrive = () =>
+        {
+            _behaviorTimer.Stop();
+            Hide();
+            FlewAway?.Invoke();
+        };
+    }
+
+    // ------------------------------------------------------------------ drawing and moving
+
+    private void UpdateScale(int dpi)
+    {
+        _dipsPerPixel = 96.0 / dpi;
+        _scale = Math.Clamp((int)Math.Round(3 * dpi / 96.0), 2, 8);
+        Width = CanvasUnitsW * _scale * _dipsPerPixel;
+        Height = CanvasUnitsH * _scale * _dipsPerPixel;
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        UpdateScale((int)Math.Round(newDpi.PixelsPerInchX));
+        MoveTo(_anchor);
+        LayoutSprite();
+    }
+
+    private int EdgeMargin => 12 * _scale;
+    private int Headroom => 24 * _scale;
+
+    private void LayoutSprite()
+    {
+        if (_player.CurrentName is null) return;
+        AnimationInfo info = _player.Current;
+        double unit = _scale * _dipsPerPixel;
+        int anchorX = _facingRight ? info.FrameWidth - info.AnchorX : info.AnchorX;
+        Sprite.Width = info.FrameWidth * unit;
+        Sprite.Height = info.FrameHeight * unit;
+        System.Windows.Controls.Canvas.SetLeft(Sprite, (AnchorUnitsX - anchorX) * unit);
+        System.Windows.Controls.Canvas.SetTop(Sprite, (AnchorUnitsY - info.AnchorY) * unit);
+        Sprite.RenderTransform = new ScaleTransform(_facingRight ? -1 : 1, 1);
+    }
+
+    private void MoveTo(PixelPoint anchor)
+    {
+        _anchor = anchor;
+        if (_hwnd == IntPtr.Zero) return;
+        WindowTools.Place(_hwnd, anchor.X - AnchorUnitsX * _scale, anchor.Y - AnchorUnitsY * _scale,
+                          CanvasUnitsW * _scale, CanvasUnitsH * _scale);
+    }
+
+    private void Face(bool right)
+    {
+        if (_facingRight == right) return;
+        _facingRight = right;
+        LayoutSprite();
+    }
+
+    private void Play(string animation, Action? then = null)
+    {
+        if (!_player.Has(animation)) return;
+        _player.Play(animation, then);
+        LayoutSprite();
+    }
+
+    private void PlayOnce(string name) =>
+        Play(Anim(name), () => { if (_state == State.Perched) PlayResting(); });
+
+    private void PlayResting() => Play(Anim(RestingAnimation()));
+
+    private string RestingAnimation()
+    {
+        if (_worried) return "land";                                 // flapping in place, worried
+        if (_napping || _leader.IsAsleep) return "sleep";
+        if (DateTime.UtcNow < _celebrateUntil || _leader.IsDancing) return "dance_fast";
+        if (_friend.Mood.IsExhausted) return "tired";
+        return "idle";
+    }
+
+    private bool IsFree => _state == State.Perched && !_player.IsPlayingOnce && !_worried && !_napping &&
+                           !_leader.IsAsleep && !_leader.IsDancing && !_hiddenWithLeader;
+
+    // ------------------------------------------------------------------ where to sit
+
+    /// <summary>A spot right next to Riko on Riko's perch, on the side with room.</summary>
+    private PerchTarget SpotBesideLeader()
+    {
+        PixelPoint l = _leader.Anchor;
+        PixelRect work = DesktopSensors.WorkArea();
+        int lo = work.Left + EdgeMargin, hi = work.Right - EdgeMargin;
+        if (_leader.PerchWindow != 0 &&
+            DesktopSensors.TryGetTopEdge(_leader.PerchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
+        {
+            lo = edge.Left + EdgeMargin / 2;
+            hi = edge.Right - EdgeMargin / 2;
+        }
+        int gap = BesideUnits * _scale;
+        int x = l.X + _side * gap;
+        if (x < lo || x > hi)
+        {
+            _side = -_side;   // no room on that side
+            x = l.X + _side * gap;
+        }
+        x = Math.Clamp(x, lo, Math.Max(lo, hi));
+        return new PerchTarget(_leader.PerchWindow, x, l.Y);
+    }
+
+    // ------------------------------------------------------------------ flying
+
+    private void StartFlight(PerchTarget target, bool beside)
+    {
+        _freeFlight = null;
+        _chase = null;
+        _onArrive = null;
+        _state = State.Flying;
+        _beside = false;
+        _flightGoesBeside = beside;
+        _flightTarget = target;
+        double speed = FlightSpeedUnitsPerSecond * _scale * (_leader.IsNight ? NightSpeed : 1);
+        _flight = new FlightPath(_anchor, target.Point, speed);
+        Play(Anim("fly"));
+        Face(_flight.GoesRight);
+        _flightClock.Restart();
+        _nextRetargetCheck = TimeSpan.FromMilliseconds(250);
+        _motionTimer.Start();
+    }
+
+    private void Land()
+    {
+        _motionTimer.Stop();
+        _flight = null;
+        _freeFlight = null;
+        MoveTo(_flightTarget.Point);
+        _state = State.Perched;
+        _perchWindow = _flightTarget.Window;
+
+        if (_flightGoesBeside && _leader.IsPerched)
+        {
+            _beside = true;
+            _visitingCursor = false;
+            _followAt = null;
+            _offset = new PixelPoint(_anchor.X - _leader.Anchor.X, _anchor.Y - _leader.Anchor.Y);
+            _side = _offset.X >= 0 ? 1 : -1;
+            Face(_leader.Anchor.X > _anchor.X);                      // say hi to Riko
+        }
+        else if (_visitingCursor)
+        {
+            _followAt = DateTime.UtcNow.AddSeconds(_rng.Next(10, 21)); // a short visit, then back to Riko
+        }
+        Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayResting(); });
+    }
+
+    private void OnMotionTick()
+    {
+        if (_state == State.Dragging)
+        {
+            PixelPoint cursor = DesktopSensors.CursorPosition();
+            MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
+            RecordDrag(cursor);
+            return;
+        }
+
+        double t = _flightClock.Elapsed.TotalSeconds;
+
+        if (_state == State.Chasing && _chase is not null)
+        {
+            MoveTo(_chase.PositionAt(t));
+            int direction = _chase.HorizontalDirectionAt(t);
+            if (direction != 0) Face(direction > 0);
+            if (_chase.IsLanding(t)) Play(Anim("land"));
+            if (_chase.IsFinished(t))
+            {
+                _chase = null;
+                _motionTimer.Stop();
+                _state = State.Perched;
+                _beside = true;
+                Face(_leader.Anchor.X > _anchor.X);
+                Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayResting(); });
+            }
+            return;
+        }
+
+        if (_state != State.Flying) return;
+
+        if (_freeFlight is not null)
+        {
+            TimeSpan now = _flightClock.Elapsed;
+            _freeFlight.Step((now - _lastMotionTime).TotalSeconds);
+            _lastMotionTime = now;
+            if (_freeFlight.IsHeadingHome && !_perchRechosen)
+            {
+                _perchRechosen = true;
+                PixelRect work = DesktopSensors.WorkArea();
+                var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+                PerchTarget perch = PerchPlanner.DropBelow(_freeFlight.Position, edges, work, EdgeMargin);
+                _freeFlight.Retarget(perch);
+                _flightTarget = perch;
+            }
+            MoveTo(_freeFlight.Position);
+            if (_freeFlight.IsOnFinalApproach) Play(Anim("land"));
+            if (Math.Abs(_freeFlight.VelocityX) > 10 * _scale) Face(_freeFlight.VelocityX > 0);
+            if (_freeFlight.IsFinished) Land();
+            return;
+        }
+
+        if (_flight is not null)
+        {
+            // Riko may have moved while we were on the way: aim at its new side.
+            if (_flightGoesBeside && _leader.IsPerched && _flightClock.Elapsed >= _nextRetargetCheck &&
+                _flightClock.Elapsed.TotalSeconds < _flight.DurationSeconds - 0.4)
+            {
+                _nextRetargetCheck = _flightClock.Elapsed + TimeSpan.FromMilliseconds(250);
+                PerchTarget now = SpotBesideLeader();
+                if (Math.Abs(now.X - _flightTarget.X) > 6 * _scale || now.Y != _flightTarget.Y)
+                {
+                    StartFlight(now, beside: true);
+                    return;
+                }
+            }
+            MoveTo(_flight.PositionAt(t));
+            if (_onArrive is null && _flight.DurationSeconds - t < 0.35) Play(Anim("land"));
+            if (_flight.IsFinished(t))
+            {
+                if (_onArrive is { } arrive)
+                {
+                    _motionTimer.Stop();
+                    _flight = null;
+                    _onArrive = null;
+                    arrive();
+                    return;
+                }
+                Land();
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ grab and throw (same as Riko)
+
+    private void OnGrab(object sender, MouseButtonEventArgs e)
+    {
+        if (_hiddenWithLeader || _onArrive is not null) return;   // not while leaving
+        _motionTimer.Stop();
+        _flight = null;
+        _freeFlight = null;
+        _chase = null;
+        _beside = false;
+        _followAt = null;
+        _state = State.Dragging;
+
+        PixelPoint cursor = DesktopSensors.CursorPosition();
+        _grabOffset = new PixelPoint(cursor.X - _anchor.X, cursor.Y - _anchor.Y);
+        Play(Anim("held"));
+        _friend.Mood.Played();
+        _flightClock.Restart();
+        _dragTrail.Clear();
+        RecordDrag(cursor);
+        Sprite.CaptureMouse();
+        _motionTimer.Start();
+        e.Handled = true;
+    }
+
+    private void Release()
+    {
+        if (_state != State.Dragging) return;
+        _state = State.Flying;              // set first: ReleaseMouseCapture raises LostMouseCapture
+        Sprite.ReleaseMouseCapture();
+
+        RecordDrag(DesktopSensors.CursorPosition());
+        var (vx, vy) = ThrowVelocity();
+        PixelRect work = DesktopSensors.WorkArea();
+        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var screen = new PixelRect(work.Left + EdgeMargin, work.Top + Headroom,
+                                   Math.Max(work.Left + EdgeMargin, work.Right - EdgeMargin), work.Bottom);
+        PixelPoint aim = FreeFlight.PredictCoastEnd(_anchor, vx, vy, _scale, screen);
+        PerchTarget perch = PerchPlanner.DropBelow(aim, edges, work, EdgeMargin);
+
+        int top = work.Top + Headroom;
+        var bounds = new PixelRect(work.Left + EdgeMargin, top,
+                                   Math.Max(work.Left + EdgeMargin, work.Right - EdgeMargin),
+                                   Math.Max(top + 40 * _scale, perch.Y - 8 * _scale));
+        _flight = null;
+        _flightGoesBeside = false;
+        _visitingCursor = false;
+        _flightTarget = perch;
+        _freeFlight = new FreeFlight(_anchor, perch, bounds, _scale, _rng, null, vx, vy);
+        Play(Anim("fly"));
+        _flightClock.Restart();
+        _lastMotionTime = TimeSpan.Zero;
+        _perchRechosen = false;
+        _motionTimer.Start();
+    }
+
+    private void RecordDrag(PixelPoint cursor)
+    {
+        TimeSpan now = _flightClock.Elapsed;
+        _dragTrail.Add((now, cursor));
+        _dragTrail.RemoveAll(s => now - s.Time > TimeSpan.FromMilliseconds(150));
+    }
+
+    private (double Vx, double Vy) ThrowVelocity()
+    {
+        if (_dragTrail.Count < 2) return (0, 0);
+        var latest = _dragTrail[^1];
+        var oldest = _dragTrail[0];
+        foreach (var sample in _dragTrail)
+            if (latest.Time - sample.Time <= TimeSpan.FromMilliseconds(100)) { oldest = sample; break; }
+        double seconds = (latest.Time - oldest.Time).TotalSeconds;
+        if (seconds < 0.01) return (0, 0);
+        return ((latest.Point.X - oldest.Point.X) / seconds, (latest.Point.Y - oldest.Point.Y) / seconds);
+    }
+
+    // ------------------------------------------------------------------ reacting to Riko
+
+    private void OnLeaderLanded()
+    {
+        if (_state == State.Dragging || _onArrive is not null) return;
+        _beside = false;
+        _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
+    }
+
+    private void OnLeaderGrabbed()
+    {
+        if (_state != State.Perched) return;
+        _worried = true;
+        Face(_leader.Anchor.X > _anchor.X);
+        PlayResting();
+    }
+
+    // ------------------------------------------------------------------ behavior (4 times a second)
+
+    private void OnBehaviorTick()
+    {
+        _ticks++;
+        if (SyncHidden()) return;
+        if (_ticks % 4 == 0) UpdateMood();
+        if (_state != State.Perched) return;
+
+        // Riko being carried: flap worriedly until it's let go.
+        if (_worried && !_leader.IsBeingCarried)
+        {
+            _worried = false;
+            PlayResting();
+        }
+        if (_worried) return;
+
+        StickToRiko();
+        if (_state != State.Perched) return;
+        if (FollowWhenDue()) return;
+        if (NapThroughFocus()) return;
+
+        if (!_player.IsPlayingOnce && _player.CurrentName != Anim(RestingAnimation())) PlayResting();
+        if (!IsFree) return;
+
+        if (_friend.Personality == Personality.Shy && ShyHop()) return;
+        if (_friend.Personality == Personality.Clingy && VisitCursor()) return;
+        if (TryMoment()) return;
+        TryChase();
+    }
+
+    /// <summary>Hides with Riko during fullscreen apps. True while hidden.</summary>
+    private bool SyncHidden()
+    {
+        if (_leader.IsHidden && !_hiddenWithLeader && _state != State.Dragging)
+        {
+            _hiddenWithLeader = true;
+            _motionTimer.Stop();
+            if (_state is State.Flying or State.Chasing)
+            {
+                // Finish the trip instantly: back next to Riko.
+                _flight = null;
+                _freeFlight = null;
+                _chase = null;
+                _state = State.Perched;
+                if (_onArrive is { } arrive) { _onArrive = null; arrive(); return true; }
+                MoveTo(SpotBesideLeader().Point);
+                _beside = true;
+                _offset = new PixelPoint(_anchor.X - _leader.Anchor.X, 0);
+            }
+            _player.Pause();
+            Hide();
+        }
+        else if (!_leader.IsHidden && _hiddenWithLeader)
+        {
+            _hiddenWithLeader = false;
+            Show();
+            MoveTo(_anchor);
+            _player.Resume();
+        }
+        return _hiddenWithLeader;
+    }
+
+    private void UpdateMood()
+    {
+        MoodActivity doing =
+            _napping || _leader.IsAsleep ? MoodActivity.Sleeping :
+            _leader.IsDancing || DateTime.UtcNow < _celebrateUntil ? MoodActivity.Dancing :
+            MoodActivity.Awake;
+        _friend.Mood.Update(TimeSpan.FromSeconds(1), doing);
+        _friend.Mood.LastUpdate = DateTime.Now;
+    }
+
+    /// <summary>While sitting next to Riko, move along when Riko's window moves (or Riko hops).</summary>
+    private void StickToRiko()
+    {
+        if (!_beside)
+        {
+            // Sitting somewhere else: if that window closed or got covered, go back to Riko soon.
+            if (_perchWindow != 0 && _followAt is null &&
+                !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out _))
+                _followAt = DateTime.UtcNow;
+            if (_followAt is null && _leader.IsPerched) _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
+            return;
+        }
+        if (!_leader.IsPerched) return;   // Riko is flying or being carried: wait for it to land
+
+        var want = new PixelPoint(_leader.Anchor.X + _offset.X, _leader.Anchor.Y + _offset.Y);
+        if (want == _anchor) return;
+        int far = 60 * _scale;
+        if (Math.Abs(want.X - _anchor.X) > far || Math.Abs(want.Y - _anchor.Y) > far)
+        {
+            _beside = false;              // Riko ended up far away (without a landing): follow it
+            _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
+            return;
+        }
+        MoveTo(want);
+    }
+
+    /// <summary>Flies back to Riko when it's time. True if it took off.</summary>
+    private bool FollowWhenDue()
+    {
+        if (_followAt is not { } at || DateTime.UtcNow < at || !_leader.IsPerched) return false;
+        _followAt = null;
+        StartFlight(SpotBesideLeader(), beside: true);
+        return true;
+    }
+
+    /// <summary>Naps next to Riko's laptop while you focus, then celebrates when it ends. True while napping.</summary>
+    private bool NapThroughFocus()
+    {
+        if (_leader.IsFocusing)
+        {
+            if (!_napping)
+            {
+                _napping = true;
+                _counted(FlockMoment.FocusNap);
+                PlayResting();
+            }
+            return true;
+        }
+        if (_napping)
+        {
+            _napping = false;
+            _celebrateUntil = DateTime.UtcNow.AddSeconds(3.5);   // wakes up and dances for the break
+            _friend.Mood.Socialized();
+            PlayResting();
+        }
+        return false;
+    }
+
+    /// <summary>Shy: when the cursor comes close, hop to Riko's other side. True if it hopped.</summary>
+    private bool ShyHop()
+    {
+        if (!_beside || DateTime.UtcNow < _shyHopAllowedAt || !_leader.IsPerched) return false;
+        PixelPoint cursor = DesktopSensors.CursorPosition();
+        int near = 45 * _scale;
+        if (Math.Abs(cursor.X - _anchor.X) > near || Math.Abs(cursor.Y - (_anchor.Y - 10 * _scale)) > near) return false;
+        // Only hide if Riko is between us and the cursor afterwards: go to the side away from the cursor.
+        int awaySide = cursor.X > _leader.Anchor.X ? -1 : 1;
+        if (awaySide == _side) return false;
+        _side = awaySide;
+        _shyHopAllowedAt = DateTime.UtcNow.AddSeconds(20);
+        StartFlight(SpotBesideLeader(), beside: true);
+        return true;
+    }
+
+    /// <summary>Clingy: now and then, a short visit to wherever your cursor is. True if it took off.</summary>
+    private bool VisitCursor()
+    {
+        if (!_beside || DateTime.UtcNow < _nextCursorVisitAt) return false;
+        _nextCursorVisitAt = DateTime.UtcNow + _timing.NextCursorVisit();
+        if (_rng.NextDouble() > 0.4) return false;
+
+        PixelRect work = DesktopSensors.WorkArea();
+        PixelPoint cursor = DesktopSensors.CursorPosition();
+        if (Math.Abs(cursor.X - _anchor.X) < 80 * _scale && Math.Abs(cursor.Y - _anchor.Y) < 80 * _scale) return false;
+        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        int side = cursor.X > (work.Left + work.Right) / 2 ? -1 : 1;
+        PerchTarget perch = PerchPlanner.DropBelow(new PixelPoint(cursor.X + side * 30 * _scale, cursor.Y), edges, work, EdgeMargin);
+        _visitingCursor = true;
+        StartFlight(perch, beside: false);
+        return true;
+    }
+
+    /// <summary>Preening or a head bump, if both birds are free. True if it started.</summary>
+    private bool TryMoment()
+    {
+        if (!_beside || DateTime.UtcNow < _nextMomentAt) return false;
+        _nextMomentAt = DateTime.UtcNow + _timing.NextMoment();
+        if (!_leader.IsFree) return false;
+
+        FlockMoment moment = _timing.PickMoment();
+        string anim = moment == FlockMoment.Preen ? "preen" : "bump";
+        bool rikoFacesRight = _anchor.X > _leader.Anchor.X;
+        if (!_leader.TryPlayMoment(anim, rikoFacesRight)) return false;
+
+        Face(!rikoFacesRight);
+        PlayOnce(anim);
+        _friend.Mood.Socialized();
+        _counted(moment);
+        return true;
+    }
+
+    /// <summary>A chase around the screen, if both are free and there is room above. True if it started.</summary>
+    private bool TryChase()
+    {
+        if (!_beside || DateTime.UtcNow < _nextChaseAt) return false;
+        _nextChaseAt = DateTime.UtcNow + _timing.NextChase();
+        if (!_leader.IsFree) return false;
+
+        PixelRect work = DesktopSensors.WorkArea();
+        int lowestTop = Math.Min(_anchor.Y, _leader.Anchor.Y);
+        double ry = Math.Min(45 * _scale, (lowestTop - work.Top - Headroom) / 1.25);
+        if (ry < 15 * _scale) return false;                          // no room above
+        double rx = 70 * _scale;
+        int direction = _rng.Next(2) == 0 ? -1 : 1;
+        double seconds = 4.5 + _rng.NextDouble() * 1.5;
+
+        // Either bird can be the one in front.
+        bool friendLeads = _rng.Next(2) == 0;
+        var (front, back) = friendLeads
+            ? ChasePath.Pair(_anchor, _leader.Anchor, rx, ry, direction, seconds)
+            : ChasePath.Pair(_leader.Anchor, _anchor, rx, ry, direction, seconds);
+        ChasePath mine = friendLeads ? front : back;
+        ChasePath rikos = friendLeads ? back : front;
+        if (!_leader.TryStartChase(rikos)) return false;
+
+        _chase = mine;
+        _beside = false;   // StickToRiko waits until both have landed
+        _state = State.Chasing;
+        Play(Anim("fly"));
+        _flightClock.Restart();
+        _motionTimer.Start();
+        _friend.Mood.Socialized();
+        _counted(FlockMoment.Chase);
+        return true;
+    }
+}

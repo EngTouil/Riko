@@ -90,6 +90,14 @@ public sealed class RikoMood
         Clamp();
     }
 
+    /// <summary>A moment with the other bird: preening, a head bump or a chase.</summary>
+    public void Socialized()
+    {
+        Happiness += 3;
+        Boredom -= 10;
+        Clamp();
+    }
+
     /// <summary>You checked off a task.</summary>
     public void TaskDone()
     {

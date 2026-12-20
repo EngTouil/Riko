@@ -54,6 +54,7 @@ public partial class BirdWindow : Window
     private bool _danceFast;                // current move is the fast groove
     private bool _spinning;                 // current move is a spin
     private DanceMotion? _danceMotion;      // a hop or loop in progress
+    private ChasePath? _chase;              // chasing (or being chased by) the friend
     private readonly PcHealth _pc = new();
     private readonly LoadTracker _cpu = new();
     private bool _lowBattery;
@@ -207,6 +208,7 @@ public partial class BirdWindow : Window
     {
         _hwnd = new WindowInteropHelper(this).Handle;
         WindowTools.MakeQuietOverlay(_hwnd);
+        DesktopSensors.OwnWindows.Add(_hwnd);
         UpdateScale(WindowTools.Dpi(_hwnd));
     }
 
@@ -314,6 +316,63 @@ public partial class BirdWindow : Window
         Mood.LastUpdate = DateTime.Now;
     }
 
+    // ------------------------------------------------------------------ flock: what the friend can see and ask
+
+    /// <summary>Riko landed on a (possibly new) perch.</summary>
+    public event Action? Landed;
+    /// <summary>You picked Riko up.</summary>
+    public event Action? Grabbed;
+
+    public PixelPoint Anchor => _anchor;
+    public nint PerchWindow => _perchWindow;
+    public int Scale => _scale;
+    public bool FacingRight => _facingRight;
+    public bool IsPerched => _state == State.Perched && !_hiddenForFullscreen;
+    public bool IsBeingCarried => _state == State.Dragging;
+    public bool IsHidden => _hiddenForFullscreen;
+    public bool IsAsleep => Asleep;
+    public bool IsFocusing => _focusing;
+    public bool IsDancing => _music.IsPlaying && !_hiddenForFullscreen;
+    public bool IsNight => _isNight;
+
+    /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
+    public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying &&
+                          !_player.IsPlayingOnce && !_remindOnLanding && !_breakDue;
+
+    /// <summary>Plays a shared moment (preen, bump) facing the friend. False if Riko is busy.</summary>
+    public bool TryPlayMoment(string animation, bool faceRight)
+    {
+        if (!IsFree || !_player.Has(Anim(animation))) return false;
+        Face(faceRight);
+        Play(Anim(animation), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        Mood?.Socialized();
+        return true;
+    }
+
+    /// <summary>Takes off for a chase along <paramref name="path"/>. False if Riko is busy.</summary>
+    public bool TryStartChase(ChasePath path)
+    {
+        if (!IsFree) return false;
+        _chase = path;
+        _state = State.Flying;
+        Play(Anim("fly"));
+        _flightClock.Restart();
+        _motionTimer.Start();
+        Mood?.Socialized();
+        return true;
+    }
+
+    private void FinishChase()
+    {
+        ChasePath chase = _chase!;
+        _chase = null;
+        _motionTimer.Stop();
+        MoveTo(chase.End);
+        _state = State.Perched;
+        Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        ScheduleNextFlight();   // rest a while before wandering off
+    }
+
     // ------------------------------------------------------------------ flying
 
     /// <summary>A purposeful flight to a new perch along a single arc.</summary>
@@ -381,6 +440,7 @@ public partial class BirdWindow : Window
             Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         }
         ScheduleNextFlight();
+        Landed?.Invoke();
     }
 
     private void ScheduleNextFlight() =>
@@ -400,6 +460,17 @@ public partial class BirdWindow : Window
             PixelPoint cursor = DesktopSensors.CursorPosition();
             MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
             RecordDrag(cursor);
+            return;
+        }
+
+        if (_state == State.Flying && _chase is not null)
+        {
+            double t = _flightClock.Elapsed.TotalSeconds;
+            MoveTo(_chase.PositionAt(t));
+            int direction = _chase.HorizontalDirectionAt(t);
+            if (direction != 0) Face(direction > 0);
+            if (_chase.IsLanding(t)) Play(Anim("land"));
+            if (_chase.IsFinished(t)) FinishChase();
             return;
         }
 
@@ -457,8 +528,10 @@ public partial class BirdWindow : Window
         _flight = null;
         _freeFlight = null;
         _danceMotion = null;
+        _chase = null;
         _remindOnLanding = false;
         _state = State.Dragging;
+        Grabbed?.Invoke();
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
         _grabOffset = new PixelPoint(cursor.X - _anchor.X, cursor.Y - _anchor.Y);

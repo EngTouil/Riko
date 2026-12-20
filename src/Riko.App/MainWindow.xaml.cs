@@ -10,7 +10,7 @@ using Riko.Core;
 
 namespace Riko.App;
 
-public enum MainPage { Home, Focus, Todo, Settings }
+public enum MainPage { Home, Focus, Todo, Flock, Settings }
 
 /// <summary>
 /// Riko's main window: Home · Focus · To-do · Settings. Closing it only hides it;
@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 {
     private readonly FocusSession _focus;
     private readonly Func<BirdWindow?> _bird;
+    private readonly Func<FlockFriend?> _friend;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MainPage _page = MainPage.Home;
     private bool _hiding;
@@ -32,11 +33,17 @@ public partial class MainWindow : Window
     public event Action? WelcomeDone;
     /// <summary>A to-do was checked off.</summary>
     public event Action? TaskCompleted;
+    public event Action<string>? AdoptRequested;
+    public event Action<string>? RenameFriendRequested;
+    public event Action? GoodbyeRequested;
+    public event Action? CallBackRequested;
 
-    public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, Func<BirdWindow?> bird)
+    public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, Func<BirdWindow?> bird,
+                      Func<FlockFriend?> friend)
     {
         InitializeComponent();
         _focus = focus;
+        _friend = friend;
         _bird = bird;
 
         Logo.Source = SpriteAssets.Portrait("idle");
@@ -48,6 +55,12 @@ public partial class MainWindow : Window
         HomeTab.Checked += (_, _) => ShowPage(MainPage.Home);
         FocusTab.Checked += (_, _) => ShowPage(MainPage.Focus);
         TodoTab.Checked += (_, _) => ShowPage(MainPage.Todo);
+        FlockTab.Checked += (_, _) => ShowPage(MainPage.Flock);
+
+        FlockPage.AdoptRequested += name => AdoptRequested?.Invoke(name);
+        FlockPage.RenameRequested += name => RenameFriendRequested?.Invoke(name);
+        FlockPage.GoodbyeRequested += () => GoodbyeRequested?.Invoke();
+        FlockPage.CallBackRequested += () => CallBackRequested?.Invoke();
         SettingsTab.Checked += (_, _) => ShowPage(MainPage.Settings);
 
         FocusPage.StartRequested += preset => StartFocusRequested?.Invoke(preset);
@@ -89,6 +102,7 @@ public partial class MainWindow : Window
             {
                 MainPage.Focus => FocusTab,
                 MainPage.Todo => TodoTab,
+                MainPage.Flock => FlockTab,
                 MainPage.Settings => SettingsTab,
                 _ => HomeTab,
             };
@@ -150,6 +164,7 @@ public partial class MainWindow : Window
         HomePage.Visibility = page == MainPage.Home ? Visibility.Visible : Visibility.Collapsed;
         FocusPage.Visibility = page == MainPage.Focus ? Visibility.Visible : Visibility.Collapsed;
         TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
+        FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
         RefreshNow();
@@ -159,6 +174,7 @@ public partial class MainWindow : Window
         {
             MainPage.Focus => FocusPage,
             MainPage.Todo => TodoPage,
+            MainPage.Flock => FlockPage,
             MainPage.Settings => SettingsPage,
             _ => HomePage,
         };
@@ -183,5 +199,6 @@ public partial class MainWindow : Window
         if (_page == MainPage.Home)
             HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", FocusLine(now));
         FocusPage.Update(_focus, now);
+        if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
     }
 }
