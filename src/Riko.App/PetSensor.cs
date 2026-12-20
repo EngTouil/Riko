@@ -57,6 +57,6 @@ public sealed class PetSensor
             case PetEvent.Stopped: Stopped?.Invoke(); break;
             case PetEvent.TooMuch: TooMuch?.Invoke(); break;
         }
-        if (!inside) _timer.Stop();
+        if (!_detector.IsWatching) _timer.Stop();   // keeps watching during a short trip off the bird
     }
 }

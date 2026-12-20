@@ -66,7 +66,22 @@ public class PettingTests
         double t = 0;
         for (; t < 2100; t += 30) d.Update(Ms(t), true, 100);
         Rub(d, ref t, 1.5);
-        Assert.Equal(PetEvent.Stopped, d.Update(Ms(t), false, 500));
+        Assert.Equal(PetEvent.None, d.Update(Ms(t), false, 500));            // just left: still petting
+        Assert.True(d.IsPetting);
+        Assert.Equal(PetEvent.Stopped, d.Update(Ms(t + 1400), false, 500));  // gone more than 1.3 s
+    }
+
+    [Fact]
+    public void ABriefTripOffTheBirdKeepsPetting()
+    {
+        var d = new PetDetector(6, TimeSpan.FromSeconds(10));
+        double t = 0;
+        for (; t < 2100; t += 30) d.Update(Ms(t), true, 100);
+        Assert.Contains(PetEvent.Started, Rub(d, ref t, 1.5));
+        for (double end = t + 900; t < end; t += 30)                      // 0.9 s off the bird
+            Assert.Equal(PetEvent.None, d.Update(Ms(t), false, 300));
+        Assert.True(d.IsPetting);
+        Assert.DoesNotContain(PetEvent.Stopped, Rub(d, ref t, 1.5));     // back and rubbing
     }
 
     [Fact]

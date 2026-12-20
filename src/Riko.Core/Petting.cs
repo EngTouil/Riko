@@ -12,13 +12,16 @@ public sealed class PetDetector
     private enum Phase { Away, Hovering, Ready, Petting, Done }
 
     public static readonly TimeSpan HoverBeforePetting = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan RubTimeout = TimeSpan.FromSeconds(0.8);   // no stroke this long: stopped
+    private static readonly TimeSpan RubTimeout = TimeSpan.FromSeconds(1.3);   // no stroke this long: stopped
+    /// <summary>During petting, the cursor may wander off the bird this long (a big stroke) and come back.</summary>
+    public static readonly TimeSpan LeaveGrace = TimeSpan.FromSeconds(1.3);
 
     private readonly double _minStroke;
     private readonly TimeSpan _tooMuchAfter;
 
     private Phase _phase = Phase.Away;
     private TimeSpan _hoverStart, _petStart, _lastReversal;
+    private TimeSpan? _outsideSince;    // ready or petting, but the cursor is off the bird right now
     private readonly Axis _x = new(), _y = new();
     private int _reversals;
 
@@ -64,8 +67,15 @@ public sealed class PetDetector
 
     public bool IsPetting => _phase == Phase.Petting;
 
+    /// <summary>Still watching (the cursor is on the bird, or only just left it).</summary>
+    public bool IsWatching => _phase != Phase.Away;
+
     /// <summary>Starts over (the bird was grabbed, flew off, ...).</summary>
-    public void Reset() => _phase = Phase.Away;
+    public void Reset()
+    {
+        _phase = Phase.Away;
+        _outsideSince = null;
+    }
 
     /// <summary>
     /// Feed it often (every ~30 ms). <paramref name="now"/>: a running clock;
@@ -78,10 +88,22 @@ public sealed class PetDetector
     {
         if (!inside)
         {
+            // Ready or petting: a short trip off the bird is part of a big stroke.
+            if (_phase is Phase.Ready or Phase.Petting)
+            {
+                _outsideSince ??= now;
+                if (now - _outsideSince.Value <= LeaveGrace)
+                {
+                    if (_phase == Phase.Petting) Stroke(now, x, y);
+                    return PetEvent.None;
+                }
+            }
             bool wasPetting = _phase == Phase.Petting;
             _phase = Phase.Away;
+            _outsideSince = null;
             return wasPetting ? PetEvent.Stopped : PetEvent.None;
         }
+        _outsideSince = null;
 
         switch (_phase)
         {
