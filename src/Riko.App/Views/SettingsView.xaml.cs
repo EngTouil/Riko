@@ -39,6 +39,20 @@ public partial class SettingsView : UserControl
 
         Version? version = typeof(SettingsView).Assembly.GetName().Version;
         VersionText.Text = version is null ? "Riko" : $"Riko {version.Major}.{version.Minor}.{version.Build}";
+        AboutRiko.Source = SpriteAssets.Portrait("idle");
+        // Opens your browser only when you click the link. Riko itself never connects to anything.
+        GitHubLink.RequestNavigate += (_, e) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                // No browser set up: nothing to do.
+            }
+            e.Handled = true;
+        };
 
         LetsGoButton.Click += (_, _) =>
         {

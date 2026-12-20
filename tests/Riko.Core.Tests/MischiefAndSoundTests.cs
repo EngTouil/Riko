@@ -52,41 +52,18 @@ public class MischiefTests
     private static readonly DateTime T0 = new(2026, 12, 20, 9, 0, 0);
 
     [Fact]
-    public void ThiefNeedsAStillMouse()
-    {
-        var plan = new MischiefPlanner(new Random(1), T0);
-        DateTime later = T0.AddHours(3);
-        Assert.False(plan.IsDue(MischiefKind.CursorThief, later, false, TimeSpan.FromSeconds(5)));
-        Assert.True(plan.IsDue(MischiefKind.CursorThief, later, false, TimeSpan.FromSeconds(20)));
-    }
-
-    [Fact]
-    public void ThiefStopsAfterTheDailyLimit()
-    {
-        var plan = new MischiefPlanner(new Random(1), T0);
-        DateTime t = T0;
-        for (int i = 0; i < MischiefPlanner.TheftsPerDay; i++)
-        {
-            t = t.AddMinutes(1);
-            plan.Done(MischiefKind.CursorThief, t);
-        }
-        Assert.False(plan.IsDue(MischiefKind.CursorThief, t.AddHours(5), false, TimeSpan.FromMinutes(1)));
-        Assert.True(plan.IsDue(MischiefKind.CursorThief, T0.AddDays(1).AddHours(5), false, TimeSpan.FromMinutes(1)));
-    }
-
-    [Fact]
     public void PlayfulTricksHappenAFewTimesAnHour()
     {
         var plan = new MischiefPlanner(new Random(2), T0);
-        Assert.False(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(5), false, TimeSpan.Zero));
-        Assert.True(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(26), false, TimeSpan.Zero));
+        Assert.False(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(5), false));
+        Assert.True(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(26), false));
     }
 
     [Fact]
     public void BoredomBringsStaringForward()
     {
         var plan = new MischiefPlanner(new Random(3), T0);
-        Assert.True(plan.IsDue(MischiefKind.Stare, T0.AddMinutes(9), bored: true, TimeSpan.Zero));
+        Assert.True(plan.IsDue(MischiefKind.Stare, T0.AddMinutes(9), bored: true));
     }
 
     [Fact]

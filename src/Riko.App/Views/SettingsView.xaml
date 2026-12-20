@@ -162,7 +162,31 @@
                     </CheckBox>
                 </StackPanel>
             </Border>
-            <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+            <!-- About -->
+            <TextBlock Text="About" Style="{StaticResource CardTitle}" Margin="4,22,0,8" />
+            <Border CornerRadius="16" Background="{StaticResource Card}" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="52" Height="52" VerticalAlignment="Top">
+                        <Ellipse Fill="{StaticResource Badge}" />
+                        <Image x:Name="AboutRiko" Width="32" Height="40" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionText" FontWeight="SemiBold" Foreground="{StaticResource Ink}" />
+                        <TextBlock Text="Made with love by Mohammed Touil. Free and open source (GPL-3.0)." Style="{StaticResource Hint}" />
+                        <TextBlock Text="I never go online: everything stays on this PC." Style="{StaticResource Hint}" />
+                        <TextBlock Margin="0,6,0,0">
+                            <Hyperlink x:Name="GitHubLink" NavigateUri="https://github.com/EngTouil/Riko"
+                                       Foreground="{StaticResource Accent}" TextDecorations="{x:Null}">
+                                github.com/EngTouil/Riko
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

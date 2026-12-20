@@ -3,79 +3,41 @@ namespace Riko.Core;
 public enum MischiefKind { CursorThief, Peekaboo, Stare, Tap }
 
 /// <summary>
-/// When Riko gets up to mischief. The cursor thief strikes a few times a day (more when bored);
-/// peekaboo, staring and tapping each happen a few times an hour (staring more when bored).
+/// When Riko plays: peekaboo, staring and tapping each happen a few times an hour; boredom makes
+/// staring come three times sooner. (The cursor thief has its own rule: <see cref="AwayThief"/>.)
 /// </summary>
 public sealed class MischiefPlanner
 {
-    /// <summary>The mouse (and keyboard) must have been still this long before the cursor can be stolen.</summary>
-    public static readonly TimeSpan StillBeforeTheft = TimeSpan.FromSeconds(15);
-    public const int TheftsPerDay = 6, TheftsPerDayBored = 10;
-
     private readonly Random _rng;
     private readonly Dictionary<MischiefKind, DateTime> _next = new();
     private readonly Dictionary<MischiefKind, DateTime> _since = new();   // when each wait started
-    private DateTime _day;
-    private int _theftsToday;
 
     public MischiefPlanner(Random rng, DateTime now)
     {
         _rng = rng;
-        _day = now.Date;
         foreach (MischiefKind kind in Enum.GetValues<MischiefKind>())
         {
             _since[kind] = now;
-            _next[kind] = now + Gap(kind);
+            _next[kind] = now + Gap();
         }
     }
 
-    /// <summary>The time between two of the same trick.</summary>
-    private TimeSpan Gap(MischiefKind kind) => kind switch
-    {
-        MischiefKind.CursorThief => TimeSpan.FromMinutes(_rng.Next(60, 151)),
-        _ => TimeSpan.FromMinutes(_rng.Next(12, 26)),          // a few times an hour each
-    };
+    /// <summary>12 to 25 minutes between two of the same trick: a few times an hour.</summary>
+    private TimeSpan Gap() => TimeSpan.FromMinutes(_rng.Next(12, 26));
 
-    /// <summary>
-    /// Is it time for this trick? <paramref name="idle"/>: how long the mouse and keyboard
-    /// have been untouched (only matters for the cursor thief).
-    /// </summary>
-    public bool IsDue(MischiefKind kind, DateTime now, bool bored, TimeSpan idle)
+    /// <summary>Is it time for this trick?</summary>
+    public bool IsDue(MischiefKind kind, DateTime now, bool bored)
     {
-        NewDay(now);
-        if (kind == MischiefKind.CursorThief)
-        {
-            if (idle < StillBeforeTheft) return false;
-            if (_theftsToday >= (bored ? TheftsPerDayBored : TheftsPerDay)) return false;
-        }
         DateTime due = _next[kind];
-        // Boredom makes the cursor thief and staring come three times sooner.
-        if (bored && kind is MischiefKind.CursorThief or MischiefKind.Stare)
-            due = _since[kind] + (due - _since[kind]) / 3;
+        if (bored && kind == MischiefKind.Stare) due = _since[kind] + (due - _since[kind]) / 3;
         return now >= due;
     }
 
-    /// <summary>The trick happened (or was tried): plan the next one.</summary>
+    /// <summary>The trick happened: plan the next one.</summary>
     public void Done(MischiefKind kind, DateTime now)
     {
-        NewDay(now);
-        if (kind == MischiefKind.CursorThief) _theftsToday++;
         _since[kind] = now;
-        _next[kind] = now + Gap(kind);
-    }
-
-    /// <summary>Try again a bit later (for example Riko was busy).</summary>
-    public void Postpone(MischiefKind kind, DateTime now)
-    {
-        _since[kind] = now;
-        _next[kind] = now + TimeSpan.FromMinutes(2);
-    }
-
-    private void NewDay(DateTime now)
-    {
-        if (now.Date == _day) return;
-        _day = now.Date;
-        _theftsToday = 0;
+        _next[kind] = now + Gap();
     }
 
     /// <summary>How long Riko carries the cursor around: 5 to 7 seconds.</summary>

@@ -1,0 +1,54 @@
+# Changelog
+
+All of Riko was built in December 2026, one small, tested step at a time.
+
+## 1.0.0
+- Installer: installs just for you (no admin), Start menu entry, optional desktop shortcut, and an uninstaller that asks before deleting Riko's memories
+- About section in Settings with the version and a link to the project
+- Cleanup: removed unused code, `test.bat` to run the tests, shorter README, this changelog
+
+## 0.7.1
+- Click Riko (without dragging) to hear its own song; it giggles and stays put
+- Desktop quotes about 1 time in 2, in a smaller, see-through bubble
+
+## 0.7.0: Petting, bond, feelings and quotes
+- Petting: rest the cursor 2 seconds, then rub in any direction; hearts float up. Ten seconds nonstop is too much: a "!", a hop away and a turned back. Short trips off the bird don't stop the petting
+- The friend can be petted too: the shy one only briefly, the clingy one loves it
+- Bond hearts on Home: grows with every day together and with petting; about a week to best friends
+- Close friends: Riko sometimes rides on your resting cursor
+- Sulks after 2 hours of PC time without attention; when bored, flies next to the cursor to stare
+- Little thoughts in a speech bubble when you go back to the desktop; the friend sometimes agrees
+
+## 0.6.x: Mischief and sound
+- Cursor thief: after 10 to 15 seconds away, Riko looks around, makes up its mind, grabs the cursor in its claws and flies around with it for 5 to 7 seconds (then only now and then while you stay away). Move the mouse for a short tug-of-war
+- Peekaboo from the screen edge, staring with big eyes, silent screen tapping; the friend giggles along
+- 8-bit sounds made in code (off by default): chirps, wing flaps, giggles, trills, a task "pop", a focus fanfare
+- Little waddling walks along the perch
+- "Riko is already running" message, version shown in Settings
+
+## New look
+- Riko became a gray cockatiel: yellow crest, a soft yellow touch on the head, orange-red cheeks, a yellow tail tip
+
+## 0.5.0: Flock
+- Adopt a white budgie friend with a name and a hidden personality (shy or clingy)
+- It sits beside Riko, follows it, preens it, bumps heads, chases it around the screen, naps while you focus
+- Flock tab: rename, mood, today's log, say goodbye and call back
+
+## 0.4.x: Focus, to-do and the main window
+- Focus timer (Short 25/5, Long 50/10, Deep 90/15): Riko wears glasses and types on a tiny laptop
+- To-do list with today's progress, popping checks, drag to reorder, click anywhere to check, two-step clear
+- Main window with tabs (Home, Focus, To-do, Settings), smooth animations and friendly wording
+- Riko's mood: happiness, energy and boredom
+
+## 0.3.0
+- Dances to any sound (reads only the speaker level), with random moves
+- Tired when the PC is busy, droopy on low battery, hides during fullscreen apps
+- One-file Riko.exe to share
+
+## 0.2.0
+- Naps when you're away, nightcap at night, break reminders, sleep mode, start with Windows
+- Welcome and settings window in a soft style
+
+## 0.1.0
+- The first Riko: pixel-art bird on the taskbar and window edges, idle breathing and blinking
+- Flies between windows; grab, drag and throw it, and it flies around before landing

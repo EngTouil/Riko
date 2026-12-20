@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="0.7.1.0" name="Riko.app" />
+  <assemblyIdentity version="1.0.0.0" name="Riko.app" />
 
   <!-- Runs as a normal user. Riko never asks for admin rights. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
