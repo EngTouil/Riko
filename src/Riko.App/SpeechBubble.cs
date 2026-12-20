@@ -39,43 +39,42 @@ public sealed class SpeechBubble : Window
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         var ink = (Brush)Application.Current.FindResource("Ink");
-        var cream = (Brush)Application.Current.FindResource("Cream");
+        // Half see-through, so the bubble doesn't hide what's behind it.
+        var cream = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFC, 0xF7));
+        var edge = new SolidColorBrush(Color.FromArgb(0xB0, 0x2F, 0x2D, 0x38));
 
         var label = new TextBlock
         {
             Text = text,
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = small ? 140 : 250,
-            FontSize = small ? 12.5 : 13.5,
+            MaxWidth = small ? 120 : 200,
+            FontSize = small ? 10.5 : 11.5,
+            FontWeight = FontWeights.SemiBold,   // stays readable on a see-through bubble
             Foreground = ink,
             TextAlignment = TextAlignment.Center,
         };
         _box = new Border
         {
             Background = cream,
-            BorderBrush = ink,
-            BorderThickness = new Thickness(2),
-            CornerRadius = new CornerRadius(10),
-            Padding = small ? new Thickness(10, 5, 10, 6) : new Thickness(13, 8, 13, 9),
+            BorderBrush = edge,
+            BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(9),
+            Padding = small ? new Thickness(8, 3, 8, 4) : new Thickness(10, 5, 10, 6),
             Child = label,
         };
         // The little tail under the bubble, pointing down at the bird.
         var tail = new Path
         {
-            Data = Geometry.Parse("M0,0 L7,9 L14,0"),
+            Data = Geometry.Parse("M0,0 L6,8 L12,0"),
             Fill = cream,
-            Stroke = ink,
-            StrokeThickness = 2,
+            Stroke = edge,
+            StrokeThickness = 1.5,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, -2, 0, 0),
         };
         var stack = new StackPanel { Margin = new Thickness(6) };
         stack.Children.Add(_box);
         stack.Children.Add(tail);
-        stack.Effect = new System.Windows.Media.Effects.DropShadowEffect
-        {
-            BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.18, Color = Colors.Black,
-        };
         Content = stack;
         Opacity = 0;
         Cursor = System.Windows.Input.Cursors.Hand;

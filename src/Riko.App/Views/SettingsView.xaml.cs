@@ -21,7 +21,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
 
-        foreach (CheckBox box in new[] { WanderingBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, ThiefBox, PlayfulBox, QuotesBox, RideBox, SoundsBox, StartupBox })
+        foreach (CheckBox box in new[] { WanderingBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, ThiefBox, PlayfulBox, QuotesBox, RideBox, ClickSoundBox, SoundsBox, StartupBox })
         {
             box.Checked += (_, _) => Collect();
             box.Unchecked += (_, _) => Collect();
@@ -62,6 +62,7 @@ public partial class SettingsView : UserControl
         PlayfulBox.IsChecked = _settings.Playful;
         QuotesBox.IsChecked = _settings.Quotes;
         RideBox.IsChecked = _settings.RideCursor;
+        ClickSoundBox.IsChecked = _settings.ClickSound;
         SoundsBox.IsChecked = _settings.Sounds;
         VolumeSlider.Value = _settings.Volume;
         VolumeText.Text = $"{_settings.Volume}%";
@@ -94,6 +95,7 @@ public partial class SettingsView : UserControl
         _settings.Playful = PlayfulBox.IsChecked == true;
         _settings.Quotes = QuotesBox.IsChecked == true;
         _settings.RideCursor = RideBox.IsChecked == true;
+        _settings.ClickSound = ClickSoundBox.IsChecked == true;
         _settings.Sounds = SoundsBox.IsChecked == true;
         _settings.Volume = (int)Math.Round(VolumeSlider.Value);
         SettingsChanged?.Invoke(_settings.Clone());

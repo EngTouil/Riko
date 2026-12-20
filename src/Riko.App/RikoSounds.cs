@@ -37,6 +37,47 @@ public static class RikoSounds
         PlayNow(sound, pitch);
     }
 
+    private static byte[]? _clickWav;
+
+    /// <summary>
+    /// Your sound when you click Riko. It plays whenever you click (you asked for it), even if the
+    /// 8-bit chirps are off; it has its own switch in Settings.
+    /// </summary>
+    public static void PlayClick()
+    {
+        if (!_settings.ClickSound) return;
+        try
+        {
+            _clickWav ??= LoadResource("pack://application:,,,/Assets/riko_click.wav");
+            PlayBytes(_clickWav, TimeSpan.FromSeconds(7.2));
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or TimeoutException)
+        {
+            // No sound device: stay quiet.
+        }
+    }
+
+    private static byte[] LoadResource(string uri)
+    {
+        var info = System.Windows.Application.GetResourceStream(new Uri(uri))
+                   ?? throw new IOException("The click sound is missing from the app.");
+        using Stream stream = info.Stream;
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    private static void PlayBytes(byte[] wav, TimeSpan length)
+    {
+        _player?.Stop();
+        _player?.Dispose();
+        _stream?.Dispose();
+        _stream = new MemoryStream(wav, writable: false);
+        _player = new SoundPlayer(_stream);
+        _player.Play();
+        PlayingUntil = DateTime.UtcNow + length + TimeSpan.FromMilliseconds(400);
+    }
+
     /// <summary>Plays a sound ignoring focus and quiet time (the volume slider's preview).</summary>
     public static void Preview(RikoSound sound)
     {
@@ -57,13 +98,7 @@ public static class RikoSounds
             }
 
             // One sound at a time; a new one replaces the old one.
-            _player?.Stop();
-            _player?.Dispose();
-            _stream?.Dispose();
-            _stream = new MemoryStream(wav, writable: false);
-            _player = new SoundPlayer(_stream);
-            _player.Play();   // asynchronous
-            PlayingUntil = DateTime.UtcNow + Chiptune.Length(sound, pitch) + TimeSpan.FromMilliseconds(400);
+            PlayBytes(wav, Chiptune.Length(sound, pitch));
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or TimeoutException)
         {

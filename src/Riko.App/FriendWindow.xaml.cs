@@ -65,6 +65,8 @@ public partial class FriendWindow : Window
     private bool _perchRechosen;
 
     private PixelPoint _grabOffset;
+    private PixelPoint _pressAt;
+    private bool _grabPending;              // pressed, not yet sure if it's a click or a drag
     private readonly List<(TimeSpan Time, PixelPoint Point)> _dragTrail = new();
 
     private bool _worried;                  // Riko is being carried
@@ -315,6 +317,12 @@ public partial class FriendWindow : Window
         if (_state == State.Dragging)
         {
             PixelPoint cursor = DesktopSensors.CursorPosition();
+            if (_grabPending)
+            {
+                bool moved = Math.Abs(cursor.X - _pressAt.X) > 5 || Math.Abs(cursor.Y - _pressAt.Y) > 5;
+                if (!moved && _flightClock.Elapsed < TimeSpan.FromMilliseconds(350)) return;
+                CommitGrab();
+            }
             MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
             RecordDrag(cursor);
             return;
@@ -419,16 +427,16 @@ public partial class FriendWindow : Window
         _freeFlight = null;
         _chase = null;
         _walk = null;
-        _beside = false;
         _followAt = null;
         _petting = false;
         PetSensor.Reset();
+        _grabPending = _state == State.Perched;   // (stays "beside Riko" unless it turns into a real pick-up)   // sitting: maybe just a click
         _state = State.Dragging;
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
         _grabOffset = new PixelPoint(cursor.X - _anchor.X, cursor.Y - _anchor.Y);
-        Play(Anim("held"));
-        _friend.Mood.Played();
+        _pressAt = cursor;
+        if (!_grabPending) CommitGrab();
         _flightClock.Restart();
         _dragTrail.Clear();
         RecordDrag(cursor);
@@ -437,9 +445,30 @@ public partial class FriendWindow : Window
         e.Handled = true;
     }
 
+    private void CommitGrab()
+    {
+        _grabPending = false;
+        _beside = false;
+        Play(Anim("held"));
+        _friend.Mood.Played();
+    }
+
     private void Release()
     {
         if (_state != State.Dragging) return;
+        if (_grabPending)
+        {
+            // Just a click: a happy giggle and a chirp, and it stays where it is.
+            _grabPending = false;
+            _state = State.Perched;
+            Sprite.ReleaseMouseCapture();
+            _motionTimer.Stop();
+            MoveTo(_anchor);
+            _friend.Mood.Played();
+            RikoSounds.Play(RikoSound.HappyTrill, RikoSounds.FriendPitch);
+            PlayOnce("giggle");
+            return;
+        }
         _state = State.Flying;              // set first: ReleaseMouseCapture raises LostMouseCapture
         Sprite.ReleaseMouseCapture();
 

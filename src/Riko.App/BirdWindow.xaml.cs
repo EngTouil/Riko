@@ -76,6 +76,10 @@ public partial class BirdWindow : Window
     private FlightPath? _flight;
     private PerchTarget _flightTarget;
     private PixelPoint _grabOffset;
+    private PixelPoint _pressAt;            // where the mouse button went down on Riko
+    private bool _grabPending;              // pressed, but not yet sure if it's a click or a drag
+    private const int ClickSlop = 5;        // pixels the mouse may move and still be a click
+    private static readonly TimeSpan ClickTime = TimeSpan.FromMilliseconds(350);
     private FreeFlight? _freeFlight;        // wandering flight after Riko is dropped or thrown
     private readonly List<(TimeSpan Time, PixelPoint Point)> _dragTrail = new();   // recent cursor positions
     private TimeSpan _lastMotionTime;
@@ -484,6 +488,13 @@ public partial class BirdWindow : Window
         if (_state == State.Dragging)
         {
             PixelPoint cursor = DesktopSensors.CursorPosition();
+            if (_grabPending)
+            {
+                // Moved a few pixels, or held the button down: that's a pick-up after all.
+                bool moved = Math.Abs(cursor.X - _pressAt.X) > ClickSlop || Math.Abs(cursor.Y - _pressAt.Y) > ClickSlop;
+                if (!moved && _flightClock.Elapsed < ClickTime) return;
+                CommitGrab();
+            }
             MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
             RecordDrag(cursor);
             return;
@@ -582,13 +593,15 @@ public partial class BirdWindow : Window
         _attention.Noticed();
         _giggleOnLanding = false;
         _remindOnLanding = false;
+        // Sitting Riko: wait to see if this is a click (sound) or the start of a drag.
+        // Flying Riko: it's a catch, pick it up right away.
+        _grabPending = _state == State.Perched;
         _state = State.Dragging;
-        Grabbed?.Invoke();
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
         _grabOffset = new PixelPoint(cursor.X - _anchor.X, cursor.Y - _anchor.Y);
-        Play(Anim("held"));                      // nervous flapping
-        Mood?.Played();
+        _pressAt = cursor;
+        if (!_grabPending) CommitGrab();
         _flightClock.Restart();            // also times the drag, to measure the throw
         _dragTrail.Clear();
         RecordDrag(cursor);
@@ -597,11 +610,37 @@ public partial class BirdWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>It really is a pick-up: flap nervously and tell the friend.</summary>
+    private void CommitGrab()
+    {
+        _grabPending = false;
+        Play(Anim("held"));                      // nervous flapping
+        Grabbed?.Invoke();
+        Mood?.Played();
+    }
+
+    /// <summary>A quick click on Riko (no drag): your sound, a happy giggle, and Riko stays put.</summary>
+    private void OnClicked()
+    {
+        MoveTo(_anchor);
+        Mood?.Played();
+        RikoSounds.PlayClick();
+        Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+    }
+
     private void Release()
     {
         if (_state != State.Dragging) return;
         _state = State.Perched;            // set first: ReleaseMouseCapture raises LostMouseCapture
         Sprite.ReleaseMouseCapture();
+
+        if (_grabPending)
+        {
+            _grabPending = false;
+            _motionTimer.Stop();
+            OnClicked();
+            return;
+        }
 
         // Measure the throw first: scanning the windows below takes a few milliseconds.
         RecordDrag(DesktopSensors.CursorPosition());

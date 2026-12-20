@@ -121,6 +121,14 @@
                     </CheckBox>
                     <Rectangle Style="{StaticResource Divider}" />
 
+                    <CheckBox x:Name="ClickSoundBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Sound when you click me" />
+                            <TextBlock Text="Click me (without dragging) and I sing my little song" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
                     <CheckBox x:Name="SoundsBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Sounds" />

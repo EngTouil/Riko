@@ -34,6 +34,8 @@ public sealed class RikoSettings
     public bool Quotes { get; set; } = true;
     /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>
     public bool RideCursor { get; set; } = true;
+    /// <summary>Riko's own sound when you click it (separate from the 8-bit chirps).</summary>
+    public bool ClickSound { get; set; } = true;
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
 
