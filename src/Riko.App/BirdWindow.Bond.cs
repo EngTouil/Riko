@@ -121,7 +121,7 @@ public partial class BirdWindow
 
         if (!_settings.Quotes) return;
         bool onDesktop = DesktopSensors.IsDesktopForeground();
-        if (onDesktop && !_wasOnDesktop) SayQuote();
+        if (onDesktop && !_wasOnDesktop && _rng.Next(5) == 0) SayQuote();   // about 1 time in 5: a nice surprise
         _wasOnDesktop = onDesktop;
     }
 

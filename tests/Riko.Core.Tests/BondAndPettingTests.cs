@@ -70,6 +70,23 @@ public class PettingTests
     }
 
     [Fact]
+    public void UpDownRubbingCountsToo()
+    {
+        var d = new PetDetector(6, TimeSpan.FromSeconds(10));
+        double t = 0;
+        for (; t < 2100; t += 30) d.Update(Ms(t), true, 100, 100);
+        var events = new List<PetEvent>();
+        for (double end = t + 1500; t < end; t += 30)
+        {
+            double phase = (t / 300.0) % 2;
+            double y = 100 + (phase < 1 ? phase : 2 - phase) * 20;
+            var e = d.Update(Ms(t), true, 100, y);
+            if (e != PetEvent.None) events.Add(e);
+        }
+        Assert.Contains(PetEvent.Started, events);
+    }
+
+    [Fact]
     public void TinyJiggleIsNotPetting()
     {
         var d = new PetDetector(6, TimeSpan.FromSeconds(10));

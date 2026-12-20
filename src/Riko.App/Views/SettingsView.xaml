@@ -106,7 +106,7 @@
                     <CheckBox x:Name="QuotesBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Quotes on your desktop" />
-                            <TextBlock Text="When you go back to your desktop, I share a little thought to cheer you on"
+                            <TextBlock Text="Now and then, when you go back to your desktop, I share a little thought to cheer you on"
                                        Style="{StaticResource Hint}" />
                         </StackPanel>
                     </CheckBox>

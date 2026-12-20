@@ -51,7 +51,7 @@ public sealed class PetSensor
         PixelPoint cursor = DesktopSensors.CursorPosition();
         PixelRect? body = _body();
         bool inside = body is { } b && b.Contains(cursor);
-        switch (_detector.Update(_clock.Elapsed, inside, cursor.X))
+        switch (_detector.Update(_clock.Elapsed, inside, cursor.X, cursor.Y))
         {
             case PetEvent.Started: Started?.Invoke(); break;
             case PetEvent.Stopped: Stopped?.Invoke(); break;
