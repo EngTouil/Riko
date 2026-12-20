@@ -88,7 +88,7 @@ public partial class BirdWindow : Window
         _breaks = new BreakTracker(TimeSpan.FromMinutes(settings.BreakMinutes));
         _isNight = IsNightNow();
 
-        _player = new SpritePlayer(Sprite, LoadManifest(), LoadSheet);
+        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
 
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
         _behaviorTimer.Tick += (_, _) => OnBehaviorTick();
@@ -135,6 +135,21 @@ public partial class BirdWindow : Window
     }
 
     private bool Asleep => _sleepMode || _idleAsleep;
+
+    /// <summary>What Riko is doing, in words, for the Home page.</summary>
+    public string Activity =>
+        _state == State.Dragging ? "Riko is being carried" :
+        _state == State.Flying ? "Riko is flying" :
+        _hiddenForFullscreen ? "Riko is hiding while you're in fullscreen" :
+        Asleep ? "Riko is sleeping" :
+        _focusing ? "Riko is working with you" :
+        _music.IsPlaying ? "Riko is dancing" :
+        _cpu.IsBusy ? "Riko is tired: your PC is busy" :
+        _lowBattery ? "Riko is sleepy: low battery" :
+        "Riko is relaxing";
+
+    /// <summary>The animation Riko is playing right now, so the Home page can show the same.</summary>
+    public string CurrentAnimation => _player.CurrentName ?? "idle";
 
     // ------------------------------------------------------------------ focus sessions
 
@@ -218,25 +233,6 @@ public partial class BirdWindow : Window
 
     private int EdgeMargin => 12 * _scale; // keep Riko this far from the ends of an edge
     private int Headroom => 24 * _scale;   // space Riko needs above an edge
-
-    private static SpriteManifest LoadManifest()
-    {
-        var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/riko_sprites.json"))
-                   ?? throw new InvalidOperationException("riko_sprites.json is missing from the app resources.");
-        using var stream = info.Stream;
-        return SpriteManifest.Load(stream);
-    }
-
-    private static BitmapSource LoadSheet(string fileName)
-    {
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.UriSource = new Uri($"pack://application:,,,/Assets/{fileName}");
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.EndInit();
-        image.Freeze();
-        return image;
-    }
 
     // ------------------------------------------------------------------ drawing and moving
 

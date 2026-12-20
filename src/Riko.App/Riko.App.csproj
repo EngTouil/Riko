@@ -13,7 +13,7 @@
     <AssemblyName>Riko</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>Riko</Product>
     <Description>A tiny pixel-art budgie that lives on your desktop.</Description>
   </PropertyGroup>

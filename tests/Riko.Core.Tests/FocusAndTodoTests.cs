@@ -73,3 +73,32 @@ public class TodoTests
         File.Delete(path);
     }
 }
+
+public class FocusPauseTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 20, 9, 0, 0);
+
+    [Fact]
+    public void PausedTimeDoesNotCount()
+    {
+        var session = new FocusSession();
+        session.Start(FocusPreset.Short, T0);
+        session.Pause(T0.AddMinutes(10));                       // 15 min left
+        Assert.Equal(FocusEvent.None, session.Update(T0.AddMinutes(40)));
+        Assert.Equal(TimeSpan.FromMinutes(15), session.Remaining(T0.AddMinutes(40)));
+
+        session.Resume(T0.AddMinutes(40));
+        Assert.Equal(FocusEvent.None, session.Update(T0.AddMinutes(54)));
+        Assert.Equal(FocusEvent.FocusEnded, session.Update(T0.AddMinutes(55)));
+    }
+
+    [Fact]
+    public void StatusSaysPaused()
+    {
+        var session = new FocusSession();
+        session.Start(FocusPreset.Short, T0);
+        session.Pause(T0.AddMinutes(5));
+        Assert.Equal("Focus · paused (20 min left)", session.Status(T0.AddMinutes(30)));
+        Assert.Equal(TimeSpan.FromMinutes(25), session.PhaseLength);
+    }
+}

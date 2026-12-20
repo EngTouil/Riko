@@ -37,9 +37,10 @@ Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/Nat
 | Dances to music | When sound plays for a couple of seconds, Riko dances with random moves: grooves, fast grooves, spins, hops along its perch, little loop-the-loops in the air and wing waves. Never the same move twice in a row |
 | Tired when the PC is busy | CPU above 80% for about 10 seconds: Riko fluffs up, blinks slowly and sweats |
 | Sleepy on low battery | On battery with 20% or less: Riko crouches with its eyes almost shut |
-| Focus timer | Tray → Focus: Short (25 + 5 min), Long (50 + 10) or Deep (90 + 15). Riko puts on glasses and works on a tiny laptop next to your window, stays still, and stretches when it's time for a break. A Windows notification tells you when focus and break end |
-| To-do list | Tray → To-do: a small list to add, check off and delete tasks. Saved in `%AppData%\Riko\todo.json` |
-| Settings | Welcome window on first launch; later from the tray icon → Settings |
+| Main window | Click the tray icon (near the clock) to open Riko's window: **Home** (Riko live, what it's doing, quick focus start, today's to-dos), **Focus**, **To-do** and **Settings**. The ✕ only hides the window; Riko stays on your desktop |
+| Focus timer | In the window's Focus tab: Short (25 + 5 min), Long (50 + 10) or Deep (90 + 15), with a big countdown ring and Pause / Stop. Riko puts on glasses and works on a tiny laptop next to your window, stays still, and stretches when it's time for a break. A Windows notification tells you when focus and break end |
+| To-do list | In the window's To-do tab: a list to add, check off and delete tasks. Saved in `%AppData%\Riko\todo.json` |
+| Settings | In the window's Settings tab; changes apply right away. On first launch a welcome banner opens there |
 | Start with Windows | Optional, for your user only, no admin rights |
 
 ## Run it
@@ -52,7 +53,7 @@ Double-click `run.bat`, or in a terminal in this folder:
 dotnet run --project src/Riko.App -c Release
 ```
 
-To quit, right-click Riko's icon in the system tray (bottom right, you may need to click ^ to see it) and choose **Quit**. The same menu has **Focus**, **To-do**, **Sleep mode** and **Settings**.
+Left-click Riko's icon in the system tray (bottom right, you may need to click ^ to see it) to open the main window. Right-click it for **Open Riko**, **Sleep mode** and **Quit**.
 
 With Visual Studio: open `Riko.slnx`, set **Riko.App** as the startup project, press F5.
 
