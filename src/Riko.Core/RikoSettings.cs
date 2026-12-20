@@ -27,7 +27,7 @@ public sealed class RikoSettings
     /// <summary>Peekaboo from the screen edge, staring and silent screen tapping.</summary>
     public bool Playful { get; set; } = true;
     /// <summary>Little 8-bit chirps.</summary>
-    public bool Sounds { get; set; } = true;
+    public bool Sounds { get; set; } = false;   // off until you turn it on
     /// <summary>Sound volume, 0–100. Quiet by default.</summary>
     public int Volume { get; set; } = 20;
 
