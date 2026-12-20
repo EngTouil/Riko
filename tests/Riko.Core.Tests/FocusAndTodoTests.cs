@@ -182,3 +182,25 @@ public class MoodTests
         Assert.Equal(65, mood.Happiness);
     }
 }
+
+public class TodoClearTests
+{
+    [Fact]
+    public void ClearDoneKeepsOpenTasks()
+    {
+        var list = new TodoList();
+        var a = list.Add("a")!; list.Add("b");
+        list.Toggle(a.Id);
+        Assert.Equal(1, list.ClearDone());
+        Assert.Equal(new[] { "b" }, list.Items.Select(i => i.Text).ToArray());
+    }
+
+    [Fact]
+    public void ClearAllEmptiesTheList()
+    {
+        var list = new TodoList();
+        list.Add("a"); list.Add("b");
+        list.ClearAll();
+        Assert.Empty(list.Items);
+    }
+}

@@ -65,6 +65,12 @@ public sealed class TodoList
 
     public void Remove(Guid id) => Items.RemoveAll(i => i.Id == id);
 
+    /// <summary>Removes every checked-off task. Returns how many went.</summary>
+    public int ClearDone() => Items.RemoveAll(i => i.Done);
+
+    /// <summary>Removes every task.</summary>
+    public void ClearAll() => Items.Clear();
+
     /// <summary>Open tasks first, then finished ones, each in your order.</summary>
     public IEnumerable<TodoItem> Ordered() =>
         Items.Where(i => !i.Done).Concat(Items.Where(i => i.Done));

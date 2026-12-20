@@ -10,10 +10,19 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel>
-            <TextBlock Text="To-do" Style="{StaticResource PageTitle}" />
-            <TextBlock x:Name="CountText" Style="{StaticResource Hint}" FontSize="13.5" />
-        </StackPanel>
+        <Grid>
+            <StackPanel>
+                <TextBlock Text="To-do" Style="{StaticResource PageTitle}" />
+                <TextBlock x:Name="CountText" Style="{StaticResource Hint}" FontSize="13.5" />
+            </StackPanel>
+            <!-- Each needs two clicks: the first one asks "Sure?" -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                <Button x:Name="ClearDoneButton" Style="{StaticResource SoftButton}" Content="Clear finished"
+                        MinWidth="132" FontSize="13" />
+                <Button x:Name="ClearAllButton" Style="{StaticResource SoftButton}" Content="Clear all"
+                        MinWidth="132" FontSize="13" Margin="8,0,0,0" />
+            </StackPanel>
+        </Grid>
 
         <!-- Today's progress -->
         <Border Grid.Row="1" Style="{StaticResource CardBox}" Padding="20,14" Margin="0,14,0,0">

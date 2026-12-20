@@ -44,6 +44,53 @@ public partial class TodoView : UserControl
         Input.TextChanged += (_, _) =>
             Placeholder.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ProgressTrack.SizeChanged += (_, _) => DrawProgress(animate: false);
+
+        TwoStep(ClearDoneButton, "Clear finished", () =>
+        {
+            if (_list is null) return;
+            _list.ClearDone();
+            AfterChange();
+        });
+        TwoStep(ClearAllButton, "Clear all", () =>
+        {
+            if (_list is null) return;
+            _list.ClearAll();
+            AfterChange();
+        });
+    }
+
+    /// <summary>
+    /// First click: the button turns red and asks "Sure? Click again". A second click within
+    /// 3 seconds runs <paramref name="action"/>; otherwise the button calms down again.
+    /// </summary>
+    private void TwoStep(Button button, string label, Action action)
+    {
+        var normal = (Style)FindResource("SoftButton");
+        var danger = (Style)FindResource("DangerButton");
+        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+
+        void Calm()
+        {
+            timeout.Stop();
+            button.Style = normal;
+            button.Content = label;
+        }
+
+        timeout.Tick += (_, _) => Calm();
+        button.Click += (_, _) =>
+        {
+            if (button.Style == danger)
+            {
+                Calm();
+                action();
+                return;
+            }
+            button.Style = danger;
+            button.Content = "Sure? Click again";
+            Motion.FadeIn(button, fromY: 0, seconds: 0.2);
+            timeout.Start();
+        };
+        button.IsVisibleChanged += (_, _) => Calm();   // leaving the page cancels the question
     }
 
     public void Attach(TodoList list, Action save)
@@ -92,6 +139,8 @@ public partial class TodoView : UserControl
             : open == 0 ? "All done! I'm so proud of you"
             : open == 1 ? "Just 1 task left, you got this" : $"{open} tasks left, one at a time";
         EmptyState.Visibility = _list.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearDoneButton.IsEnabled = _list.Items.Any(i => i.Done);
+        ClearAllButton.IsEnabled = _list.Items.Count > 0;
         DrawProgress(animate: true);
     }
 
