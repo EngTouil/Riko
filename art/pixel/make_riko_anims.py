@@ -351,6 +351,8 @@ def build(night=False):
         out.alpha_composite(img, (0, dy))
         return out
     fly = [f_up, f_up, f_mid, f_mid, bob(f_down, -1), bob(f_down, -1), f_mid, f_mid]
+    # carry (cursor thief): flying with legs hanging down, claws gripping the cursor's tip
+    carry = [with_claws(f) for f in fly]
     # held: quick nervous flapping while you carry Riko (3 flaps a second)
     h_up = headwear(pad_top(grid_to_img(HELD_UP), HEADROOM))
     h_down = headwear(pad_top(grid_to_img(HELD_DOWN), HEADROOM))
@@ -426,7 +428,7 @@ def build(night=False):
     step_b = step(perch, front=0, back=-1)
     walk = [step_a] * 2 + [step(up, front=-1, back=-1)] * 2 + [step_b] * 2 + [up] * 2
 
-    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "walk": walk,
+    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "walk": walk, "carry": carry,
             "stare": stare, "tap": tap, "giggle": giggle, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
 
@@ -438,6 +440,33 @@ def lean(img, dx, dy):
     out = img.copy()
     out.paste((0, 0, 0, 0), (0, 0, img.width, cut))
     out.alpha_composite(top, (-dx, dy))
+    return out
+
+
+CARRY_H = 19          # carry frames are taller than fly frames: room for the dangling legs
+CLAW = (12, 16)       # the point between the claws (the cursor's tip goes here)
+
+
+def with_claws(fly_frame):
+    """A flying frame with two legs hanging from the belly and claws curled around a point."""
+    out = Image.new("RGBA", (fly_frame.width, CARRY_H), (0, 0, 0, 0))
+    out.alpha_composite(fly_frame, (0, 0))
+    foot = PALETTE["f"] + (255,)
+    cx, cy = CLAW
+
+    def put(x, y):
+        if out.getpixel((x, y))[3] == 0:      # legs stay behind the wings
+            out.putpixel((x, y), foot)
+
+    for leg_x in (cx - 1, cx + 1):
+        # from just under the belly down to the claws
+        top = max((y for y in range(0, 14) if fly_frame.getpixel((leg_x, y))[3]), default=11) + 1
+        for y in range(top, cy - 1):
+            put(leg_x, y)
+    # claws: toes spread, then curl in around the cursor's tip
+    for x, y in ((cx - 2, cy - 1), (cx - 1, cy - 1), (cx + 1, cy - 1), (cx + 2, cy - 1),
+                 (cx - 2, cy), (cx + 2, cy), (cx - 1, cy + 1), (cx + 1, cy + 1)):
+        put(x, y)
     return out
 
 
@@ -676,7 +705,7 @@ FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
            "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y),
-           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "walk": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "walk": (10, FEET_Y), "carry": CLAW, "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):

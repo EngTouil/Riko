@@ -132,6 +132,9 @@ public partial class BirdWindow
                     return;
                 }
                 FlyAlong(trick.Path!, t);
+                // Legs down and claws out for the grab.
+                if (!trick.Push && trick.Path!.DurationSeconds - t < 0.35 && _player.CurrentName != Anim("carry"))
+                    Play(Anim("carry"));
                 if (!trick.Path!.IsFinished(t)) return;
                 StartHolding(trick, t);
                 return;
@@ -142,7 +145,7 @@ public partial class BirdWindow
                     // You're pulling back: a short tug-of-war, then Riko lets go.
                     trick.Phase = TrickPhase.Tug;
                     trick.PhaseStart = t;
-                    Play(Anim("held"));
+                    if (trick.Push) Play(Anim("held"));   // carrying: keeps its claws on it while you tug
                     return;
                 }
                 PixelPoint at = trick.Carry.At(inPhase);
@@ -176,15 +179,16 @@ public partial class BirdWindow
         }
         else
         {
-            // Carried off for 1 to 3 seconds, a little way up and to one side.
-            int dx = _rng.Next(15, 41) * _scale * (_rng.Next(2) == 0 ? -1 : 1);
-            int dy = -_rng.Next(5, 21) * _scale;
+            // Carried off in its claws for 5 to 7 seconds, up and to one side.
+            int dx = _rng.Next(40, 101) * _scale * (_rng.Next(2) == 0 ? -1 : 1);
+            int dy = -_rng.Next(10, 41) * _scale;
             to = new PixelPoint(from.X + dx, from.Y + dy);
             seconds = _mischiefPlanner!.HoldTime().TotalSeconds;
             Face(dx > 0);
+            Play(Anim("carry"));
         }
         to = new PixelPoint(Math.Clamp(to.X, work.Left + 4, work.Right - 4), Math.Clamp(to.Y, work.Top + 4, work.Bottom - 4));
-        trick.Carry = new CursorCarry(from, to, seconds);
+        trick.Carry = new CursorCarry(from, to, seconds, trick.Push ? 0 : 2 * _scale);
         trick.Phase = TrickPhase.Hold;
         trick.PhaseStart = t;
     }

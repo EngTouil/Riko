@@ -164,6 +164,24 @@
       "anchor_x": 10,
       "anchor_y": 22
     },
+    "carry": {
+      "sheet": "riko_carry_1x.png",
+      "frame_width": 26,
+      "frame_height": 19,
+      "frames": 3,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1
+      ],
+      "anchor_x": 12,
+      "anchor_y": 16
+    },
     "stare": {
       "sheet": "riko_stare_1x.png",
       "frame_width": 20,
@@ -761,6 +779,24 @@
       ],
       "anchor_x": 10,
       "anchor_y": 22
+    },
+    "carry_night": {
+      "sheet": "riko_carry_night_1x.png",
+      "frame_width": 26,
+      "frame_height": 19,
+      "frames": 3,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1
+      ],
+      "anchor_x": 12,
+      "anchor_y": 16
     },
     "stare_night": {
       "sheet": "riko_stare_night_1x.png",
@@ -1378,6 +1414,24 @@
       "anchor_x": 10,
       "anchor_y": 22
     },
+    "friend_carry": {
+      "sheet": "riko_friend_carry_1x.png",
+      "frame_width": 26,
+      "frame_height": 19,
+      "frames": 3,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1
+      ],
+      "anchor_x": 12,
+      "anchor_y": 16
+    },
     "friend_stare": {
       "sheet": "riko_friend_stare_1x.png",
       "frame_width": 20,
@@ -1975,6 +2029,24 @@
       ],
       "anchor_x": 10,
       "anchor_y": 22
+    },
+    "friend_carry_night": {
+      "sheet": "riko_friend_carry_night_1x.png",
+      "frame_width": 26,
+      "frame_height": 19,
+      "frames": 3,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1
+      ],
+      "anchor_x": 12,
+      "anchor_y": 16
     },
     "friend_stare_night": {
       "sheet": "riko_friend_stare_night_1x.png",

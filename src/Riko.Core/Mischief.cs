@@ -78,12 +78,15 @@ public sealed class MischiefPlanner
         _theftsToday = 0;
     }
 
-    /// <summary>How long Riko keeps the cursor: 1 to 3 seconds.</summary>
-    public TimeSpan HoldTime() => TimeSpan.FromSeconds(1 + _rng.NextDouble() * 2);
+    /// <summary>How long Riko carries the cursor around: 5 to 7 seconds.</summary>
+    public TimeSpan HoldTime() => TimeSpan.FromSeconds(5 + _rng.NextDouble() * 2);
 }
 
-/// <summary>The path of the cursor while Riko carries it: a gentle eased glide.</summary>
-public readonly record struct CursorCarry(PixelPoint From, PixelPoint To, double Seconds)
+/// <summary>
+/// The path of the cursor while Riko carries it: a gentle eased glide, lifted in the middle,
+/// with a little up-and-down wobble from the wing beats (<paramref name="Wobble"/> pixels).
+/// </summary>
+public readonly record struct CursorCarry(PixelPoint From, PixelPoint To, double Seconds, double Wobble = 0)
 {
     public PixelPoint At(double t)
     {
@@ -91,8 +94,10 @@ public readonly record struct CursorCarry(PixelPoint From, PixelPoint To, double
         double e = u * u * (3 - 2 * u);
         // a small hop in the middle, like being lifted
         double lift = Math.Sin(Math.PI * u) * Math.Min(30, Math.Abs(To.X - From.X) * 0.3);
+        // wing beats: about 3 bobs a second, fading out at both ends so start and end are exact
+        double bob = Wobble * Math.Sin(2 * Math.PI * 3 * t) * Math.Sin(Math.PI * u);
         return new PixelPoint((int)Math.Round(From.X + (To.X - From.X) * e),
-                              (int)Math.Round(From.Y + (To.Y - From.Y) * e - lift));
+                              (int)Math.Round(From.Y + (To.Y - From.Y) * e - lift + bob));
     }
 
     public bool IsFinished(double t) => t >= Seconds;
