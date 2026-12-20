@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Riko.Core;
 
 namespace Riko.App;
@@ -20,13 +21,21 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
 
-        foreach (CheckBox box in new[] { WanderingBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, StartupBox })
+        foreach (CheckBox box in new[] { WanderingBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, ThiefBox, PlayfulBox, SoundsBox, StartupBox })
         {
             box.Checked += (_, _) => Collect();
             box.Unchecked += (_, _) => Collect();
         }
         foreach (RadioButton choice in new[] { Break30, Break45, Break60 })
             choice.Checked += (_, _) => Collect();
+
+        VolumeSlider.ValueChanged += (_, _) =>
+        {
+            VolumeText.Text = $"{(int)VolumeSlider.Value}%";
+            Collect();
+        };
+        // Let go of the slider: a little chirp at the new volume.
+        VolumeSlider.PreviewMouseLeftButtonUp += (_, _) => RikoSounds.Preview(RikoSound.LandingChirp);
 
         LetsGoButton.Click += (_, _) =>
         {
@@ -46,6 +55,13 @@ public partial class SettingsView : UserControl
         PcBox.IsChecked = _settings.PcReactions;
         BreakBox.IsChecked = _settings.BreakReminder;
         StartupBox.IsChecked = _settings.StartWithWindows;
+        ThiefBox.IsChecked = _settings.CursorThief;
+        PlayfulBox.IsChecked = _settings.Playful;
+        SoundsBox.IsChecked = _settings.Sounds;
+        VolumeSlider.Value = _settings.Volume;
+        VolumeText.Text = $"{_settings.Volume}%";
+        VolumeRow.IsEnabled = _settings.Sounds;
+        VolumeRow.Opacity = _settings.Sounds ? 1 : 0.45;
         Break30.IsChecked = _settings.BreakMinutes == 30;
         Break45.IsChecked = _settings.BreakMinutes == 45;
         Break60.IsChecked = _settings.BreakMinutes == 60;
@@ -57,6 +73,8 @@ public partial class SettingsView : UserControl
     private void Collect()
     {
         BreakChoices.IsEnabled = BreakBox.IsChecked == true;
+        VolumeRow.IsEnabled = SoundsBox.IsChecked == true;
+        VolumeRow.Opacity = VolumeRow.IsEnabled ? 1 : 0.45;
         if (_loading) return;
 
         _settings.Wandering = WanderingBox.IsChecked == true;
@@ -67,6 +85,10 @@ public partial class SettingsView : UserControl
         _settings.BreakReminder = BreakBox.IsChecked == true;
         _settings.BreakMinutes = Break30.IsChecked == true ? 30 : Break60.IsChecked == true ? 60 : 45;
         _settings.StartWithWindows = StartupBox.IsChecked == true;
+        _settings.CursorThief = ThiefBox.IsChecked == true;
+        _settings.Playful = PlayfulBox.IsChecked == true;
+        _settings.Sounds = SoundsBox.IsChecked == true;
+        _settings.Volume = (int)Math.Round(VolumeSlider.Value);
         SettingsChanged?.Invoke(_settings.Clone());
     }
 }

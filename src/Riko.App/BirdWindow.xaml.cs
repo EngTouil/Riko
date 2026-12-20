@@ -109,6 +109,7 @@ public partial class BirdWindow : Window
     /// <summary>Called from the tray menu.</summary>
     public void SetSleepMode(bool on)
     {
+        if (on && !_sleepMode && !_idleAsleep) RikoSounds.Play(RikoSound.SleepyPeep);
         _sleepMode = on;
         if (on)
         {
@@ -294,6 +295,7 @@ public partial class BirdWindow : Window
         if (_cpu.IsBusy) return "tired";
         if (_lowBattery) return "droopy";
         if (Mood?.IsExhausted == true) return "tired";
+        if (IsStaring) return "stare";
         return "idle";
     }
 
@@ -336,7 +338,7 @@ public partial class BirdWindow : Window
     public bool IsNight => _isNight;
 
     /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
-    public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying &&
+    public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying && !IsStaring && _trick is null &&
                           !_player.IsPlayingOnce && !_remindOnLanding && !_breakDue;
 
     /// <summary>Plays a shared moment (preen, bump) facing the friend. False if Riko is busy.</summary>
@@ -345,6 +347,7 @@ public partial class BirdWindow : Window
         if (!IsFree || !_player.Has(Anim(animation))) return false;
         Face(faceRight);
         Play(Anim(animation), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        RikoSounds.Play(RikoSound.HappyTrill);
         Mood?.Socialized();
         return true;
     }
@@ -355,6 +358,7 @@ public partial class BirdWindow : Window
         if (!IsFree) return false;
         _chase = path;
         _state = State.Flying;
+        RikoSounds.Play(RikoSound.HappyTrill);
         Play(Anim("fly"));
         _flightClock.Restart();
         _motionTimer.Start();
@@ -376,8 +380,9 @@ public partial class BirdWindow : Window
     // ------------------------------------------------------------------ flying
 
     /// <summary>A purposeful flight to a new perch along a single arc.</summary>
-    private void StartFlight(PerchTarget target)
+    private void StartFlight(PerchTarget target, bool flaps = true)
     {
+        if (flaps) RikoSounds.Play(RikoSound.WingFlaps);
         _freeFlight = null;
         _state = State.Flying;
         _flightTarget = target;
@@ -400,6 +405,7 @@ public partial class BirdWindow : Window
             Math.Max(work.Left + EdgeMargin, work.Right - EdgeMargin),
             Math.Max(top + 40 * _scale, target.Y - 8 * _scale));   // wander above the perch, not below it
 
+        RikoSounds.Play(RikoSound.WingFlaps);
         _flight = null;
         _state = State.Flying;
         _flightTarget = target;
@@ -434,9 +440,16 @@ public partial class BirdWindow : Window
             Face(DesktopSensors.CursorPosition().X > _anchor.X);
             Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         }
+        else if (_giggleOnLanding)
+        {
+            // Back from mischief: a proud little giggle.
+            _giggleOnLanding = false;
+            Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        }
         else
         {
             // Touchdown plays once (squat, wings fold), then Riko goes back to idle or sleep.
+            RikoSounds.Play(RikoSound.LandingChirp);
             Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         }
         ScheduleNextFlight();
@@ -460,6 +473,12 @@ public partial class BirdWindow : Window
             PixelPoint cursor = DesktopSensors.CursorPosition();
             MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
             RecordDrag(cursor);
+            return;
+        }
+
+        if (_trick is not null)
+        {
+            StepTrick();
             return;
         }
 
@@ -529,6 +548,8 @@ public partial class BirdWindow : Window
         _freeFlight = null;
         _danceMotion = null;
         _chase = null;
+        _trick = null;
+        _giggleOnLanding = false;
         _remindOnLanding = false;
         _state = State.Dragging;
         Grabbed?.Invoke();
@@ -623,8 +644,11 @@ public partial class BirdWindow : Window
             return;
         }
 
+        KeepStaring();
+        if (TryMischief()) return;
+
         if (!_settings.Wandering) return;
-        if (_ticks % 4 == 0 && !_music.IsPlaying) WatchCursor();          // every 1 s
+        if (_ticks % 4 == 0 && !_music.IsPlaying && !IsStaring) WatchCursor();          // every 1 s
         if (DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }
 
@@ -647,7 +671,11 @@ public partial class BirdWindow : Window
         if (!_idleAsleep && _settings.IdleSleep && idle >= napAfter && _state == State.Perched)
         {
             _idleAsleep = true;
-            if (!_sleepMode) PlayRestingAnimation();
+            if (!_sleepMode)
+            {
+                RikoSounds.Play(RikoSound.SleepyPeep);
+                PlayRestingAnimation();
+            }
         }
         else if (_idleAsleep && (idle < TimeSpan.FromSeconds(2) || !_settings.IdleSleep))
         {
@@ -758,6 +786,7 @@ public partial class BirdWindow : Window
             if (_music.IsPlaying) _music.Reset();
             return;
         }
+        if (DateTime.UtcNow < RikoSounds.PlayingUntil) return;   // that's Riko's own chirp, not music
         bool wasPlaying = _music.IsPlaying;
         _music.Update(_audio.Peak(), BehaviorTick);
         if (wasPlaying != _music.IsPlaying)
@@ -845,6 +874,7 @@ public partial class BirdWindow : Window
 
         if (fullscreen && !_hiddenForFullscreen)
         {
+            CancelTrick();
             _hiddenForFullscreen = true;
             _player.Pause();
             Hide();

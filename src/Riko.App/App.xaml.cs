@@ -49,6 +49,8 @@ public partial class App : Application
         _flock = _flockStore.Load();
         _flock.Friend?.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
+        RikoSounds.Apply(_settings);
+        RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) => { SaveMood(); SaveFlock(); };
         _moodSaver.Start();
 
@@ -71,7 +73,11 @@ public partial class App : Application
         main.ResumeFocusRequested += ResumeFocus;
         main.StopFocusRequested += StopFocus;
         main.SettingsChanged += ApplySettings;
-        main.TaskCompleted += () => _mood.TaskDone();
+        main.TaskCompleted += () =>
+        {
+            _mood.TaskDone();
+            RikoSounds.Play(RikoSound.Pop);
+        };
         main.AdoptRequested += Adopt;
         main.RenameFriendRequested += name =>
         {
@@ -114,6 +120,7 @@ public partial class App : Application
         _settings = changed;
         SaveSettings();
         if (_settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
+        RikoSounds.Apply(_settings);
         _bird?.ApplySettings(_settings.Clone());
     }
 
@@ -168,6 +175,7 @@ public partial class App : Application
             _bird?.EndFocus(completed: true);
             _mood.FocusCompleted();
             SaveMood();
+            RikoSounds.Play(RikoSound.Fanfare);   // the session just ended, so this isn't muted
             _tray?.Notify("You did it!", $"Time for a {_focus.Preset?.BreakMinutes ?? 5}-minute break. I'm stretching too!");
         }
         else if (happened == FocusEvent.BreakEnded)

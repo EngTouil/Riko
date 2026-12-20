@@ -12,7 +12,7 @@ Riko is built to be safe to leave running all day.
 
 - **No internet.** There is no network code in the app.
 - **No permissions.** No admin rights, no permission prompts, no drivers.
-- **No input listening.** Riko reads where the cursor is and *when* you last used the keyboard or mouse. It never sees what you type or click.
+- **No input listening.** Riko reads where the cursor is and *when* you last used the keyboard or mouse. It never sees what you type or click. The cursor thief only *moves* the pointer with the standard Windows call (no hooks), and you can switch it off.
 - **No listening.** For dancing, Riko reads only the speaker volume level (the moving bar in the Windows volume mixer). It never records or analyses sound and never uses the microphone.
 - **Almost no data.** Four small files in `%AppData%\Riko`: `settings.json` (your on/off switches), `todo.json` (your to-do list), `mood.json` (how Riko feels) and `flock.json` (Riko's friend). If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
 
@@ -42,6 +42,8 @@ Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/Nat
 | To-do list | In the window's To-do tab: add, check off and delete tasks, click anywhere on a task to check it, drag it anywhere to reorder, and watch today's progress bar. Saved in `%AppData%\Riko\todo.json` |
 | Mood | Riko has happiness, energy and boredom. Napping restores energy, dancing and playing beat boredom, finished focus sessions and tasks make it happy. A worn-out Riko looks tired and naps sooner. Shown on the Home page |
 | Flock | In the Flock tab, adopt a white budgie friend for Riko (you name it; its personality, shy or clingy, is a surprise you discover by watching). It sits next to Riko, follows it around (sometimes late), preens it, bumps heads, chases it around the screen, naps while you focus and dances with Riko. Shy friends hide behind Riko when your cursor comes close; clingy ones sometimes visit your cursor. Grab and throw it like Riko. Say goodbye and call it back any time. The tab shows its mood and what the two did together today |
+| Mischief | A few times a day (more when bored), after your mouse has rested for 15 seconds, Riko borrows your cursor for 1 to 3 seconds: it either carries it off or pecks it aside. Move the mouse and there's a tiny tug-of-war, then it lets go. Never during focus. A few times an hour it also plays peekaboo from the screen edge, stares at you with big eyes, or taps on the inside of your screen. The friend watches and giggles. Each has its own switch in Settings |
+| Sounds | Tiny 8-bit chirps made in code: landing chirps, wing flaps, giggles, happy trills, a sleepy peep, a pop when you check a task, and a fanfare when a focus session ends. Quiet by default (volume slider in Settings), silent during focus, presentations and fullscreen. The friend has a higher voice |
 | Settings | In the window's Settings tab; changes apply right away. On first launch a welcome banner opens there |
 | Start with Windows | Optional, for your user only, no admin rights |
 

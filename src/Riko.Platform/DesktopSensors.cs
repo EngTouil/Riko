@@ -45,6 +45,16 @@ public static class DesktopSensors
     /// </summary>
     public static readonly HashSet<IntPtr> OwnWindows = new();
 
+    /// <summary>Puts the mouse cursor at a point on screen (physical pixels).</summary>
+    public static void SetCursor(PixelPoint point) => SetCursorPos(point.X, point.Y);
+
+    /// <summary>
+    /// Windows says now is a bad time for noise: a presentation, a fullscreen app or game, or quiet hours.
+    /// </summary>
+    public static bool IsQuietTime() =>
+        SHQueryUserNotificationState(out int state) == 0 &&
+        state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE or QUNS_QUIET_TIME;
+
     public static bool IsFullscreenActive(IntPtr self)
     {
         if (SHQueryUserNotificationState(out int state) == 0 &&

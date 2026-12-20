@@ -22,6 +22,14 @@ public sealed class RikoSettings
     public bool BreakReminder { get; set; } = true;
     public int BreakMinutes { get; set; } = 45;
     public bool StartWithWindows { get; set; } = true;
+    /// <summary>When the mouse rests for 15 s, Riko sometimes borrows the cursor for a moment.</summary>
+    public bool CursorThief { get; set; } = true;
+    /// <summary>Peekaboo from the screen edge, staring and silent screen tapping.</summary>
+    public bool Playful { get; set; } = true;
+    /// <summary>Little 8-bit chirps.</summary>
+    public bool Sounds { get; set; } = true;
+    /// <summary>Sound volume, 0–100. Quiet by default.</summary>
+    public int Volume { get; set; } = 20;
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
 
@@ -29,6 +37,7 @@ public sealed class RikoSettings
     public void Normalize()
     {
         if (Array.IndexOf(BreakChoices, BreakMinutes) < 0) BreakMinutes = 45;
+        Volume = Math.Clamp(Volume, 0, 100);
     }
 }
 

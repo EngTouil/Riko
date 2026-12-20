@@ -410,7 +410,19 @@ def build(night=False):
     bump = ([perch] * 2 + [lean1] * 2 + [lean(perch, 2, 0)] * 3 + [with_spark(lean1, 1, HEADROOM)] * 4
             + [lean1] * 2 + [perch] * 3)
 
-    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "sleep": sleep, "fly": fly, "held": held, "land": land,
+    # stare (mischief): big round eyes fixed on you, a slow blink now and then. 3 s loop.
+    wide = big_eyes(perch)
+    stare = [wide] * 20 + [closed] * 2 + [wide] * 14
+    # tap (mischief): pecks the inside of your screen three times; little tap lines pop out.
+    lean2 = lean(perch, 2, 0)
+    knock = [lean1] * 2 + [with_tap_lines(lean2)] * 2 + [lean1] + [perch] * 2
+    tap = [perch] * 3 + knock * 3 + [perch] * 4
+    # giggle: eyes squeezed shut, quick little bounces
+    low_closed = blink(low)
+    giggle = ([closed] * 2 + [low_closed] * 2) * 5 + [perch] * 2
+
+    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump,
+            "stare": stare, "tap": tap, "giggle": giggle, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
 
 
@@ -421,6 +433,33 @@ def lean(img, dx, dy):
     out = img.copy()
     out.paste((0, 0, 0, 0), (0, 0, img.width, cut))
     out.alpha_composite(top, (-dx, dy))
+    return out
+
+
+EYE_ROW = HEADROOM + 3   # the eye in the standing pose
+EYE_X = 6
+
+
+def big_eyes(img):
+    """Wide 2x2 eyes with a white shine, for staring."""
+    out = img.copy()
+    dark = PALETTE["e"] + (255,)
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        out.putpixel((EYE_X + dx, EYE_ROW + dy), dark)
+    out.putpixel((EYE_X + 1, EYE_ROW), (255, 255, 255, 255))
+    return out
+
+
+TAP_COLOR = (150, 190, 240, 255)
+
+
+def with_tap_lines(img):
+    """Three tiny lines in front of the beak: the "tik" of a tap on the glass."""
+    out = img.copy()
+    y = EYE_ROW + 1
+    for px, py in ((1, y - 2), (0, y), (1, y + 2)):
+        if out.getpixel((px, py))[3] == 0:
+            out.putpixel((px, py), TAP_COLOR)
     return out
 
 
@@ -615,7 +654,8 @@ def raised_wing(perch):
 FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
-           "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y),
+           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):

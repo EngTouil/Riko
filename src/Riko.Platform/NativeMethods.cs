@@ -64,6 +64,7 @@ internal static class NativeMethods
     public const int QUNS_BUSY = 2;                    // a fullscreen app is running
     public const int QUNS_RUNNING_D3D_FULL_SCREEN = 3; // a fullscreen game
     public const int QUNS_PRESENTATION_MODE = 4;       // presentation mode
+    public const int QUNS_QUIET_TIME = 6;              // Windows quiet hours
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -100,6 +101,11 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetCursorPos(out POINT point);
+
+    /// <summary>Moves the mouse cursor (the cursor thief). Not a hook: it only places the pointer.</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetCursorPos(int x, int y);
 
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(POINT point);

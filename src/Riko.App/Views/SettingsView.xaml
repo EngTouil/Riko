@@ -85,6 +85,49 @@
                     </StackPanel>
                     <Rectangle Style="{StaticResource Divider}" />
 
+                    <CheckBox x:Name="ThiefBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Cursor thief" />
+                            <TextBlock Text="When your mouse rests for 15 seconds, I might borrow your cursor. Move it and I'll give it back!"
+                                       Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
+                    <CheckBox x:Name="PlayfulBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Peekaboo, staring and tapping" />
+                            <TextBlock Text="I peek from the edge of your screen, stare at you and tap on your screen (quietly)"
+                                       Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
+                    <CheckBox x:Name="SoundsBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Sounds" />
+                            <TextBlock Text="Tiny 8-bit chirps. I stay quiet while you focus and during presentations"
+                                       Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Grid x:Name="VolumeRow" Margin="14,0,14,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="44" />
+                        </Grid.ColumnDefinitions>
+                        <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                            <Path Data="M3,9 L7,9 L12,4 L12,20 L7,15 L3,15 Z M15,8.5 C16.5,10 16.5,14 15,15.5 M18,6 C21,9 21,15 18,18"
+                                  Stroke="{StaticResource Muted}" StrokeThickness="1.8" Fill="{x:Null}"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                        </Viewbox>
+                        <Slider x:Name="VolumeSlider" Grid.Column="1" Style="{StaticResource SoftSlider}" Minimum="0" Maximum="100"
+                                Margin="12,0,12,0" VerticalAlignment="Center" IsMoveToPointEnabled="True" />
+                        <TextBlock x:Name="VolumeText" Grid.Column="2" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+                    <Rectangle Style="{StaticResource Divider}" />
+
                     <CheckBox x:Name="StartupBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Start with Windows" />

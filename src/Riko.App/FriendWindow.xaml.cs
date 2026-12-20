@@ -101,6 +101,7 @@ public partial class FriendWindow : Window
 
         _leader.Landed += OnLeaderLanded;
         _leader.Grabbed += OnLeaderGrabbed;
+        _leader.MischiefDone += OnLeaderMischiefDone;
 
         SourceInitialized += (_, _) =>
         {
@@ -120,6 +121,7 @@ public partial class FriendWindow : Window
             _motionTimer.Stop();
             _leader.Landed -= OnLeaderLanded;
             _leader.Grabbed -= OnLeaderGrabbed;
+            _leader.MischiefDone -= OnLeaderMischiefDone;
             DesktopSensors.OwnWindows.Remove(_hwnd);
         };
     }
@@ -296,6 +298,7 @@ public partial class FriendWindow : Window
         {
             _followAt = DateTime.UtcNow.AddSeconds(_rng.Next(10, 21)); // a short visit, then back to Riko
         }
+        RikoSounds.Play(RikoSound.LandingChirp, RikoSounds.FriendPitch);
         Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayResting(); });
     }
 
@@ -467,6 +470,21 @@ public partial class FriendWindow : Window
         _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
     }
 
+    /// <summary>Riko just pulled off a trick: the friend giggles along (a moment after Riko).</summary>
+    private void OnLeaderMischiefDone()
+    {
+        if (_state != State.Perched || _napping || _worried || _hiddenWithLeader) return;
+        Face(_leader.Anchor.X > _anchor.X);
+        PlayOnce("giggle");
+        var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        later.Tick += (_, _) =>
+        {
+            later.Stop();
+            RikoSounds.Play(RikoSound.Giggle, RikoSounds.FriendPitch);
+        };
+        later.Start();
+    }
+
     private void OnLeaderGrabbed()
     {
         if (_state != State.Perched) return;
@@ -491,6 +509,10 @@ public partial class FriendWindow : Window
             PlayResting();
         }
         if (_worried) return;
+
+        // Riko is up to mischief: watch it closely.
+        if (_leader.IsUpToMischief && !_player.IsPlayingOnce && Math.Abs(_leader.Anchor.X - _anchor.X) > 6 * _scale)
+            Face(_leader.Anchor.X > _anchor.X);
 
         StickToRiko();
         if (_state != State.Perched) return;
