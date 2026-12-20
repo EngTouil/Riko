@@ -6,15 +6,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Riko.Core;
 
 namespace Riko.App;
 
 /// <summary>
-/// To-do page: today's progress, add, check off (with a little pop), delete, and drag the
-/// dotted handle to reorder. Saves after every change.
+/// To-do page: today's progress, add, check off (click anywhere on a task, with a little pop),
+/// delete, and drag a task anywhere to reorder. Saves after every change.
 /// </summary>
 public partial class TodoView : UserControl
 {
@@ -117,46 +116,26 @@ public partial class TodoView : UserControl
         {
             Background = background,
             CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(6, 10, 8, 10),
+            Padding = new Thickness(14, 10, 8, 10),
+            Cursor = Cursors.Hand,
+            ToolTip = item.Done ? "Click to undo" : "Click to check · drag to move",
             Margin = new Thickness(0, 0, 0, 8),
             AllowDrop = !item.Done,
             Tag = item.Id,
         };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         card.Child = grid;
-
-        // Dotted handle: drag it to move the task (open tasks only).
-        var handle = new Grid
-        {
-            Width = 22,
-            Background = Brushes.Transparent,
-            Cursor = item.Done ? Cursors.Arrow : Cursors.SizeAll,
-            ToolTip = item.Done ? null : "Drag to move",
-            Opacity = 0,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        if (!item.Done) handle.Children.Add(Dots());
-        handle.PreviewMouseLeftButtonDown += (_, e) =>
-        {
-            if (item.Done) return;
-            _pressedId = item.Id;
-            _dragStart = e.GetPosition(this);
-        };
-        handle.PreviewMouseMove += (_, e) => MaybeStartDrag(card, item, e);
-        handle.PreviewMouseLeftButtonUp += (_, _) => _pressedId = null;
 
         var check = new CheckBox
         {
             IsChecked = item.Done,
             Style = (Style)FindResource("RoundCheck"),
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 0, 0),
+            IsHitTestVisible = false,       // the whole card is the button
         };
-        check.Click += (_, _) => OnChecked(card, item);
 
         var text = new TextBlock
         {
@@ -178,29 +157,50 @@ public partial class TodoView : UserControl
         };
         delete.Click += (_, _) => OnDelete(card, item);
 
-        Grid.SetColumn(handle, 0);
-        Grid.SetColumn(check, 1);
-        Grid.SetColumn(text, 2);
-        Grid.SetColumn(delete, 3);
-        grid.Children.Add(handle);
+        Grid.SetColumn(check, 0);
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(delete, 2);
         grid.Children.Add(check);
         grid.Children.Add(text);
         grid.Children.Add(delete);
 
         if (item.Done) card.Opacity = 0.75;
 
-        // Hover: the card warms up a little and the handle and ✕ appear.
+        // Anywhere on the card: a click checks the task, pressing and moving drags it.
+        card.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (IsInside(e.OriginalSource as DependencyObject, delete)) return;
+            _pressedId = item.Id;
+            _dragStart = e.GetPosition(this);
+        };
+        card.PreviewMouseMove += (_, e) =>
+        {
+            if (!item.Done) MaybeStartDrag(card, item, e);
+        };
+        card.MouseLeftButtonUp += (_, e) =>
+        {
+            if (_pressedId != item.Id) return;   // a drag happened, or the press was on the ✕
+            _pressedId = null;
+            e.Handled = true;
+            if (_busy) return;                   // another task is still animating
+            check.IsChecked = !item.Done;        // the circle fills and the tick pops
+            OnChecked(card, item);
+        };
+        card.MouseLeave += (_, _) =>
+        {
+            if (Mouse.LeftButton != MouseButtonState.Pressed) _pressedId = null;
+        };
+
+        // Hover: the card warms up a little and the ✕ appears.
         Color normal = Colors.White, hover = ((SolidColorBrush)FindResource("RowHover")).Color;
         card.MouseEnter += (_, _) =>
         {
             background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(hover, TimeSpan.FromSeconds(0.15)));
-            handle.BeginAnimation(OpacityProperty, Motion.To(1, 0.15));
             delete.BeginAnimation(OpacityProperty, Motion.To(0.85, 0.15));
         };
         card.MouseLeave += (_, _) =>
         {
             background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(normal, TimeSpan.FromSeconds(0.25)));
-            handle.BeginAnimation(OpacityProperty, Motion.To(0, 0.25));
             delete.BeginAnimation(OpacityProperty, Motion.To(0, 0.25));
         };
 
@@ -209,20 +209,12 @@ public partial class TodoView : UserControl
         return card;
     }
 
-    /// <summary>Six little dots, the "grab me" sign.</summary>
-    private UIElement Dots()
+    private static bool IsInside(DependencyObject? element, DependencyObject container)
     {
-        var canvas = new Canvas { Width = 8, Height = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        Brush brush = (Brush)FindResource("ToggleOff");
-        for (int col = 0; col < 2; col++)
-            for (int r = 0; r < 3; r++)
-            {
-                var dot = new Ellipse { Width = 3, Height = 3, Fill = brush };
-                Canvas.SetLeft(dot, col * 5);
-                Canvas.SetTop(dot, r * 5.5);
-                canvas.Children.Add(dot);
-            }
-        return canvas;
+        for (; element is not null; element = element is Visual or System.Windows.Media.Media3D.Visual3D
+                 ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+            if (element == container) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ check and delete
