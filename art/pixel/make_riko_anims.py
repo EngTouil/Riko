@@ -447,7 +447,7 @@ def with_spark(img, x, y):
 
 # ---------------------------------------------------------------- Riko's colors
 # The drawings above use the original green palette. Riko is recolored to a gray cockatiel look:
-# gray body, one flat strong yellow on the crest and the top of the head, light gray face,
+# gray body, a strong yellow crest, a faded yellow touch on top of the head, light gray face,
 # orange-red cheeks, gray tail with a yellow tip.
 RIKO_GRAY = {
     "h": (222, 222, 228), "g": (184, 184, 192), "G": (146, 146, 156),
@@ -456,11 +456,13 @@ RIKO_GRAY = {
     "s": (238, 104, 56),
 }
 RIKO_FACE = {"y": (228, 228, 234), "Y": (200, 200, 208)}
-RIKO_YELLOW = (255, 214, 40, 255)
+RIKO_YELLOW = (255, 214, 40, 255)        # the crest: strong yellow
+RIKO_HEAD_TINT = (246, 232, 168, 255)    # just the top of the head: a soft, faded yellow
 
 
 def grayify(frame, head_top, flying=False):
-    """Recolors one frame. Yellow stays only above head_top + 3 (crest and top of the head)."""
+    """Recolors one frame. Strong yellow on the crest (above head_top), a faded yellow on the
+    head's top 2 rows, light gray for the rest of the face."""
     swap = {PALETTE[k] + (255,): v + (255,) for k, v in RIKO_GRAY.items()}
     face = {PALETTE[k] + (255,): v + (255,) for k, v in RIKO_FACE.items()}
     out = frame.copy()
@@ -471,7 +473,8 @@ def grayify(frame, head_top, flying=False):
         for x in range(w):
             p = px[x, y]
             if p in face:
-                px[x, y] = RIKO_YELLOW if y < head_top + 3 else face[p]
+                px[x, y] = (RIKO_YELLOW if y < head_top else
+                            RIKO_HEAD_TINT if y < head_top + 2 else face[p])
             elif p in swap:
                 px[x, y] = swap[p]
                 if p[:3] in (PALETTE["t"], PALETTE["T"]):
