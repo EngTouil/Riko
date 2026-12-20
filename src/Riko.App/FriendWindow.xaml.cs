@@ -19,7 +19,7 @@ namespace Riko.App;
 /// </summary>
 public partial class FriendWindow : Window
 {
-    private enum State { Perched, Flying, Dragging, Chasing }
+    private enum State { Perched, Flying, Dragging, Chasing, Walking }
 
     // Same canvas as Riko's window.
     private const int CanvasUnitsW = 32, CanvasUnitsH = 28;
@@ -56,6 +56,7 @@ public partial class FriendWindow : Window
     private FlightPath? _flight;
     private FreeFlight? _freeFlight;
     private ChasePath? _chase;
+    private DanceMotion? _walk;             // waddling after Riko along the perch
     private PerchTarget _flightTarget;
     private bool _flightGoesBeside;
     private Action? _onArrive;              // instead of landing (flying off-screen when saying goodbye)
@@ -314,6 +315,21 @@ public partial class FriendWindow : Window
 
         double t = _flightClock.Elapsed.TotalSeconds;
 
+        if (_state == State.Walking && _walk is not null)
+        {
+            MoveTo(_walk.PositionAt(t));
+            if (_walk.IsFinished(t))
+            {
+                MoveTo(_walk.End);
+                _walk = null;
+                _motionTimer.Stop();
+                _state = State.Perched;
+                Face(_leader.Anchor.X > _anchor.X);
+                PlayResting();
+            }
+            return;
+        }
+
         if (_state == State.Chasing && _chase is not null)
         {
             MoveTo(_chase.PositionAt(t));
@@ -395,6 +411,7 @@ public partial class FriendWindow : Window
         _flight = null;
         _freeFlight = null;
         _chase = null;
+        _walk = null;
         _beside = false;
         _followAt = null;
         _state = State.Dragging;
@@ -535,12 +552,13 @@ public partial class FriendWindow : Window
         {
             _hiddenWithLeader = true;
             _motionTimer.Stop();
-            if (_state is State.Flying or State.Chasing)
+            if (_state is State.Flying or State.Chasing or State.Walking)
             {
                 // Finish the trip instantly: back next to Riko.
                 _flight = null;
                 _freeFlight = null;
                 _chase = null;
+                _walk = null;
                 _state = State.Perched;
                 if (_onArrive is { } arrive) { _onArrive = null; arrive(); return true; }
                 MoveTo(SpotBesideLeader().Point);
@@ -591,6 +609,18 @@ public partial class FriendWindow : Window
         {
             _beside = false;              // Riko ended up far away (without a landing): follow it
             _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
+            return;
+        }
+        // Riko walked along the perch: waddle after it. Anything else (a moving window): just stay with it.
+        if (want.Y == _anchor.Y && Math.Abs(want.X - _anchor.X) > 3 * _scale && !_player.IsPlayingOnce)
+        {
+            int dx = want.X - _anchor.X;
+            _walk = DanceMotion.Hop(_anchor, dx, 0, Math.Abs(dx) / (16.0 * _scale));
+            _state = State.Walking;
+            Face(dx > 0);
+            Play(Anim("walk"));
+            _flightClock.Restart();
+            _motionTimer.Start();
             return;
         }
         MoveTo(want);

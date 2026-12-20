@@ -338,7 +338,7 @@ public partial class BirdWindow : Window
     public bool IsNight => _isNight;
 
     /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
-    public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying && !IsStaring && _trick is null &&
+    public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying && !IsStaring && _trick is null && _walk is null &&
                           !_player.IsPlayingOnce && !_remindOnLanding && !_breakDue;
 
     /// <summary>Plays a shared moment (preen, bump) facing the friend. False if Riko is busy.</summary>
@@ -482,6 +482,12 @@ public partial class BirdWindow : Window
             return;
         }
 
+        if (_walk is not null)
+        {
+            StepWalk();
+            return;
+        }
+
         if (_state == State.Flying && _chase is not null)
         {
             double t = _flightClock.Elapsed.TotalSeconds;
@@ -549,6 +555,7 @@ public partial class BirdWindow : Window
         _danceMotion = null;
         _chase = null;
         _trick = null;
+        _walk = null;
         _giggleOnLanding = false;
         _remindOnLanding = false;
         _state = State.Dragging;
@@ -648,6 +655,7 @@ public partial class BirdWindow : Window
         if (TryMischief()) return;
 
         if (!_settings.Wandering) return;
+        if (!IsStaring && TryWalk()) return;
         if (_ticks % 4 == 0 && !_music.IsPlaying && !IsStaring) WatchCursor();          // every 1 s
         if (DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }

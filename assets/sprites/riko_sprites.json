@@ -146,6 +146,24 @@
       "anchor_x": 10,
       "anchor_y": 22
     },
+    "walk": {
+      "sheet": "riko_walk_1x.png",
+      "frame_width": 20,
+      "frame_height": 25,
+      "frames": 4,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3
+      ],
+      "anchor_x": 10,
+      "anchor_y": 22
+    },
     "stare": {
       "sheet": "riko_stare_1x.png",
       "frame_width": 20,
@@ -722,6 +740,24 @@
         0,
         0,
         0
+      ],
+      "anchor_x": 10,
+      "anchor_y": 22
+    },
+    "walk_night": {
+      "sheet": "riko_walk_night_1x.png",
+      "frame_width": 20,
+      "frame_height": 25,
+      "frames": 4,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3
       ],
       "anchor_x": 10,
       "anchor_y": 22
@@ -1324,6 +1360,24 @@
       "anchor_x": 10,
       "anchor_y": 22
     },
+    "friend_walk": {
+      "sheet": "riko_friend_walk_1x.png",
+      "frame_width": 20,
+      "frame_height": 25,
+      "frames": 4,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3
+      ],
+      "anchor_x": 10,
+      "anchor_y": 22
+    },
     "friend_stare": {
       "sheet": "riko_friend_stare_1x.png",
       "frame_width": 20,
@@ -1900,6 +1954,24 @@
         0,
         0,
         0
+      ],
+      "anchor_x": 10,
+      "anchor_y": 22
+    },
+    "friend_walk_night": {
+      "sheet": "riko_friend_walk_night_1x.png",
+      "frame_width": 20,
+      "frame_height": 25,
+      "frames": 4,
+      "order": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3,
+        3
       ],
       "anchor_x": 10,
       "anchor_y": 22

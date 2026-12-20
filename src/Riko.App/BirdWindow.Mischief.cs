@@ -34,6 +34,7 @@ public partial class BirdWindow
     }
 
     private MischiefPlanner? _mischiefPlanner;
+    private readonly AwayThief _thief = new(new Random());
     private Trick? _trick;
     private PixelPoint _trickHome;
     private DateTime _stareUntil;
@@ -55,10 +56,9 @@ public partial class BirdWindow
         DateTime now = DateTime.Now;
         bool bored = Mood?.IsBored == true;
 
-        if (_settings.CursorThief &&
-            _mischiefPlanner.IsDue(MischiefKind.CursorThief, now, bored, DesktopSensors.IdleTime()))
+        // Every time you step away for 15 seconds (then only now and then while you stay away).
+        if (_settings.CursorThief && _thief.ShouldSteal(now, DesktopSensors.IdleTime()))
         {
-            _mischiefPlanner.Done(MischiefKind.CursorThief, now);
             StartCursorTheft();
             return true;
         }
@@ -269,6 +269,51 @@ public partial class BirdWindow
         return new PixelPoint((int)Math.Round(a.X + (b.X - a.X) * u), (int)Math.Round(a.Y + (b.Y - a.Y) * u));
     }
 
+    // ------------------------------------------------------------------ walking
+
+    private DanceMotion? _walk;
+    private DateTime _nextWalkAt = DateTime.UtcNow.AddSeconds(10);
+    private const double WalkUnitsPerSecond = 14;
+
+    /// <summary>Now and then, a little waddle along the perch. True if Riko started walking.</summary>
+    private bool TryWalk()
+    {
+        if (DateTime.UtcNow < _nextWalkAt || _player.IsPlayingOnce) return false;
+        _nextWalkAt = DateTime.UtcNow.AddSeconds(12 + _rng.NextDouble() * 18);   // every 12–30 s
+
+        var (lo, hi) = PerchSpan();
+        int distance = _rng.Next(8, 31) * _scale;
+        int dir = _rng.Next(2) == 0 ? -1 : 1;
+        if (_anchor.X + dir * distance < lo || _anchor.X + dir * distance > hi) dir = -dir;
+        int dx = Math.Clamp(_anchor.X + dir * distance, lo, Math.Max(lo, hi)) - _anchor.X;
+        if (Math.Abs(dx) < 4 * _scale) return false;   // no room to walk
+
+        double seconds = Math.Abs(dx) / (WalkUnitsPerSecond * _scale);
+        _walk = DanceMotion.Hop(_anchor, dx, 0, seconds);   // a "hop" with no height is a walk
+        _state = State.Flying;
+        Face(dx > 0);
+        Play(Anim("walk"));
+        _flightClock.Restart();
+        _motionTimer.Start();
+        return true;
+    }
+
+    private void StepWalk()
+    {
+        DanceMotion walk = _walk!;
+        double t = _flightClock.Elapsed.TotalSeconds;
+        MoveTo(walk.PositionAt(t));
+        if (!walk.IsFinished(t)) return;
+
+        _walk = null;
+        _motionTimer.Stop();
+        MoveTo(walk.End);
+        _perchOffsetX += walk.Dx;
+        _state = State.Perched;
+        if (_rng.Next(3) == 0) Face(!_facingRight);   // sometimes looks back the way it came
+        PlayRestingAnimation();
+    }
+
     // ------------------------------------------------------------------ shared
 
     private void BeginTrick(Trick trick, PixelPoint flyTo)
@@ -304,6 +349,7 @@ public partial class BirdWindow
     /// <summary>The trick is over: giggle and fly back down to a perch.</summary>
     private void EndTrick(bool giggle)
     {
+        if (_trick?.Kind == MischiefKind.CursorThief) _thief.Stole(DateTime.Now);
         _trick = null;
         if (giggle) RikoSounds.Play(RikoSound.Giggle);
         _giggleOnLanding = giggle;
@@ -319,6 +365,7 @@ public partial class BirdWindow
     private void CancelTrick()
     {
         if (_trick is null) return;
+        if (_trick.Kind == MischiefKind.CursorThief) _thief.Stole(DateTime.Now);
         _trick = null;
         _motionTimer.Stop();
         _state = State.Perched;

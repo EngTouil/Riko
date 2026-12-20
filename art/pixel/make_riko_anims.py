@@ -421,7 +421,12 @@ def build(night=False):
     low_closed = blink(low)
     giggle = ([closed] * 2 + [low_closed] * 2) * 5 + [perch] * 2
 
-    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump,
+    # walk: a little waddle. Feet take turns stepping forward, the body bobs on each step.
+    step_a = step(perch, front=-1, back=0)
+    step_b = step(perch, front=0, back=-1)
+    walk = [step_a] * 2 + [step(up, front=-1, back=-1)] * 2 + [step_b] * 2 + [up] * 2
+
+    return {"focus": focus, "idle": idle, "preen": preen, "bump": bump, "walk": walk,
             "stare": stare, "tap": tap, "giggle": giggle, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
 
@@ -433,6 +438,22 @@ def lean(img, dx, dy):
     out = img.copy()
     out.paste((0, 0, 0, 0), (0, 0, img.width, cut))
     out.alpha_composite(top, (-dx, dy))
+    return out
+
+
+FEET_ROW = HEADROOM + 16   # the feet in the standing pose
+
+
+def step(img, front, back):
+    """Moves the front foot (x < 10) and the back foot (x >= 10) sideways by a pixel."""
+    out = img.copy()
+    foot = PALETTE["f"] + (255,)
+    feet = [x for x in range(out.width) if out.getpixel((x, FEET_ROW)) == foot]
+    for x in feet:
+        out.putpixel((x, FEET_ROW), (0, 0, 0, 0))
+    for x in feet:
+        nx = x + (front if x < 10 else back)
+        out.putpixel((nx, FEET_ROW), foot)
     return out
 
 
@@ -655,7 +676,7 @@ FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
            "focus": (10, FEET_Y), "preen": (10, FEET_Y), "bump": (10, FEET_Y),
-           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "stare": (10, FEET_Y), "tap": (10, FEET_Y), "giggle": (10, FEET_Y), "walk": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):

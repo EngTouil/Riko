@@ -105,3 +105,46 @@ public class MischiefTests
         Assert.True(TugOfWar.IsPulling(new PixelPoint(10, 10), new PixelPoint(30, 10)));
     }
 }
+
+public class AwayThiefTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 20, 13, 0, 0);
+
+    [Fact]
+    public void StealsAfter15SecondsAway()
+    {
+        var thief = new AwayThief(new Random(1));
+        Assert.False(thief.ShouldSteal(T0, TimeSpan.FromSeconds(10)));
+        Assert.True(thief.ShouldSteal(T0, TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
+    public void StillAwayMeansOnlyOnceInAWhile()
+    {
+        var thief = new AwayThief(new Random(1));
+        thief.Stole(T0);
+        // You haven't touched anything since (idle keeps growing): wait minutes, not seconds.
+        Assert.False(thief.ShouldSteal(T0.AddSeconds(30), TimeSpan.FromSeconds(50)));
+        Assert.False(thief.ShouldSteal(T0.AddMinutes(3), TimeSpan.FromMinutes(3.3)));
+        Assert.True(thief.ShouldSteal(T0.AddMinutes(9), TimeSpan.FromMinutes(9.3)));
+    }
+
+    [Fact]
+    public void RikoMovingTheCursorIsNotYouComingBack()
+    {
+        var thief = new AwayThief(new Random(1));
+        thief.Stole(T0);
+        // Even if Windows counts the cursor move as input (idle reset right at the theft):
+        Assert.False(thief.ShouldSteal(T0.AddSeconds(20), TimeSpan.FromSeconds(20)));
+    }
+
+    [Fact]
+    public void ComingBackThenLeavingAgainStealsAgain()
+    {
+        var thief = new AwayThief(new Random(1));
+        thief.Stole(T0);
+        // You used the PC at T0+60s, then left again for 15 s.
+        Assert.False(thief.ShouldSteal(T0.AddSeconds(65), TimeSpan.FromSeconds(5)));
+        Assert.True(thief.ShouldSteal(T0.AddSeconds(75), TimeSpan.FromSeconds(15)));
+    }
+}
