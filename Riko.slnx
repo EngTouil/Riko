@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Riko.App/Riko.App.csproj" />
+    <Project Path="src/Riko.Core/Riko.Core.csproj" />
+    <Project Path="src/Riko.Platform/Riko.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Riko.Core.Tests/Riko.Core.Tests.csproj" />
+  </Folder>
+</Solution>

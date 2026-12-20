@@ -1,0 +1,100 @@
+# Riko
+
+A tiny pixel-art budgie that lives on your Windows desktop. Riko perches on window edges and the taskbar, breathes, blinks, looks at your cursor now and then, flies to a new spot every few minutes, reminds you to take breaks, wears a nightcap at night, naps when you're away, dances to music, and looks tired when your PC is working hard.
+
+![Riko idling, flying and being held](art/pixel/riko_anim_preview.gif)
+
+**Version 0.3** · Windows 10 and 11 · Free and open source (GPL-3.0)
+
+## Privacy
+
+Riko is built to be safe to leave running all day.
+
+- **No internet.** There is no network code in the app.
+- **No permissions.** No admin rights, no permission prompts, no drivers.
+- **No input listening.** Riko reads where the cursor is and *when* you last used the keyboard or mouse. It never sees what you type or click.
+- **No listening.** For dancing, Riko reads only the speaker volume level (the moving bar in the Windows volume mixer). It never records or analyses sound and never uses the microphone.
+- **Almost no data.** One small settings file (`%AppData%\Riko\settings.json`) with your on/off switches. If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
+
+Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/NativeMethods.cs`](src/Riko.Platform/NativeMethods.cs).
+
+## What Riko does
+
+| Behavior | How |
+| --- | --- |
+| Flies in on first launch | Lands on the taskbar |
+| Perches | On the taskbar, or on the top edge of an open window, with a landing animation (wings flared, legs forward, then a little squat) |
+| Breathes and blinks | Idle animation, 2 s loop |
+| Follows its window | If you move the window, Riko moves with it |
+| Flies away | When its window closes, minimizes or gets covered, and every 1 to 3 minutes |
+| Looks at your cursor | Turns toward it now and then when it is close |
+| Drag and throw | Pick Riko up and it flaps nervously. Throw it and it keeps your throw's speed and direction, slows down and bounces off screen edges. After any release, Riko flies around for 5 to 10 seconds, then brakes with wings flared and lands on the closest edge below |
+| Sleep mode | Tray icon → Sleep mode, or double-click the tray icon |
+| Hides in fullscreen | Games, videos and presentations |
+| Naps when you're away | After 5 minutes without keyboard or mouse; wakes up when you're back |
+| Break reminders | After 30, 45 or 60 minutes of work, Riko flies next to your cursor and stretches its wings. Being away 5 minutes counts as a break |
+| Night mode | From 21:00 to 06:00 Riko wears a nightcap and moves more slowly |
+| Dances to music | When sound plays for a couple of seconds, Riko dances with random moves: grooves, fast grooves, spins, hops along its perch, little loop-the-loops in the air and wing waves. Never the same move twice in a row |
+| Tired when the PC is busy | CPU above 80% for about 10 seconds: Riko fluffs up, blinks slowly and sweats |
+| Sleepy on low battery | On battery with 20% or less: Riko crouches with its eyes almost shut |
+| Settings | Welcome window on first launch; later from the tray icon → Settings |
+| Start with Windows | Optional, for your user only, no admin rights |
+
+## Run it
+
+You need the **.NET 10 SDK**: <https://dotnet.microsoft.com/download>.
+
+Double-click `run.bat`, or in a terminal in this folder:
+
+```
+dotnet run --project src/Riko.App -c Release
+```
+
+To quit, right-click Riko's icon in the system tray (bottom right, you may need to click ^ to see it) and choose **Quit**. The same menu has **Sleep mode** and **Settings**.
+
+With Visual Studio: open `Riko.slnx`, set **Riko.App** as the startup project, press F5.
+
+Run the tests:
+
+```
+dotnet test
+```
+
+## Share Riko with a friend
+
+1. Double-click `publish.bat`. It builds **one file**: `publish\Riko.exe` (about 60–80 MB, because the .NET runtime is packed inside). Your friend doesn't need to install anything.
+2. Send that file (Google Drive, WeTransfer, Telegram or WhatsApp as a document; Discord's free limit is too small). Zipping it first is fine.
+3. Tell your friend:
+   - Put `Riko.exe` in a folder where it will stay (for example `Documents\Riko`) **before** opening it, because "Start with Windows" remembers where the file is.
+   - Windows will show **"Windows protected your PC"** because the app isn't signed yet. Click **More info → Run anyway**. (Code signing comes with v1.0.)
+   - To quit Riko: right-click the bird icon near the clock → Quit.
+
+## Project layout
+
+```
+Riko.slnx
+src/
+  Riko.App/        WPF window, sprite player, tray icon, behavior
+  Riko.Core/       pure logic: where to perch, flight paths, sprite data (unit tested)
+  Riko.Platform/   the only code that talks to Windows
+tests/
+  Riko.Core.Tests/
+assets/
+  sprites/         sprite sheets (1x used by the app; 2x-4x for previews) + riko_sprites.json
+  icon/            riko.ico
+art/pixel/         the pixel art as text grids + the Python scripts that build the sprites
+```
+
+## Changing the art
+
+The art is drawn as text grids in `art/pixel/make_riko_anims.py`, where each letter is a color. After editing, rebuild the sprites (needs Python 3 and Pillow):
+
+```
+pip install pillow
+cd art/pixel
+python make_riko_anims.py
+```
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE). You can use, study, change and share Riko; changed versions you share must stay open source too.

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- Off on purpose: WPF and WinForms both define names like Application, so usings are written by hand. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Riko.App</RootNamespace>
+    <AssemblyName>Riko</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
+    <Version>0.3.0</Version>
+    <Product>Riko</Product>
+    <Description>A tiny pixel-art budgie that lives on your desktop.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Riko.Core\Riko.Core.csproj" />
+    <ProjectReference Include="..\Riko.Platform\Riko.Platform.csproj" />
+  </ItemGroup>
+
+  <!-- Sprites and icon are built into Riko.exe, so the app is a single file with nothing to lose. -->
+  <ItemGroup>
+    <Resource Include="..\..\assets\sprites\*_1x.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\sprites\riko_sprites.json" Link="Assets\riko_sprites.json" />
+    <Resource Include="..\..\assets\icon\riko.ico" Link="Assets\riko.ico" />
+  </ItemGroup>
+
+</Project>

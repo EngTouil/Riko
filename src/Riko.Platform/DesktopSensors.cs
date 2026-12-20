@@ -1,0 +1,151 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using Riko.Core;
+using static Riko.Platform.NativeMethods;
+
+namespace Riko.Platform;
+
+/// <summary>Read-only questions about the desktop. All coordinates are physical pixels.</summary>
+public static class DesktopSensors
+{
+    // Shell and desktop windows Riko should never perch on.
+    private static readonly HashSet<string> IgnoredClasses = new(StringComparer.Ordinal)
+    {
+        "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+        "Windows.UI.Core.CoreWindow", "NotifyIconOverflowWindow",
+    };
+
+    public static PixelPoint CursorPosition() =>
+        GetCursorPos(out var p) ? new PixelPoint(p.X, p.Y) : new PixelPoint(0, 0);
+
+    /// <summary>How long the keyboard and mouse have been untouched (any app, not only Riko).</summary>
+    public static TimeSpan IdleTime()
+    {
+        var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
+        if (!GetLastInputInfo(ref info)) return TimeSpan.Zero;
+        uint millis = unchecked((uint)Environment.TickCount - info.dwTime);   // both wrap every 49.7 days
+        return TimeSpan.FromMilliseconds(millis);
+    }
+
+    /// <summary>The primary screen minus the taskbar.</summary>
+    public static PixelRect WorkArea()
+    {
+        var r = new RECT();
+        if (SystemParametersInfo(SPI_GETWORKAREA, 0, ref r, 0))
+            return new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
+        return new PixelRect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    }
+
+    /// <summary>True while a fullscreen app, game or presentation is in front.</summary>
+    public static bool IsFullscreenActive(IntPtr self)
+    {
+        if (SHQueryUserNotificationState(out int state) == 0 &&
+            state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE)
+            return true;
+
+        // Borderless fullscreen (videos, many games) doesn't always set the state above.
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg == self || IgnoredClasses.Contains(ClassName(fg)))
+            return false;
+        if (!GetWindowRect(fg, out var r)) return false;
+        return r.Left <= 0 && r.Top <= 0 &&
+               r.Right >= GetSystemMetrics(SM_CXSCREEN) && r.Bottom >= GetSystemMetrics(SM_CYSCREEN);
+    }
+
+    /// <summary>
+    /// The visible top edges of open windows that Riko could stand on.
+    /// <paramref name="headroom"/> is the space Riko needs above an edge.
+    /// </summary>
+    public static IReadOnlyList<PerchEdge> FindWindowEdges(IntPtr self, PixelRect workArea, int minWidth, int headroom)
+    {
+        var edges = new List<PerchEdge>();
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd != self && TryGetTopEdge(hWnd, self, workArea, minWidth, headroom, out var edge))
+                edges.Add(edge);
+            return true;
+        }, IntPtr.Zero);
+        return edges;
+    }
+
+    /// <summary>
+    /// The longest visible stretch of a window's top edge, or false if the window can't be perched on
+    /// (closed, minimized, hidden, covered, too narrow, or too close to the top of the screen).
+    /// </summary>
+    public static bool TryGetTopEdge(IntPtr hWnd, IntPtr self, PixelRect workArea, int minWidth, int headroom,
+                                     out PerchEdge edge)
+    {
+        edge = default;
+        if (!IsPerchableWindow(hWnd) || !TryGetFrame(hWnd, out var frame)) return false;
+
+        int left = Math.Max(frame.Left, workArea.Left);
+        int right = Math.Min(frame.Right, workArea.Right);
+        int y = frame.Top;
+        if (right - left < minWidth) return false;
+        if (y - headroom < workArea.Top || y >= workArea.Bottom - 4) return false;
+
+        // Sample points along the edge and keep the longest run that isn't covered by another window.
+        const int samples = 9;
+        int step = (right - left) / samples;
+        int bestStart = -1, bestLength = 0, runStart = -1;
+        for (int i = 0; i < samples; i++)
+        {
+            int x = left + step * i + step / 2;
+            if (IsTopEdgeVisibleAt(hWnd, self, x, y))
+            {
+                if (runStart < 0) runStart = i;
+                int length = i - runStart + 1;
+                if (length > bestLength) { bestLength = length; bestStart = runStart; }
+            }
+            else
+            {
+                runStart = -1;
+            }
+        }
+        if (bestLength == 0) return false;
+
+        int visibleLeft = left + step * bestStart;
+        int visibleRight = bestStart + bestLength == samples ? right : left + step * (bestStart + bestLength);
+        if (visibleRight - visibleLeft < minWidth) return false;
+
+        edge = new PerchEdge(hWnd, visibleLeft, visibleRight, y);
+        return true;
+    }
+
+    private static bool IsTopEdgeVisibleAt(IntPtr hWnd, IntPtr self, int x, int y)
+    {
+        IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y + 3 });
+        if (hit == IntPtr.Zero) return false;
+        IntPtr root = GetAncestor(hit, GA_ROOT);
+        return root == hWnd || root == self;
+    }
+
+    private static bool IsPerchableWindow(IntPtr hWnd)
+    {
+        if (!IsWindow(hWnd) || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return false;
+        if (GetWindowTextLength(hWnd) == 0) return false;
+
+        long exStyle = GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64();
+        if ((exStyle & WS_EX_TOOLWINDOW) != 0) return false;
+
+        // Windows on other virtual desktops and suspended store apps are "cloaked": present but not shown.
+        if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+            return false;
+
+        return !IgnoredClasses.Contains(ClassName(hWnd));
+    }
+
+    /// <summary>The window's visible frame (without the invisible resize borders of Windows 10/11).</summary>
+    private static bool TryGetFrame(IntPtr hWnd, out RECT rect)
+    {
+        if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) == 0)
+            return true;
+        return GetWindowRect(hWnd, out rect);
+    }
+
+    private static string ClassName(IntPtr hWnd)
+    {
+        var sb = new StringBuilder(256);
+        return GetClassName(hWnd, sb, sb.Capacity) > 0 ? sb.ToString() : "";
+    }
+}

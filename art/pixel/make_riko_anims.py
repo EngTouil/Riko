@@ -1,0 +1,531 @@
+"""Riko (design A, pixel art) first animations: idle (breathe + blink) and fly.
+Outputs: 1x frames, sprite sheets at 2x/3x/4x with JSON, and a preview GIF."""
+import json
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+
+from make_pixel_v2 import PALETTE
+
+PALETTE.update({
+    "n": (126, 150, 226),   # nightcap
+    "N": (92, 112, 190),    # nightcap shade
+    "w": (248, 248, 252),   # nightcap band and pom-pom
+})
+
+ROOT = Path(__file__).resolve().parents[2]
+SPRITES = ROOT / "assets" / "sprites"
+PREVIEW = Path(__file__).parent
+
+# Design A without the branch. Rows 0-15 = body, 16 = feet, 17+ = tail tip.
+PERCH = """
+.......yyy..........
+......yyyyh.........
+.....cyyyyGg........
+....kkeyyyGg........
+....KkyyyYGg........
+.....KsyyhgG........
+......YyygGGGG......
+......YyggggdddG....
+......hgggdldddG....
+......hggGddlddG....
+......gggGdlddlG....
+.......ggGddldGG....
+.......ggGdlddG.....
+........gGddddG.....
+........GGGdddGt....
+.........GGGGGtt....
+........ff.ff..tT...
+...............tT...
+...............tT...
+..............tTt...
+"""
+
+# Landing approach: body upright, wings flared to brake, legs stretched forward to grab the perch.
+LAND_UP = """
+.......yyy..dddddd..
+......yyyyh.dldddd..
+.....cyyyyGgdddlddd.
+....kkeyyyGg.dldddd.
+....KkyyyYGg.ddldd..
+.....KsyyhgG..dddG..
+......YyygGGGgddG...
+......Yygggggggg....
+......hgggggggG.....
+......hggggggggG....
+......gggggggggG....
+.......ggggggggG....
+.......ggGgggggG....
+........gGGGGGGGt...
+.........GGGGGGtt...
+......ff..ff...tTt..
+.....f...f.....tTT..
+...............tT...
+"""
+
+LAND_DOWN = """
+.......yyy..........
+......yyyyh.........
+.....cyyyyGg........
+....kkeyyyGg........
+....KkyyyYGg........
+.....KsyyhgG........
+......YyygGGGGGd....
+......YyggggggGdd...
+......hggggggGGdld..
+......hgggggggGddd..
+......ggggggggGdld..
+.......gggggggGddd..
+.......ggGggggG.dd..
+........gGGGGGGGt...
+.........GGGGGGtt...
+......ff..ff...tTt..
+.....f...f.....tTT..
+...............tT...
+"""
+
+# Touchdown: a small wing flick that folds away.
+WING_FLICK = """
+.................
+.................
+...............dd
+..............dldd
+.............dddd.
+............ddd...
+"""
+
+# Picked up by the cursor: wing flapping, legs dangling.
+HELD_UP = """
+.......yyy..dddddd..
+......yyyyh.dldddd..
+.....cyyyyGgdddlddd.
+....kkeyyyGg.dldddd.
+....KkyyyYGg.ddldd..
+.....KsyyhgG..dddG..
+......YyygGGGgddG...
+......Yygggggggg....
+......hgggggggG.....
+......hggggggggG....
+......gggggggggG....
+.......ggggggggG....
+.......ggGgggggG....
+........gGGGGGGG....
+........GGGGGGGt....
+.........GGGGGtt....
+.........f..f..tT...
+.........f..f..tT...
+........ff.ff..tTt..
+...............tT...
+"""
+
+HELD_DOWN = """
+.......yyy..........
+......yyyyh.........
+.....cyyyyGg........
+....kkeyyyGg........
+....KkyyyYGg........
+.....KsyyhgG........
+......YyygGGGG......
+......YyggggggG.....
+......hggggggGGdd...
+......hgggggggGdld..
+......ggggggggGddl..
+.......gggggggGddd..
+.......ggGggggG.dd..
+........gGGGGGG.....
+........GGGGGGGt....
+.........GGGGGtt....
+.........f..f..tT...
+.........f..f..tT...
+........ff.ff..tTt..
+...............tT...
+"""
+
+FLY_UP = """
+..........ddd.............
+.........dlddd............
+........dddldd............
+......yyydldddG...........
+.....cyyyyhdddGg..........
+....kkeyyyGgddGgg.........
+....KkyyyyGggggggGtt......
+.....KsyyYhgggggggGTTtt...
+......YyyggggggggGGTTTTtt.
+......YgggggggGGG....TTT..
+.......GGGGGGGG.......TT..
+"""
+
+FLY_MID = """
+..........................
+..........................
+..........................
+......yyy.................
+.....cyyyyh...............
+....kkeyyyGg..............
+....KkyyyyGggddddddd......
+.....KsyyYhgdldldlddd.....
+......YyyggGGdddddddGtt...
+......YgggggggGGGGGGGTTtt.
+.......gggggggggGGG..TTTTt
+........GGGGGGGGG.....TTT.
+"""
+
+FLY_DOWN = """
+..........................
+..........................
+..........................
+......yyy.................
+.....cyyyyh...............
+....kkeyyyGg..............
+....KkyyyyGggg............
+.....KsyyYhgggggGG........
+......YyyggggggGGGtt......
+......YgggggdddGGGGTTtt...
+.......gggggdlddGG..TTTTt.
+........GGGGddldd.....TTT.
+............dldd..........
+.............ddd..........
+"""
+
+
+def grid_to_img(grid, w=None, h=None):
+    rows = grid.strip("\n").split("\n")
+    w = w or max(len(r) for r in rows)
+    h = h or len(rows)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row.ljust(w, ".")[:w]):
+            col = PALETTE[ch]
+            if col:
+                img.putpixel((x, y), col + (255,))
+    return img
+
+
+def breathe(base, body_end):
+    """Body (rows above body_end) moves up 1 px; feet and tail tip stay put.
+    The image must already have empty rows above the head, or the head gets cut."""
+    out = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    body = base.crop((0, 0, base.width, body_end))
+    rest = base.crop((0, body_end, base.width, base.height))
+    out.paste(rest, (0, body_end))
+    out.alpha_composite(body, (0, -1))
+    # fill the 1px gap above the feet with the body's bottom row
+    out.alpha_composite(base.crop((0, body_end - 1, base.width, body_end)), (0, body_end - 1))
+    return out
+
+
+def squat(base, body_end):
+    """Body sinks 1 px onto the legs (the opposite of breathing in); feet stay on top."""
+    out = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    body = base.crop((0, 0, base.width, body_end))
+    rest = base.crop((0, body_end, base.width, base.height))
+    out.alpha_composite(body, (0, 1))
+    out.alpha_composite(rest, (0, body_end))
+    return out
+
+
+def pad_rows(img, height):
+    """Adds empty rows at the bottom so every frame of an animation has the same height."""
+    if img.height >= height:
+        return img.crop((0, 0, img.width, height))
+    out = Image.new("RGBA", (img.width, height), (0, 0, 0, 0))
+    out.paste(img, (0, 0))
+    return out
+
+
+def blink(base):
+    """Eye pixel becomes a closed lid (yellow shade)."""
+    out = base.copy()
+    eye = PALETTE["e"] + (255,)
+    lid = PALETTE["Y"] + (255,)
+    for y in range(out.height):
+        for x in range(out.width):
+            if out.getpixel((x, y)) == eye:
+                out.putpixel((x, y), lid)
+    return out
+
+
+def pad(img, w, h, top=1):
+    """Top-align a fly frame so the head row lands on the same line in every frame."""
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    out.paste(img, ((w - img.width) // 2, top))
+    return out
+
+
+HEADROOM = 5  # empty rows above Riko's head: room for the crest (also while breathing in) and the sleep Z
+
+
+# Crest: one feather that curls back, like a cockatiel's. (x, rows above the head top, color)
+CREST = [(8, 1, "Y"), (8, 2, "Y"), (8, 3, "Y"), (9, 4, "Y"), (10, 4, "y"), (11, 3, "y")]
+# In flight the crest is swept back by the wind.
+CREST_FLYING = [(7, 1, "Y"), (8, 1, "Y"), (9, 2, "Y"), (10, 2, "Y"), (11, 2, "y"), (12, 3, "y")]
+
+
+def add_crest(img, head_top, pixels=CREST):
+    """Draws the crest above the head. Never covers other pixels (a raised wing stays in front)."""
+    out = img.copy()
+    for x, up, ch in pixels:
+        if out.getpixel((x, head_top - up))[3] == 0:
+            out.putpixel((x, head_top - up), PALETTE[ch] + (255,))
+    return out
+
+
+def pad_top(img, rows):
+    out = Image.new("RGBA", (img.width, img.height + rows), (0, 0, 0, 0))
+    out.paste(img, (0, rows))
+    return out
+
+
+Z_COLOR = (92, 104, 156, 255)
+Z_SHAPE = ["zzzz", "..z.", ".z..", "zzzz"]
+
+
+def with_z(img, x, y):
+    out = img.copy()
+    for dy, row in enumerate(Z_SHAPE):
+        for dx, ch in enumerate(row):
+            if ch == "z" and 0 <= y + dy < out.height:
+                out.putpixel((x + dx, y + dy), Z_COLOR)
+    return out
+
+
+# Night: a floppy nightcap with a pom-pom replaces the crest. Rows end on the head's top row.
+NIGHTCAP = [
+    "...nn...",
+    "..nnnN..",
+    ".nnnnnNw",
+    "wwwwww.w",
+]
+NIGHTCAP_X = 6
+# In flight the cap is swept back.
+NIGHTCAP_FLYING = [
+    "..nnnnN..",
+    "wwwwwnnNw",
+]
+NIGHTCAP_FLYING_X = 5
+
+
+def add_cap(img, head_top, rows=NIGHTCAP, x0=NIGHTCAP_X):
+    """Draws the nightcap so its bottom row (the white band) sits on the head's top row."""
+    out = img.copy()
+    top = head_top - len(rows) + 1
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch != ".":
+                out.putpixel((x0 + dx, top + dy), PALETTE[ch] + (255,))
+    return out
+
+
+def build(night=False):
+    """All animations. night=True: nightcap instead of crest, and calmer, slower breathing."""
+    def headwear(img, head_top=HEADROOM):
+        return add_cap(img, head_top) if night else add_crest(img, head_top)
+
+    def headwear_flying(img, head_top):
+        return (add_cap(img, head_top, NIGHTCAP_FLYING, NIGHTCAP_FLYING_X) if night
+                else add_crest(img, head_top, CREST_FLYING))
+
+    slow = 2 if night else 1                         # night: everything at half speed
+    body_end = HEADROOM + 16                         # feet start on this row
+    # pad FIRST so breathing has room above the head; the crest lives in that room
+    perch = headwear(pad_top(grid_to_img(PERCH), HEADROOM))
+    up = breathe(perch, body_end)
+    closed = blink(perch)
+    closed_up = blink(up)
+    # idle: 24 frames at 12 fps = 2 s loop (4 s at night)
+    idle = ([perch] * 8 + [up] * 8 + [perch] * 3 + [closed] * 2 + [perch] * 3)
+    idle = [f for f in idle for _ in range(slow)]
+    # sleep: eyes closed, slower breathing, a Z floats up (36 frames = 3 s loop)
+    sleep = []
+    for i in range(36):
+        body = closed if (i // 18) % 2 == 0 else closed_up
+        stage = (i // 9) % 4
+        sleep.append(with_z(body, 14, 2 - stage) if stage < 3 else body)
+
+    fw, fh = 26, 16
+    fly_head_top = 4   # the head's top row inside a 16-row fly frame
+    f_up, f_mid, f_down = (headwear_flying(pad(grid_to_img(g), fw, fh), fly_head_top)
+                           for g in (FLY_UP, FLY_MID, FLY_DOWN))
+    # body bobs 1 px on the down stroke
+    def bob(img, dy):
+        out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        out.alpha_composite(img, (0, dy))
+        return out
+    fly = [f_up, f_up, f_mid, f_mid, bob(f_down, -1), bob(f_down, -1), f_mid, f_mid]
+    # held: quick nervous flapping while you carry Riko (3 flaps a second)
+    h_up = headwear(pad_top(grid_to_img(HELD_UP), HEADROOM))
+    h_down = headwear(pad_top(grid_to_img(HELD_DOWN), HEADROOM))
+    held = [h_up, h_up, h_down, h_down]
+
+    # land: braking flaps on the final approach
+    l_up = pad_rows(headwear(pad_top(grid_to_img(LAND_UP), HEADROOM)), perch.height)
+    l_down = pad_rows(headwear(pad_top(grid_to_img(LAND_DOWN), HEADROOM)), perch.height)
+    land = [l_up, l_up, l_down, l_down]
+
+    # touchdown (plays once): squat with wings open, rise, wings fold
+    flick = grid_to_img(WING_FLICK)
+    def with_flick(img, dy=0):
+        out = img.copy()
+        out.alpha_composite(flick, (0, HEADROOM + dy))
+        return out
+    low = squat(perch, body_end)
+    touchdown = [with_flick(low, 1), with_flick(low, 1), low, with_flick(perch), perch]
+
+    # stretch (plays once, for break reminders): one wing raised high, held, lowered. Twice.
+    raised = raised_wing(perch)
+    once = [perch] * 2 + [with_flick(perch)] * 2 + [raised] * 10 + [with_flick(perch)] * 2 + [perch] * 4
+    stretch = once + once
+
+    # dance (music playing): bob down and up on the beat, a wing flick every other beat. 120 BPM.
+    dance = [low] * 3 + [perch] * 3 + [with_flick(low, 1)] * 3 + [up] * 3
+    # dance_fast: the same moves at 180 BPM, with both bounces flicking the wing
+    dance_fast = [low] * 2 + [up] * 2 + [with_flick(low, 1)] * 2 + [with_flick(up)] * 2
+
+    # tired (CPU busy): fluffed up, slow heavy blinks, a sweat drop slides down. 3 s loop.
+    puff = fluffed(perch)
+    puff_closed = blink(puff)
+    tired = []
+    for i in range(36):
+        body = puff_closed if 12 <= i % 18 < 16 else puff
+        tired.append(with_sweat(body, HEADROOM + 1 + i // 2) if i < 12 else body)
+
+    # droopy (low battery): crouched, eyes almost always shut, slow breaths, a quick peek now and then.
+    low_closed = blink(low)
+    droopy = [low_closed] * 18 + [closed] * 18 + [low] * 3 + [low_closed] + [low] * 2
+    droopy = [f for f in droopy for _ in range(slow)]
+
+    return {"idle": idle, "sleep": sleep, "fly": fly, "held": held, "land": land,
+            "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
+
+
+SWEAT = (150, 200, 245, 255)
+SWEAT_SHINE = (225, 240, 255, 255)
+
+
+def fluffed(img):
+    """Feathers puffed out: one extra pixel on the chest and the back of the body."""
+    out = img.copy()
+    chest, back = PALETTE["h"] + (255,), PALETTE["G"] + (255,)
+    for y in range(HEADROOM + 7, HEADROOM + 15):
+        xs = [x for x in range(img.width) if img.getpixel((x, y))[3]]
+        if not xs:
+            continue
+        if xs[0] > 0:
+            out.putpixel((xs[0] - 1, y), chest)
+        if HEADROOM + 8 <= y <= HEADROOM + 13 and xs[-1] + 1 < img.width:
+            out.putpixel((xs[-1] + 1, y), back)
+    return out
+
+
+def with_sweat(img, y):
+    """A sweat drop behind the head, at height y (it slides down over the frames)."""
+    out = img.copy()
+    x = 13
+    out.putpixel((x, y), SWEAT_SHINE)
+    out.putpixel((x, y + 1), SWEAT)
+    return out
+
+
+def raised_wing(perch):
+    """The standing pose with one wing stretched up high (taken from the landing pose's wing)."""
+    wing = pad_top(grid_to_img(LAND_UP), HEADROOM)
+    out = perch.copy()
+    for y in range(HEADROOM, HEADROOM + 7):
+        for x in range(12, wing.width):
+            px = wing.getpixel((x, y))
+            if px[3] and px[:3] in (PALETTE["d"], PALETTE["l"]):
+                out.putpixel((x, y), px)
+    return out
+
+
+# Anchor = the point that sits on the perch (feet), in frame pixels.
+FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
+ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
+           "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
+           "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+
+
+def export(anims):
+    SPRITES.mkdir(parents=True, exist_ok=True)
+    meta = {"fps": 12, "animations": {}}
+    for name, frames in anims.items():
+        w, h = frames[0].size
+        unique, order = [], []
+        for f in frames:
+            key = f.tobytes()
+            idx = next((i for i, u in enumerate(unique) if u.tobytes() == key), None)
+            if idx is None:
+                unique.append(f)
+                idx = len(unique) - 1
+            order.append(idx)
+        sheet = Image.new("RGBA", (w * len(unique), h), (0, 0, 0, 0))
+        for i, f in enumerate(unique):
+            sheet.paste(f, (i * w, 0))
+        # The app scales the 1x sheet itself (nearest-neighbour, whole numbers only).
+        # 2x-4x copies are for previews and the README.
+        for scale in (1, 2, 3, 4):
+            sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(
+                SPRITES / f"riko_{name}_{scale}x.png")
+        ax, ay = ANCHORS[name.removesuffix("_night")]
+        meta["animations"][name] = {"sheet": f"riko_{name}_1x.png", "frame_width": w, "frame_height": h,
+                                    "frames": len(unique), "order": order, "anchor_x": ax, "anchor_y": ay}
+    (SPRITES / "riko_sprites.json").write_text(json.dumps(meta, indent=2))
+
+
+def preview_gif(anims):
+    scale = 8
+    bg = (250, 214, 176)
+    W, H = 860, 330
+    f_name = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", 22)
+    f_small = ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-Regular.otf", 15)
+    n = 48  # 4 s at 12 fps
+    out = []
+    for i in range(n):
+        frame = Image.new("RGBA", (W, H), bg + (255,))
+        d = ImageDraw.Draw(frame)
+        idle = anims["idle"][i % len(anims["idle"])]
+        fly = anims["fly"][i % len(anims["fly"])]
+        bi = idle.resize((idle.width * scale, idle.height * scale), Image.NEAREST)
+        bf = fly.resize((fly.width * scale, fly.height * scale), Image.NEAREST)
+        frame.alpha_composite(bi, (150 - bi.width // 2, 260 - bi.height))
+        frame.alpha_composite(bf, (440 - bf.width // 2, 220 - bf.height))
+        held = anims["held"][i % len(anims["held"])]
+        bh = held.resize((held.width * scale, held.height * scale), Image.NEAREST)
+        frame.alpha_composite(bh, (700 - bh.width // 2, 260 - bh.height))
+        d.text((110, 280), "Idle", font=f_name, fill=(70, 48, 36))
+        d.text((110, 306), "breathe + blink", font=f_small, fill=(122, 92, 70))
+        d.text((400, 280), "Fly", font=f_name, fill=(70, 48, 36))
+        d.text((400, 306), "wing flap", font=f_small, fill=(122, 92, 70))
+        d.text((660, 280), "Held", font=f_name, fill=(70, 48, 36))
+        d.text((660, 306), "picked up", font=f_small, fill=(122, 92, 70))
+        out.append(frame.convert("RGB").convert("P", palette=Image.ADAPTIVE, colors=64))
+    out[0].save(PREVIEW / "riko_anim_preview.gif", save_all=True, append_images=out[1:],
+                duration=83, loop=0, disposal=2)
+
+
+def export_icon():
+    """App + tray icon. Small sizes use the head only, so it stays readable at 16 px."""
+    icon_dir = ROOT / "assets" / "icon"
+    icon_dir.mkdir(parents=True, exist_ok=True)
+    bird = grid_to_img(PERCH)  # 20 x 20
+
+    def square(img, size, scale):
+        big = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.paste(big, ((size - big.width) // 2, (size - big.height) // 2), big)
+        return out
+
+    head = bird.crop((2, 0, 14, 10))  # 12 x 10
+    images = [square(head, 16, 1), square(head, 24, 2), square(head, 32, 2),
+              square(bird, 48, 2), square(bird, 64, 3), square(bird, 256, 12)]
+    images[-1].save(icon_dir / "riko.ico", format="ICO", sizes=[im.size for im in images],
+                    append_images=images[:-1])
+    images[-1].save(icon_dir / "riko_256.png")
+
+
+if __name__ == "__main__":
+    a = build()
+    night = build(night=True)
+    export({**a, **{f"{name}_night": frames for name, frames in night.items()}})
+    export_icon()
+    preview_gif(a)
+    print("done")
