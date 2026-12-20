@@ -8,9 +8,14 @@ public sealed class TodoItem
     public string Text { get; set; } = "";
     public bool Done { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
+    /// <summary>When it was checked off (null while open).</summary>
+    public DateTime? DoneAt { get; set; }
 }
 
-/// <summary>The to-do list: add, check off, delete. Saved as todo.json next to settings.json.</summary>
+/// <summary>
+/// The to-do list: add, check off, delete, reorder. The order of <see cref="Items"/> is the
+/// order you see. Saved as todo.json next to settings.json.
+/// </summary>
 public sealed class TodoList
 {
     public const int MaxLength = 200;
@@ -28,18 +33,41 @@ public sealed class TodoList
         return item;
     }
 
-    public void Toggle(Guid id)
+    /// <summary>Checks a task off or back on. Returns true if it is now done.</summary>
+    public bool Toggle(Guid id, DateTime? now = null)
     {
         var item = Items.Find(i => i.Id == id);
-        if (item is not null) item.Done = !item.Done;
+        if (item is null) return false;
+        item.Done = !item.Done;
+        item.DoneAt = item.Done ? now ?? DateTime.Now : null;
+        return item.Done;
+    }
+
+    /// <summary>Moves a task to where <paramref name="targetId"/> is (dragging a row onto another).</summary>
+    public void Move(Guid id, Guid targetId)
+    {
+        if (id == targetId) return;
+        int from = Items.FindIndex(i => i.Id == id);
+        int to = Items.FindIndex(i => i.Id == targetId);
+        if (from < 0 || to < 0) return;
+        TodoItem item = Items[from];
+        Items.RemoveAt(from);
+        Items.Insert(to, item);   // moving down lands after the target, moving up before it
+    }
+
+    /// <summary>"2 of 5 done today": tasks checked off today, out of those plus the open ones.</summary>
+    public (int Done, int Total) Today(DateTime now)
+    {
+        int done = Items.Count(i => i.Done && i.DoneAt?.Date == now.Date);
+        int open = Items.Count(i => !i.Done);
+        return (done, done + open);
     }
 
     public void Remove(Guid id) => Items.RemoveAll(i => i.Id == id);
 
-    /// <summary>Open tasks first (oldest first), then finished ones.</summary>
+    /// <summary>Open tasks first, then finished ones, each in your order.</summary>
     public IEnumerable<TodoItem> Ordered() =>
-        Items.Where(i => !i.Done).OrderBy(i => i.CreatedAt)
-             .Concat(Items.Where(i => i.Done).OrderBy(i => i.CreatedAt));
+        Items.Where(i => !i.Done).Concat(Items.Where(i => i.Done));
 }
 
 public sealed class TodoStore

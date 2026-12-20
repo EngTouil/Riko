@@ -1,48 +1,67 @@
 using System;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Threading;
 using Riko.Core;
 
 namespace Riko.App;
 
-/// <summary>Home: Riko live, what it's doing, focus quick start and today's open to-dos.</summary>
+/// <summary>Home: Riko live, what it's up to, and how it feels.</summary>
 public partial class HomeView : UserControl
 {
-    private const int MaxTodos = 5;
     private SpritePlayer? _live;
-    private TodoList? _todo;
-    private Action? _saveTodo;
-
-    public event Action<FocusPreset>? StartFocusRequested;
-    public event Action? SeeAllTodosRequested;
+    private RikoMood? _mood;
+    private string _lastActivity = "";
 
     public HomeView()
     {
         InitializeComponent();
-        ShortButton.Click += (_, _) => StartFocusRequested?.Invoke(FocusPreset.Short);
-        LongButton.Click += (_, _) => StartFocusRequested?.Invoke(FocusPreset.Long);
-        DeepButton.Click += (_, _) => StartFocusRequested?.Invoke(FocusPreset.Deep);
-        SeeAllButton.Click += (_, _) => SeeAllTodosRequested?.Invoke();
+        // Bars need the track width; redraw them (without animation) when it is known or changes.
+        HappyTrack.SizeChanged += (_, _) => DrawBars(animate: false);
+        EnergyTrack.SizeChanged += (_, _) => DrawBars(animate: false);
+        BoredTrack.SizeChanged += (_, _) => DrawBars(animate: false);
     }
 
-    public void Attach(TodoList todo, Action saveTodo)
+    public void Attach(RikoMood mood)
     {
-        _todo = todo;
-        _saveTodo = saveTodo;
+        _mood = mood;
         _live = new SpritePlayer(LiveRiko, SpriteAssets.Manifest, SpriteAssets.LoadSheet);
         _live.Play("idle");
-        RenderTodos();
     }
 
     /// <summary>Called a few times a second while the window is open.</summary>
-    public void Refresh(string activity, string animation, string focusStatus)
+    public void Refresh(string activity, string animation, string? focusLine)
     {
-        ActivityText.Text = activity;
-        FocusStatusText.Text = focusStatus;
+        if (activity != _lastActivity)
+        {
+            _lastActivity = activity;
+            ActivityText.Text = activity;
+            if (IsVisible) Motion.FadeIn(ActivityText, fromY: 6, seconds: 0.25);
+        }
+
+        FocusStatusText.Text = focusLine ?? "";
+        FocusStatusText.Visibility = focusLine is null ? Visibility.Collapsed : Visibility.Visible;
         if (_live is not null && _live.Has(animation)) _live.Play(animation);
+        DrawBars(animate: true);
+    }
+
+    private void DrawBars(bool animate)
+    {
+        if (_mood is null) return;
+        SetBar(HappyBar, HappyTrack, _mood.Happiness, animate);
+        SetBar(EnergyBar, EnergyTrack, _mood.Energy, animate);
+        SetBar(BoredBar, BoredTrack, _mood.Boredom, animate);
+        HappyWord.Text = _mood.HappinessWord;
+        EnergyWord.Text = _mood.EnergyWord;
+        BoredWord.Text = _mood.BoredomWord;
+    }
+
+    private static void SetBar(FrameworkElement bar, FrameworkElement track, double value, bool animate)
+    {
+        if (track.ActualWidth <= 0) return;
+        double width = Math.Max(10, track.ActualWidth * value / 100);   // never thinner than a dot
+        if (animate && bar.Tag is double last && Math.Abs(last - width) < 0.5) return;   // already heading there
+        bar.Tag = width;
+        Motion.AnimateWidth(bar, width, animate);
     }
 
     /// <summary>Stops the live animation while the window is hidden, to save CPU.</summary>
@@ -50,41 +69,5 @@ public partial class HomeView : UserControl
     {
         if (_live is null) return;
         if (running) _live.Resume(); else _live.Pause();
-    }
-
-    public void RenderTodos()
-    {
-        if (_todo is null) return;
-        TodoPanel.Children.Clear();
-        var open = _todo.Ordered().Where(i => !i.Done).Take(MaxTodos).ToList();
-        foreach (TodoItem item in open) TodoPanel.Children.Add(Row(item));
-        NoTodosText.Visibility = open.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private UIElement Row(TodoItem item)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 5) };
-        var check = new CheckBox { Style = (Style)FindResource("RoundCheck"), VerticalAlignment = VerticalAlignment.Center };
-        check.Click += (_, _) =>
-        {
-            _todo!.Toggle(item.Id);
-            _saveTodo?.Invoke();
-            // Let the tick show for a moment, then the task leaves the list.
-            var later = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-            later.Tick += (_, _) => { later.Stop(); RenderTodos(); };
-            later.Start();
-        };
-        var text = new TextBlock
-        {
-            Text = item.Text,
-            Margin = new Thickness(12, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 380,
-            Foreground = (Brush)FindResource("Ink"),
-        };
-        row.Children.Add(check);
-        row.Children.Add(text);
-        return row;
     }
 }

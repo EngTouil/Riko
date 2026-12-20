@@ -102,3 +102,83 @@ public class FocusPauseTests
         Assert.Equal(TimeSpan.FromMinutes(25), session.PhaseLength);
     }
 }
+
+public class TodoOrderTests
+{
+    [Fact]
+    public void MoveDownLandsAfterTarget()
+    {
+        var list = new TodoList();
+        var a = list.Add("a")!; var b = list.Add("b")!; var c = list.Add("c")!;
+        list.Move(a.Id, c.Id);
+        Assert.Equal(new[] { "b", "c", "a" }, list.Items.Select(i => i.Text).ToArray());
+    }
+
+    [Fact]
+    public void MoveUpLandsBeforeTarget()
+    {
+        var list = new TodoList();
+        var a = list.Add("a")!; var b = list.Add("b")!; var c = list.Add("c")!;
+        list.Move(c.Id, a.Id);
+        Assert.Equal(new[] { "c", "a", "b" }, list.Items.Select(i => i.Text).ToArray());
+    }
+
+    [Fact]
+    public void TodayCountsOnlyTasksDoneToday()
+    {
+        var now = new DateTime(2026, 12, 20, 15, 0, 0);
+        var list = new TodoList();
+        var a = list.Add("a")!; var b = list.Add("b")!; list.Add("c");
+        list.Toggle(a.Id, now);
+        list.Toggle(b.Id, now.AddDays(-1));
+        Assert.Equal((1, 2), list.Today(now));
+    }
+}
+
+public class MoodTests
+{
+    [Fact]
+    public void SleepingRestoresEnergy()
+    {
+        var mood = new RikoMood { Energy = 10 };
+        mood.Update(TimeSpan.FromMinutes(30), MoodActivity.Sleeping);
+        Assert.Equal(70, mood.Energy, 3);
+    }
+
+    [Fact]
+    public void BeingAloneGetsBoringAndSad()
+    {
+        var mood = new RikoMood { Boredom = 70, Happiness = 50 };
+        mood.Update(TimeSpan.FromMinutes(10), MoodActivity.Awake);
+        Assert.True(mood.IsBored);
+        Assert.True(mood.Happiness < 50);
+    }
+
+    [Fact]
+    public void ValuesStayBetweenZeroAndHundred()
+    {
+        var mood = new RikoMood();
+        mood.Update(TimeSpan.FromHours(30), MoodActivity.Dancing);
+        Assert.InRange(mood.Energy, 0, 100);
+        Assert.InRange(mood.Happiness, 0, 100);
+        Assert.Equal(0, mood.Boredom);
+    }
+
+    [Fact]
+    public void ClosedTimeCountsAsANapUpTo12Hours()
+    {
+        var now = new DateTime(2026, 12, 20, 9, 0, 0);
+        var mood = new RikoMood { Energy = 0, LastUpdate = now.AddDays(-3) };
+        mood.CatchUp(now);
+        Assert.Equal(100, mood.Energy);
+        Assert.Equal(now, mood.LastUpdate);
+    }
+
+    [Fact]
+    public void FinishingFocusMakesRikoHappier()
+    {
+        var mood = new RikoMood { Happiness = 50 };
+        mood.FocusCompleted();
+        Assert.Equal(65, mood.Happiness);
+    }
+}

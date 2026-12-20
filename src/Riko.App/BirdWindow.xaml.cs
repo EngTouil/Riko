@@ -136,17 +136,22 @@ public partial class BirdWindow : Window
 
     private bool Asleep => _sleepMode || _idleAsleep;
 
-    /// <summary>What Riko is doing, in words, for the Home page.</summary>
+    /// <summary>Riko's feelings. The app loads and saves them; Riko updates them every second.</summary>
+    public RikoMood? Mood { get; set; }
+
+    /// <summary>What Riko is up to, in its own words, for the Home page.</summary>
     public string Activity =>
-        _state == State.Dragging ? "Riko is being carried" :
-        _state == State.Flying ? "Riko is flying" :
-        _hiddenForFullscreen ? "Riko is hiding while you're in fullscreen" :
-        Asleep ? "Riko is sleeping" :
-        _focusing ? "Riko is working with you" :
-        _music.IsPlaying ? "Riko is dancing" :
-        _cpu.IsBusy ? "Riko is tired: your PC is busy" :
-        _lowBattery ? "Riko is sleepy: low battery" :
-        "Riko is relaxing";
+        _state == State.Dragging ? "Wheee! Carry me gently" :
+        _state == State.Flying ? "Flap flap flap!" :
+        _hiddenForFullscreen ? "Shh, hiding while you watch" :
+        Asleep ? "Zzz... sweet dreams" :
+        _focusing ? "Typing away with you" :
+        _music.IsPlaying ? "Dancing to your music!" :
+        _cpu.IsBusy ? "Phew, your PC is working hard" :
+        _lowBattery ? "Sleepy... the battery is low" :
+        Mood?.IsExhausted == true ? "So sleepy... nap soon?" :
+        Mood?.IsBored == true ? "Bored... play with me?" :
+        "Just chilling on my spot";
 
     /// <summary>The animation Riko is playing right now, so the Home page can show the same.</summary>
     public string CurrentAnimation => _player.CurrentName ?? "idle";
@@ -286,6 +291,7 @@ public partial class BirdWindow : Window
         if (_music.IsPlaying) return _danceFast ? "dance_fast" : "dance";
         if (_cpu.IsBusy) return "tired";
         if (_lowBattery) return "droopy";
+        if (Mood?.IsExhausted == true) return "tired";
         return "idle";
     }
 
@@ -294,6 +300,18 @@ public partial class BirdWindow : Window
     {
         if (_state != State.Perched || _hiddenForFullscreen || _player.IsPlayingOnce) return;
         if (_player.CurrentName != Anim(RestingAnimation())) PlayRestingAnimation();
+    }
+
+    private void UpdateMood()
+    {
+        if (Mood is null) return;
+        MoodActivity doing =
+            Asleep ? MoodActivity.Sleeping :
+            _focusing ? MoodActivity.Focusing :
+            _music.IsPlaying && !_hiddenForFullscreen ? MoodActivity.Dancing :
+            MoodActivity.Awake;
+        Mood.Update(TimeSpan.FromSeconds(1), doing);
+        Mood.LastUpdate = DateTime.Now;
     }
 
     // ------------------------------------------------------------------ flying
@@ -445,6 +463,7 @@ public partial class BirdWindow : Window
         PixelPoint cursor = DesktopSensors.CursorPosition();
         _grabOffset = new PixelPoint(cursor.X - _anchor.X, cursor.Y - _anchor.Y);
         Play(Anim("held"));                      // nervous flapping
+        Mood?.Played();
         _flightClock.Restart();            // also times the drag, to measure the throw
         _dragTrail.Clear();
         RecordDrag(cursor);
@@ -540,6 +559,7 @@ public partial class BirdWindow : Window
     private void EverySecond()
     {
         TimeSpan idle = DesktopSensors.IdleTime();
+        UpdateMood();
 
         bool night = IsNightNow();
         if (night != _isNight)
@@ -549,7 +569,9 @@ public partial class BirdWindow : Window
         }
 
         // Idle sleep: away for 5 minutes, Riko falls asleep. Back: it wakes up with a little wing flick.
-        if (!_idleAsleep && _settings.IdleSleep && idle >= IdleSleepAfter && _state == State.Perched)
+        // A worn-out Riko dozes off sooner.
+        TimeSpan napAfter = Mood?.IsExhausted == true ? TimeSpan.FromMinutes(1) : IdleSleepAfter;
+        if (!_idleAsleep && _settings.IdleSleep && idle >= napAfter && _state == State.Perched)
         {
             _idleAsleep = true;
             if (!_sleepMode) PlayRestingAnimation();

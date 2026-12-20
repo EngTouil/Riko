@@ -9,7 +9,7 @@ namespace Riko.App;
 /// <summary>Focus page: a countdown ring, preset choice, Start / Pause / Resume / Stop.</summary>
 public partial class FocusView : UserControl
 {
-    private const double RingSize = 260, RingInset = 8;
+    private const double RingSize = 260, RingInset = 9;
 
     public event Action<FocusPreset>? StartRequested;
     public event Action? PauseRequested;
@@ -17,10 +17,14 @@ public partial class FocusView : UserControl
     public event Action? StopRequested;
 
     private bool _paused;
+    private bool _running;
 
     public FocusView()
     {
         InitializeComponent();
+        SlidingTabs.Attach(PresetPill, PresetPanel);
+        FocusRiko.Source = SpriteAssets.Portrait("focus");
+
         StartButton.Click += (_, _) => StartRequested?.Invoke(SelectedPreset);
         PauseButton.Click += (_, _) =>
         {
@@ -37,50 +41,58 @@ public partial class FocusView : UserControl
         LongChoice.IsChecked == true ? FocusPreset.Long :
         DeepChoice.IsChecked == true ? FocusPreset.Deep : FocusPreset.Short;
 
-    /// <summary>Called every half second while the window is open.</summary>
+    /// <summary>Called a few times a second while the window is open.</summary>
     public void Update(FocusSession session, DateTime now)
     {
         if (session.Phase == FocusPhase.Off)
         {
-            ShowIdle();
+            if (_running) ShowIdle();
             return;
         }
 
+        bool justStarted = !_running;
+        _running = true;
         _paused = session.IsPaused;
         TimeSpan left = session.Remaining(now);
         TimeText.Text = Format(left);
-        string phase = session.Phase == FocusPhase.Focus ? "Focus" : "Break";
-        PhaseText.Text = _paused ? $"{phase} · paused" : phase;
+        bool focus = session.Phase == FocusPhase.Focus;
+        PhaseText.Text = _paused ? "Paused, take your time" : focus ? "Focusing together" : "Stretch time!";
         double fraction = session.PhaseLength.TotalSeconds > 0 ? left.TotalSeconds / session.PhaseLength.TotalSeconds : 0;
         ProgressArc.Data = Arc(fraction);
-        ProgressArc.Stroke = (Brush)FindResource(session.Phase == FocusPhase.Focus ? "Accent" : "Muted");
+        ProgressArc.Stroke = (Brush)FindResource(focus ? "Accent" : "EnergyColor");
+        ProgressArc.Opacity = _paused ? 0.45 : 1;
 
         StartButton.Visibility = Visibility.Collapsed;
         RunningButtons.Visibility = Visibility.Visible;
+        if (justStarted) Motion.FadeIn(RunningButtons, fromY: 8, seconds: 0.25);
         PauseButton.Content = _paused ? "Resume" : "Pause";
-        PresetPanel.IsEnabled = false;
+        PresetBox.IsEnabled = false;
     }
 
     private void ShowIdle()
     {
+        bool wasRunning = _running;
+        _running = false;
         _paused = false;
         TimeText.Text = Format(TimeSpan.FromMinutes(SelectedPreset.FocusMinutes));
-        PhaseText.Text = "Ready";
+        PhaseText.Text = "Ready when you are";
         ProgressArc.Data = Arc(1);
         ProgressArc.Stroke = (Brush)FindResource("Accent");
+        ProgressArc.Opacity = 1;
         StartButton.Visibility = Visibility.Visible;
         RunningButtons.Visibility = Visibility.Collapsed;
-        PresetPanel.IsEnabled = true;
+        if (wasRunning) Motion.FadeIn(StartButton, fromY: 8, seconds: 0.25);
+        PresetBox.IsEnabled = true;
     }
 
     private static string Format(TimeSpan t) =>
         t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes:00}:{t.Seconds:00}";
 
-    /// <summary>The green arc: the part of the time that is left, starting at the top, going clockwise.</summary>
+    /// <summary>The colored arc: the part of the time that is left, starting at the top, going clockwise.</summary>
     private static Geometry Arc(double fraction)
     {
         fraction = Math.Clamp(fraction, 0, 1);
-        double r = RingSize / 2 - RingInset, c = RingSize / 2;
+        double r = RingSize / 2 - RingInset - 6, c = RingSize / 2;   // the middle of the 14 px stroke
         if (fraction <= 0.0001) return Geometry.Empty;
         if (fraction >= 0.9999) return new EllipseGeometry(new Point(c, c), r, r);
 

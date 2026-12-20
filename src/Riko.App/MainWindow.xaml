@@ -13,7 +13,11 @@
         FontSize="14"
         UseLayoutRounding="True">
 
-    <Border x:Name="Root" Margin="24,20,24,32" CornerRadius="22" Background="{StaticResource Cream}">
+    <Border x:Name="Root" Margin="24,20,24,32" CornerRadius="22" Background="{StaticResource Cream}"
+            RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform>
+            <ScaleTransform />
+        </Border.RenderTransform>
         <Border.Effect>
             <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#4A3A2A" />
         </Border.Effect>
@@ -39,17 +43,20 @@
                 </StackPanel>
 
                 <Border Grid.Column="1" Background="{StaticResource Soft}" CornerRadius="20" Padding="4">
-                    <StackPanel Orientation="Horizontal">
+                    <Grid>
+                    <Border x:Name="TabPill" Background="{StaticResource Card}" CornerRadius="16" />
+                    <StackPanel x:Name="TabPanel" Orientation="Horizontal">
                         <RadioButton x:Name="HomeTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Home" IsChecked="True" />
                         <RadioButton x:Name="FocusTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Focus" />
                         <RadioButton x:Name="TodoTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="To-do" />
                         <RadioButton x:Name="SettingsTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Settings" />
                     </StackPanel>
+                    </Grid>
                 </Border>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="MinimizeButton" Style="{StaticResource RoundMinimize}" ToolTip="Minimize" Margin="0,0,4,0" />
-                    <Button x:Name="CloseButton" Style="{StaticResource Round}" ToolTip="Close (Riko stays on your desktop)" />
+                    <Button x:Name="CloseButton" Style="{StaticResource Round}" ToolTip="Close (I'll stay on your desktop)" />
                 </StackPanel>
             </Grid>
 

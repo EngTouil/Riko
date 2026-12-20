@@ -14,7 +14,7 @@ Riko is built to be safe to leave running all day.
 - **No permissions.** No admin rights, no permission prompts, no drivers.
 - **No input listening.** Riko reads where the cursor is and *when* you last used the keyboard or mouse. It never sees what you type or click.
 - **No listening.** For dancing, Riko reads only the speaker volume level (the moving bar in the Windows volume mixer). It never records or analyses sound and never uses the microphone.
-- **Almost no data.** Two small files in `%AppData%\Riko`: `settings.json` (your on/off switches) and `todo.json` (your to-do list). If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
+- **Almost no data.** Three small files in `%AppData%\Riko`: `settings.json` (your on/off switches), `todo.json` (your to-do list) and `mood.json` (how Riko feels). If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
 
 Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/NativeMethods.cs`](src/Riko.Platform/NativeMethods.cs).
 
@@ -37,9 +37,10 @@ Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/Nat
 | Dances to music | When sound plays for a couple of seconds, Riko dances with random moves: grooves, fast grooves, spins, hops along its perch, little loop-the-loops in the air and wing waves. Never the same move twice in a row |
 | Tired when the PC is busy | CPU above 80% for about 10 seconds: Riko fluffs up, blinks slowly and sweats |
 | Sleepy on low battery | On battery with 20% or less: Riko crouches with its eyes almost shut |
-| Main window | Click the tray icon (near the clock) to open Riko's window: **Home** (Riko live, what it's doing, quick focus start, today's to-dos), **Focus**, **To-do** and **Settings**. The ✕ only hides the window; Riko stays on your desktop |
+| Main window | Click the tray icon (near the clock) to open Riko's window: **Home** (Riko live, what it's up to, and its mood bars), **Focus**, **To-do** and **Settings**. The ✕ only hides the window; Riko stays on your desktop |
 | Focus timer | In the window's Focus tab: Short (25 + 5 min), Long (50 + 10) or Deep (90 + 15), with a big countdown ring and Pause / Stop. Riko puts on glasses and works on a tiny laptop next to your window, stays still, and stretches when it's time for a break. A Windows notification tells you when focus and break end |
-| To-do list | In the window's To-do tab: a list to add, check off and delete tasks. Saved in `%AppData%\Riko\todo.json` |
+| To-do list | In the window's To-do tab: add, check off and delete tasks, drag the dotted handle to reorder, and watch today's progress bar. Saved in `%AppData%\Riko\todo.json` |
+| Mood | Riko has happiness, energy and boredom. Napping restores energy, dancing and playing beat boredom, finished focus sessions and tasks make it happy. A worn-out Riko looks tired and naps sooner. Shown on the Home page |
 | Settings | In the window's Settings tab; changes apply right away. On first launch a welcome banner opens there |
 | Start with Windows | Optional, for your user only, no admin rights |
 
