@@ -445,6 +445,56 @@ def with_spark(img, x, y):
     return out
 
 
+# ---------------------------------------------------------------- Riko's colors
+# The drawings above use the original green palette. Riko is recolored to a gray cockatiel look:
+# gray body, one flat strong yellow on the crest and the top of the head, light gray face,
+# orange-red cheeks, gray tail with a yellow tip.
+RIKO_GRAY = {
+    "h": (222, 222, 228), "g": (184, 184, 192), "G": (146, 146, 156),
+    "d": (108, 108, 118), "l": (156, 156, 166),
+    "t": (150, 150, 160), "T": (112, 112, 122),
+    "s": (238, 104, 56),
+}
+RIKO_FACE = {"y": (228, 228, 234), "Y": (200, 200, 208)}
+RIKO_YELLOW = (255, 214, 40, 255)
+
+
+def grayify(frame, head_top, flying=False):
+    """Recolors one frame. Yellow stays only above head_top + 3 (crest and top of the head)."""
+    swap = {PALETTE[k] + (255,): v + (255,) for k, v in RIKO_GRAY.items()}
+    face = {PALETTE[k] + (255,): v + (255,) for k, v in RIKO_FACE.items()}
+    out = frame.copy()
+    px = out.load()
+    w, h = out.size
+    tail = []
+    for y in range(h):
+        for x in range(w):
+            p = px[x, y]
+            if p in face:
+                px[x, y] = RIKO_YELLOW if y < head_top + 3 else face[p]
+            elif p in swap:
+                px[x, y] = swap[p]
+                if p[:3] in (PALETTE["t"], PALETTE["T"]):
+                    tail.append((x, y))
+    # Tail tip: the last 2 rows of the tail (standing) or its last 2 columns (flying, tail points right).
+    if tail:
+        if flying:
+            end = max(x for x, _ in tail)
+            tip = [(x, y) for x, y in tail if x >= end - 1]
+        else:
+            end = max(y for _, y in tail)
+            tip = [(x, y) for x, y in tail if y >= end - 1]
+        for x, y in tip:
+            px[x, y] = RIKO_YELLOW
+    return out
+
+
+def gray_animation(name, frames):
+    flying = frames[0].width == 26          # fly frames are 26 x 16, the head's top is row 4
+    head_top = 4 if flying else HEADROOM
+    return [grayify(f, head_top, flying) for f in frames]
+
+
 # ---------------------------------------------------------------- the white friend
 # Same drawings, recolored: all white with a pale blue tail. A very pale blue-gray rim keeps
 # the white bird visible on white windows.
@@ -623,11 +673,11 @@ def preview_gif(anims):
                 duration=83, loop=0, disposal=2)
 
 
-def flock_preview(anims):
+def flock_preview(anims, gray):
     """A still of Riko and its white friend side by side, for checking the colors."""
     scale = 8
     out = Image.new("RGBA", (420, 260), (232, 236, 244, 255))
-    riko = anims["idle"][0]
+    riko = gray["idle"][0]
     friend = whiten(anims["idle"][0]).transpose(Image.FLIP_LEFT_RIGHT)
     for img, x in ((riko, 40), (friend, 220)):
         big = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
@@ -644,7 +694,7 @@ def export_icon():
     """App + tray icon. Small sizes use the head only, so it stays readable at 16 px."""
     icon_dir = ROOT / "assets" / "icon"
     icon_dir.mkdir(parents=True, exist_ok=True)
-    bird = grid_to_img(PERCH)  # 20 x 20
+    bird = grayify(grid_to_img(PERCH), 0)  # 20 x 20, no crest
 
     def square(img, size, scale):
         big = img.resize((img.width * scale, img.height * scale), Image.NEAREST)
@@ -663,10 +713,12 @@ def export_icon():
 if __name__ == "__main__":
     a = build()
     night = build(night=True)
-    riko = {**a, **{f"{name}_night": frames for name, frames in night.items()}}
-    friend = {f"friend_{name}": [whiten(f) for f in frames] for name, frames in riko.items()}
+    original = {**a, **{f"{name}_night": frames for name, frames in night.items()}}
+    friend = {f"friend_{name}": [whiten(f) for f in frames] for name, frames in original.items()}
+    riko = {name: gray_animation(name, frames) for name, frames in original.items()}
     export({**riko, **friend})
-    flock_preview(a)
+    gray_day = {name: riko[name] for name in a}
+    flock_preview(a, gray_day)
     export_icon()
-    preview_gif(a)
+    preview_gif(gray_day)
     print("done")
