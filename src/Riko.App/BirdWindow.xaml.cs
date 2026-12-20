@@ -64,6 +64,7 @@ public partial class BirdWindow : Window
     private bool _isNight;
     private bool _breakDue;                 // a break reminder is waiting for a good moment
     private bool _remindOnLanding;          // this flight goes to the cursor for a break reminder
+    private bool _focusing;                 // a focus session is running: Riko works quietly by your window
     private bool _facingRight;
     private bool _hiddenForFullscreen;
     private int _ticks;
@@ -134,6 +135,46 @@ public partial class BirdWindow : Window
     }
 
     private bool Asleep => _sleepMode || _idleAsleep;
+
+    // ------------------------------------------------------------------ focus sessions
+
+    /// <summary>A focus session starts: Riko flies next to the window you're using and works with you.</summary>
+    public void StartFocus()
+    {
+        _focusing = true;
+        _breaks.Reset();                  // the focus timer takes over break reminders
+        _breakDue = false;
+        _remindOnLanding = false;
+        if (_state == State.Dragging || _hiddenForFullscreen) return;   // it starts working after landing
+        StartFlight(FocusPerch());
+    }
+
+    /// <summary>The focus part ends (completed) or the user stops it. Completed: Riko stretches.</summary>
+    public void EndFocus(bool completed)
+    {
+        _focusing = false;
+        _breaks.Reset();
+        if (_state != State.Perched) return;
+        if (completed)
+            Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        else
+            PlayRestingAnimation();
+    }
+
+    /// <summary>On top of the window you're using, near its right side but clear of the close button.</summary>
+    private PerchTarget FocusPerch()
+    {
+        PixelRect work = DesktopSensors.WorkArea();
+        IntPtr front = DesktopSensors.ForegroundWindow();
+        if (front != IntPtr.Zero && front != _hwnd &&
+            DesktopSensors.TryGetTopEdge(front, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
+        {
+            int x = Math.Max(edge.Left + EdgeMargin, edge.Right - 60 * _scale);
+            return new PerchTarget(edge.Window, x, edge.Y);
+        }
+        // Maximized windows have no room above them: work from the taskbar instead.
+        return PerchPlanner.OnTaskbar(work.Right - 80 * _scale, work, EdgeMargin);
+    }
 
     private bool IsNightNow() => _settings.NightMode && NightClock.IsNight(TimeOnly.FromDateTime(DateTime.Now));
 
@@ -245,6 +286,7 @@ public partial class BirdWindow : Window
     private string RestingAnimation()
     {
         if (Asleep) return "sleep";
+        if (_focusing) return "focus";
         if (_music.IsPlaying) return _danceFast ? "dance_fast" : "dance";
         if (_cpu.IsBusy) return "tired";
         if (_lowBattery) return "droopy";
@@ -478,6 +520,7 @@ public partial class BirdWindow : Window
 
         FollowPerch();                               // every 0.25 s, so Riko moves with its window
         if (_state != State.Perched || Asleep) return;
+        if (_focusing) return;                       // focus: stay still, no dancing, no wandering
 
         if (_breakDue)
         {
@@ -520,6 +563,12 @@ public partial class BirdWindow : Window
             _idleAsleep = false;
             if (_state == State.Perched && !_sleepMode)
                 Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        }
+
+        if (_focusing)
+        {
+            _breaks.Reset();
+            _breakDue = false;
         }
 
         // Break reminder: due after the chosen minutes of work; shown at the next calm moment.

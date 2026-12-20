@@ -4,7 +4,7 @@ A tiny pixel-art budgie that lives on your Windows desktop. Riko perches on wind
 
 ![Riko idling, flying and being held](art/pixel/riko_anim_preview.gif)
 
-**Version 0.3** · Windows 10 and 11 · Free and open source (GPL-3.0)
+**Version 0.4** · Windows 10 and 11 · Free and open source (GPL-3.0)
 
 ## Privacy
 
@@ -14,7 +14,7 @@ Riko is built to be safe to leave running all day.
 - **No permissions.** No admin rights, no permission prompts, no drivers.
 - **No input listening.** Riko reads where the cursor is and *when* you last used the keyboard or mouse. It never sees what you type or click.
 - **No listening.** For dancing, Riko reads only the speaker volume level (the moving bar in the Windows volume mixer). It never records or analyses sound and never uses the microphone.
-- **Almost no data.** One small settings file (`%AppData%\Riko\settings.json`) with your on/off switches. If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
+- **Almost no data.** Two small files in `%AppData%\Riko`: `settings.json` (your on/off switches) and `todo.json` (your to-do list). If "Start with Windows" is on, one entry in your user's startup list (Windows Settings → Apps → Startup). Nothing else.
 
 Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/NativeMethods.cs`](src/Riko.Platform/NativeMethods.cs).
 
@@ -37,6 +37,8 @@ Every Windows function Riko calls is listed in one file: [`src/Riko.Platform/Nat
 | Dances to music | When sound plays for a couple of seconds, Riko dances with random moves: grooves, fast grooves, spins, hops along its perch, little loop-the-loops in the air and wing waves. Never the same move twice in a row |
 | Tired when the PC is busy | CPU above 80% for about 10 seconds: Riko fluffs up, blinks slowly and sweats |
 | Sleepy on low battery | On battery with 20% or less: Riko crouches with its eyes almost shut |
+| Focus timer | Tray → Focus: Short (25 + 5 min), Long (50 + 10) or Deep (90 + 15). Riko puts on glasses and works on a tiny laptop next to your window, stays still, and stretches when it's time for a break. A Windows notification tells you when focus and break end |
+| To-do list | Tray → To-do: a small list to add, check off and delete tasks. Saved in `%AppData%\Riko\todo.json` |
 | Settings | Welcome window on first launch; later from the tray icon → Settings |
 | Start with Windows | Optional, for your user only, no admin rights |
 
@@ -50,7 +52,7 @@ Double-click `run.bat`, or in a terminal in this folder:
 dotnet run --project src/Riko.App -c Release
 ```
 
-To quit, right-click Riko's icon in the system tray (bottom right, you may need to click ^ to see it) and choose **Quit**. The same menu has **Sleep mode** and **Settings**.
+To quit, right-click Riko's icon in the system tray (bottom right, you may need to click ^ to see it) and choose **Quit**. The same menu has **Focus**, **To-do**, **Sleep mode** and **Settings**.
 
 With Visual Studio: open `Riko.slnx`, set **Riko.App** as the startup project, press F5.
 

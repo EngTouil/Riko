@@ -15,6 +15,9 @@ public static class DesktopSensors
         "Windows.UI.Core.CoreWindow", "NotifyIconOverflowWindow",
     };
 
+    /// <summary>The window you are using right now.</summary>
+    public static IntPtr ForegroundWindow() => GetForegroundWindow();
+
     public static PixelPoint CursorPosition() =>
         GetCursorPos(out var p) ? new PixelPoint(p.X, p.Y) : new PixelPoint(0, 0);
 

@@ -393,7 +393,16 @@ def build(night=False):
     droopy = [low_closed] * 18 + [closed] * 18 + [low] * 3 + [low_closed] + [low] * 2
     droopy = [f for f in droopy for _ in range(slow)]
 
-    return {"idle": idle, "sleep": sleep, "fly": fly, "held": held, "land": land,
+    # focus: glasses on, typing on a tiny laptop, screen glow flickers, blinks now and then (2 s loop)
+    smart = with_glasses(perch, HEADROOM)
+    smart_closed = blink(smart)
+    def desk(img, glow=SCREEN_GLOW, tap=None):
+        return with_laptop(img, HEADROOM, glow, tap)
+    focus = ([desk(smart)] * 3 + [desk(smart, tap=5)] * 2 + [desk(smart)] + [desk(smart, SCREEN_GLOW_2, tap=4)] * 2
+             + [desk(smart)] * 3 + [desk(smart, tap=5)] + [desk(smart)] + [desk(smart, SCREEN_GLOW_2, tap=4)]
+             + [desk(smart)] * 4 + [desk(smart_closed)] * 2 + [desk(smart, SCREEN_GLOW_2)] * 4)
+
+    return {"focus": focus, "idle": idle, "sleep": sleep, "fly": fly, "held": held, "land": land,
             "touchdown": touchdown, "stretch": stretch, "dance": dance, "dance_fast": dance_fast, "tired": tired, "droopy": droopy}
 
 
@@ -425,6 +434,43 @@ def with_sweat(img, y):
     return out
 
 
+GLASSES = (150, 96, 62, 255)
+LENS_GLINT = (215, 235, 250, 255)
+LAPTOP = (178, 182, 196, 255)
+LAPTOP_DARK = (128, 132, 150, 255)
+SCREEN_GLOW = (140, 210, 255, 255)
+SCREEN_GLOW_2 = (190, 235, 255, 255)
+WING_TIP = PALETTE["d"] + (255,)
+
+
+def _put(img, points, color):
+    for x, y in points:
+        img.putpixel((x, y), color)
+
+
+def with_glasses(img, head_top):
+    """Thin study glasses: a top bar and front edge, with a glint on the lens. The eye stays visible."""
+    out = img.copy()
+    h = head_top
+    _put(out, [(5, h + 2), (6, h + 2), (7, h + 2), (8, h + 2), (5, h + 3), (5, h + 4)], GLASSES)
+    _put(out, [(7, h + 3)], LENS_GLINT)
+    return out
+
+
+def with_laptop(img, head_top, glow=SCREEN_GLOW, tap=None):
+    """A tiny laptop on the perch in front of Riko. tap = x of the wing tip pressing a key."""
+    out = img.copy()
+    h = head_top
+    _put(out, [(x, h + 16) for x in range(1, 8)], LAPTOP_DARK)
+    _put(out, [(x, h + 15) for x in range(3, 8)], LAPTOP)
+    _put(out, [(1, h + 10), (1, h + 11), (2, h + 12), (2, h + 13), (2, h + 14), (2, h + 15)], LAPTOP_DARK)
+    _put(out, [(2, h + 10), (2, h + 11), (3, h + 12), (3, h + 13), (3, h + 14)], LAPTOP)
+    _put(out, [(4, h + 13), (4, h + 14)], glow)
+    if tap is not None:
+        _put(out, [(tap, h + 14), (tap + 1, h + 14)], WING_TIP)
+    return out
+
+
 def raised_wing(perch):
     """The standing pose with one wing stretched up high (taken from the landing pose's wing)."""
     wing = pad_top(grid_to_img(LAND_UP), HEADROOM)
@@ -441,7 +487,7 @@ def raised_wing(perch):
 FEET_Y = HEADROOM + 17   # bottom of the feet in standing frames
 ANCHORS = {"idle": (10, FEET_Y), "sleep": (10, FEET_Y), "fly": (12, 13), "held": (10, FEET_Y),
            "land": (10, FEET_Y), "touchdown": (10, FEET_Y), "stretch": (10, FEET_Y),
-           "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
+           "focus": (10, FEET_Y), "dance": (10, FEET_Y), "dance_fast": (10, FEET_Y), "tired": (10, FEET_Y), "droopy": (10, FEET_Y)}
 
 
 def export(anims):
