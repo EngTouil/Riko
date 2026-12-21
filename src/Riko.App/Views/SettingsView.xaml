@@ -88,7 +88,7 @@
                     <CheckBox x:Name="ThiefBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Cursor thief" />
-                            <TextBlock Text="When your mouse rests for 15 seconds, I might borrow your cursor. Move it and I'll give it back!"
+                            <TextBlock Text="When you step away from your desktop, I might borrow your cursor. Never over a game or an app. Move it and I'll give it back!"
                                        Style="{StaticResource Hint}" />
                         </StackPanel>
                     </CheckBox>
@@ -160,6 +160,25 @@
                             <TextBlock Text="I wake up with your PC. No admin rights needed" Style="{StaticResource Hint}" />
                         </StackPanel>
                     </CheckBox>
+                </StackPanel>
+            </Border>
+            <!-- Games: Riko hides and does nothing while you play -->
+            <TextBlock Text="Games" Style="{StaticResource CardTitle}" Margin="4,22,0,8" />
+            <Border CornerRadius="16" Background="{StaticResource Card}" Padding="18,14">
+                <StackPanel>
+                    <TextBlock Text="I hide and do nothing while you play" Foreground="{StaticResource Ink}" />
+                    <TextBlock TextWrapping="Wrap" Style="{StaticResource Hint}"
+                               Text="Fullscreen games, anything with BattlEye or Easy Anti-Cheat, Rainbow Six Siege and Valorant. I only look at the names of running programs, never inside them." />
+                    <TextBlock Text="Your other games (program names, comma separated):" Style="{StaticResource Hint}" Margin="0,10,0,6" />
+                    <Border CornerRadius="12" Background="{StaticResource Cream}" Height="38" Padding="12,0">
+                        <Grid>
+                            <TextBlock x:Name="GamesPlaceholder" Text="e.g. cs2.exe, RocketLeague.exe" Foreground="{StaticResource Muted}"
+                                       VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <TextBox x:Name="GamesInput" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                                     FontSize="13.5" Foreground="{StaticResource Ink}" MaxLength="2000" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="GameStatus" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
             <!-- About -->

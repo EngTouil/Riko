@@ -36,6 +36,11 @@ public sealed class RikoSettings
     public bool RideCursor { get; set; } = true;
     /// <summary>Riko's own sound when you click it (separate from the 8-bit chirps).</summary>
     public bool ClickSound { get; set; } = true;
+    /// <summary>
+    /// Your own games (program names like "cs2.exe", comma separated). While one runs, Riko hides,
+    /// like it does for anti-cheat programs and known games.
+    /// </summary>
+    public string MyGames { get; set; } = "";
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
 
@@ -44,6 +49,8 @@ public sealed class RikoSettings
     {
         if (Array.IndexOf(BreakChoices, BreakMinutes) < 0) BreakMinutes = 45;
         Volume = Math.Clamp(Volume, 0, 100);
+        MyGames ??= "";
+        if (MyGames.Length > 2000) MyGames = MyGames[..2000];
     }
 }
 

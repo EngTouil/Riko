@@ -68,7 +68,7 @@ public partial class BirdWindow : Window
     private bool _remindOnLanding;          // this flight goes to the cursor for a break reminder
     private bool _focusing;                 // a focus session is running: Riko works quietly by your window
     private bool _facingRight;
-    private bool _hiddenForFullscreen;
+    private bool _quiet;
     private int _ticks;
 
     private PixelPoint _anchor;             // Riko's feet on screen
@@ -158,7 +158,7 @@ public partial class BirdWindow : Window
         _petting ? "Mmm... that's the spot" :
         IsAnnoyed ? "Hmph! That's enough petting" :
         _state == State.Flying ? "Flap flap flap!" :
-        _hiddenForFullscreen ? "Shh, hiding while you watch" :
+        _quiet ? (GameGuard.IsGameRunning ? "Hiding while you play. Good luck!" : "Shh, hiding while you watch") :
         Asleep ? "Zzz... sweet dreams" :
         _focusing ? "Typing away with you" :
         _music.IsPlaying ? "Dancing to your music!" :
@@ -181,7 +181,7 @@ public partial class BirdWindow : Window
         _breaks.Reset();                  // the focus timer takes over break reminders
         _breakDue = false;
         _remindOnLanding = false;
-        if (_state == State.Dragging || _hiddenForFullscreen) return;   // it starts working after landing
+        if (_state == State.Dragging || _quiet) return;   // it starts working after landing
         StartFlight(FocusPerch());
     }
 
@@ -229,11 +229,23 @@ public partial class BirdWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        GameGuard.Changed += CheckQuiet;
+        Closed += (_, _) => GameGuard.Changed -= CheckQuiet;
+        _behaviorTimer.Start();
+        if (GameGuard.IsGameRunning || DesktopSensors.IsFullscreenActive(_hwnd))
+        {
+            // A game is already running: stay hidden until it closes, then fly in.
+            PixelRect off = DesktopSensors.WorkArea();
+            MoveTo(new PixelPoint(off.Right + 30 * _scale, off.Bottom - 60 * _scale));
+            GoQuiet();
+            _quietMidAir = true;   // it never landed: fly in when it comes back
+            return;
+        }
+
         // First launch: Riko flies in from the right edge of the screen and lands on the taskbar.
         PixelRect work = DesktopSensors.WorkArea();
         MoveTo(new PixelPoint(work.Right + 30 * _scale, work.Bottom - 60 * _scale));
         StartFlight(PerchPlanner.OnTaskbar(work.Right - 60 * _scale, work, EdgeMargin));
-        _behaviorTimer.Start();
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -328,7 +340,7 @@ public partial class BirdWindow : Window
     /// <summary>Switches to the right resting animation when the mood changes (music starts, CPU calms down...).</summary>
     private void RefreshMood()
     {
-        if (_state != State.Perched || _hiddenForFullscreen || _player.IsPlayingOnce) return;
+        if (_state != State.Perched || _quiet || _player.IsPlayingOnce) return;
         if (_player.CurrentName != Anim(RestingAnimation())) PlayRestingAnimation();
     }
 
@@ -338,7 +350,7 @@ public partial class BirdWindow : Window
         MoodActivity doing =
             Asleep ? MoodActivity.Sleeping :
             _focusing ? MoodActivity.Focusing :
-            _music.IsPlaying && !_hiddenForFullscreen ? MoodActivity.Dancing :
+            _music.IsPlaying && !_quiet ? MoodActivity.Dancing :
             MoodActivity.Awake;
         Mood.Update(TimeSpan.FromSeconds(1), doing);
         Mood.LastUpdate = DateTime.Now;
@@ -353,12 +365,12 @@ public partial class BirdWindow : Window
 
     public PixelPoint Anchor => _anchor;
     public nint PerchWindow => _perchWindow;
-    public bool IsPerched => _state == State.Perched && !_hiddenForFullscreen;
+    public bool IsPerched => _state == State.Perched && !_quiet;
     public bool IsBeingCarried => _state == State.Dragging;
-    public bool IsHidden => _hiddenForFullscreen;
+    public bool IsHidden => _quiet;
     public bool IsAsleep => Asleep;
     public bool IsFocusing => _focusing;
-    public bool IsDancing => _music.IsPlaying && !_hiddenForFullscreen;
+    public bool IsDancing => _music.IsPlaying && !_quiet;
     public bool IsNight => _isNight;
 
     /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
@@ -464,6 +476,12 @@ public partial class BirdWindow : Window
             _remindOnLanding = false;
             Face(DesktopSensors.CursorPosition().X > _anchor.X);
             Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        }
+        else if (_helloOnLanding)
+        {
+            // Back after a game: a happy giggle and a hello.
+            _helloOnLanding = false;
+            Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         }
         else if (_giggleOnLanding)
         {
@@ -596,7 +614,7 @@ public partial class BirdWindow : Window
 
     private void OnGrab(object sender, MouseButtonEventArgs e)
     {
-        if (_hiddenForFullscreen) return;
+        if (_quiet) return;
         _motionTimer.Stop();
         _flight = null;
         _freeFlight = null;
@@ -708,13 +726,14 @@ public partial class BirdWindow : Window
     private void OnBehaviorTick()
     {
         _ticks++;
-        if (_ticks % 8 == 0) CheckFullscreen();      // every 2 s
+        if (_ticks % 4 == 0) CheckQuiet();           // every 1 s
+        if (_quiet) return;                          // a game is on: do nothing at all
         BondTick();                                  // petting watch
         if (_ticks % 4 == 0) EverySecond();
         if (_ticks % 8 == 0) CheckPcHealth();        // every 2 s
         ListenForMusic();                            // every 0.25 s
         RefreshMood();
-        if (_hiddenForFullscreen || _state != State.Perched) return;
+        if (_quiet || _state != State.Perched) return;
 
         FollowPerch();                               // every 0.25 s, so Riko moves with its window
         if (_state != State.Perched || Asleep) return;
@@ -750,7 +769,7 @@ public partial class BirdWindow : Window
     private void EverySecond()
     {
         TimeSpan idle = DesktopSensors.IdleTime();
-        if (_hwnd != IntPtr.Zero && !_hiddenForFullscreen) WindowTools.StayOnTop(_hwnd);   // e.g. above the taskbar after you click it
+        if (_hwnd != IntPtr.Zero && !_quiet) WindowTools.StayOnTop(_hwnd);   // e.g. above the taskbar after you click it
         UpdateMood();
         BondEverySecond(idle);
 
@@ -876,7 +895,7 @@ public partial class BirdWindow : Window
     /// <summary>Reads the speaker level (volume only) to know if music is playing.</summary>
     private void ListenForMusic()
     {
-        if (!_settings.MusicReaction || _hiddenForFullscreen)
+        if (!_settings.MusicReaction || _quiet)
         {
             if (_music.IsPlaying) _music.Reset();
             return;
@@ -975,7 +994,7 @@ public partial class BirdWindow : Window
     /// <summary>While the window moves: every frame, keep Riko on it.</summary>
     private void OnFollowFrame()
     {
-        if (DateTime.UtcNow > _followUntil || _state != State.Perched || _perchWindow == 0 || _hiddenForFullscreen ||
+        if (DateTime.UtcNow > _followUntil || _state != State.Perched || _perchWindow == 0 || _quiet ||
             !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame))
         {
             _followTimer.Stop();
@@ -1003,27 +1022,89 @@ public partial class BirdWindow : Window
         Face(dx > 0);
     }
 
-    /// <summary>Hides Riko during fullscreen apps, games and presentations.</summary>
-    private void CheckFullscreen()
-    {
-        if (_state == State.Dragging) return;
-        bool fullscreen = DesktopSensors.IsFullscreenActive(_hwnd);
+    // ------------------------------------------------------------------ quiet for games
 
-        if (fullscreen && !_hiddenForFullscreen)
-        {
-            CancelTrick();
-            if (_ride is not null) GetOffCursor();
-            _bubble?.FadeAway();
-            _hiddenForFullscreen = true;
-            _player.Pause();
-            Hide();
-        }
-        else if (!fullscreen && _hiddenForFullscreen)
-        {
-            _hiddenForFullscreen = false;
-            Show();
-            MoveTo(_anchor);
-            _player.Resume();
-        }
+    /// <summary>Riko went quiet (true) or came back (false). The friend and the focus timer follow.</summary>
+    public event Action<bool>? QuietChanged;
+
+    private bool _helloOnLanding;   // back from a game: giggle when landing
+    private bool _quietForGame;     // quiet because of a game (not just a fullscreen video or window)
+    private PixelPoint _quietSpot;  // where Riko sat when it hid
+    private bool _quietMidAir;      // it hid while flying (or before its first landing)
+
+    /// <summary>True when Riko's last hiding was for a game (the friend flies back in too).</summary>
+    public bool LastQuietWasGame { get; private set; }
+
+    /// <summary>
+    /// Quiet while a game runs (any anti-cheat, a known game, one from your list) or anything is
+    /// fullscreen. Quiet means hidden and doing nothing: no cursor reading, no sound meter, no tricks.
+    /// </summary>
+    private void CheckQuiet()
+    {
+        if (_hwnd == IntPtr.Zero || _state == State.Dragging) return;
+        bool game = GameGuard.IsGameRunning;
+        bool quiet = game || DesktopSensors.IsFullscreenActive(_hwnd);
+        if (game) _quietForGame = true;   // a game during a fullscreen moment still counts as a game
+        if (quiet && !_quiet) GoQuiet();
+        else if (!quiet && _quiet) ComeBack();
     }
+
+    private void GoQuiet()
+    {
+        _quiet = true;
+        _quietMidAir = _state != State.Perched || _trick is not null || _ride is not null;   // not sitting on its perch
+        // Drop whatever Riko was doing, right where it is.
+        _trick = null;
+        _ride = null;
+        _flight = null;
+        _freeFlight = null;
+        _danceMotion = null;
+        _walk = null;
+        _chase = null;
+        _edgeScan = null;
+        _remindOnLanding = false;
+        _giggleOnLanding = false;
+        _motionTimer.Stop();
+        _followTimer.Stop();
+        _state = State.Perched;
+        _quietSpot = _anchor;
+        PetSensor.Reset();
+        _music.Reset();
+        _bubble?.FadeAway();
+        _player.Pause();
+        Hide();
+        QuietChanged?.Invoke(true);
+    }
+
+    /// <summary>
+    /// Fullscreen ended: Riko quietly reappears where it was. A game closed: it flies back in
+    /// from the edge of the screen with a happy giggle.
+    /// </summary>
+    private void ComeBack()
+    {
+        _quiet = false;
+        LastQuietWasGame = _quietForGame;
+        if (!_quietForGame)
+        {
+            MoveTo(_quietSpot);
+            Show();
+            _player.Resume();
+            if (_quietMidAir) StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());   // finish landing somewhere
+            else PlayRestingAnimation();
+            QuietChanged?.Invoke(false);
+            return;
+        }
+
+        _quietForGame = false;
+        _perchWindow = 0;
+        PixelRect work = DesktopSensors.WorkArea();
+        MoveTo(new PixelPoint(work.Right + 30 * _scale, work.Top + (work.Bottom - work.Top) / 3));
+        Show();
+        _player.Resume();
+        _helloOnLanding = true;
+        StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());
+        QuietChanged?.Invoke(false);
+    }
+
+
 }

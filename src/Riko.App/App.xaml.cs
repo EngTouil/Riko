@@ -63,7 +63,9 @@ public partial class App : Application
         };
         _moodSaver.Start();
 
+        GameGuard.Start(() => _settings.MyGames);   // before Riko appears, so it never pops up over a game
         var bird = new BirdWindow(_settings.Clone()) { Mood = _mood };
+        bird.QuietChanged += OnQuietChanged;
         _bird = bird;
         // The friend comes along once Riko has landed for the first time.
         void FirstLanding()
@@ -129,6 +131,7 @@ public partial class App : Application
     {
         changed.FirstRunDone = _settings.FirstRunDone;
         bool startupChanged = changed.StartWithWindows != _settings.StartWithWindows;
+        bool gamesChanged = changed.MyGames != _settings.MyGames;
         _settings = changed;
         // Changes apply right away; the file is written once things settle (dragging the volume
         // slider used to write settings.json and the registry dozens of times a second).
@@ -136,6 +139,24 @@ public partial class App : Application
         if (startupChanged && _settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
         RikoSounds.Apply(_settings);
         _bird?.ApplySettings(_settings.Clone());
+        if (gamesChanged) GameGuard.ScanInBackground();
+    }
+
+    private bool _focusPausedForGame;
+
+    /// <summary>Riko hid for a game: everything pauses, including a running focus session.</summary>
+    private void OnQuietChanged(bool quiet)
+    {
+        if (quiet && _focus.Phase != FocusPhase.Off && !_focus.IsPaused)
+        {
+            PauseFocus();
+            _focusPausedForGame = true;
+        }
+        else if (!quiet && _focusPausedForGame)
+        {
+            _focusPausedForGame = false;
+            if (_focus.Phase != FocusPhase.Off && _focus.IsPaused) ResumeFocus();
+        }
     }
 
     private DispatcherTimer? _saveTimer;

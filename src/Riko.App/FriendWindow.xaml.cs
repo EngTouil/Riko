@@ -682,7 +682,7 @@ public partial class FriendWindow : Window
         TryChase();
     }
 
-    /// <summary>Hides with Riko during fullscreen apps. True while hidden.</summary>
+    /// <summary>Hides with Riko during games and fullscreen apps, and does nothing then. True while hidden.</summary>
     private bool SyncHidden()
     {
         if (_leader.IsHidden && !_hiddenWithLeader && _state != State.Dragging)
@@ -702,15 +702,25 @@ public partial class FriendWindow : Window
                 _beside = true;
                 _offset = new PixelPoint(_anchor.X - _leader.Anchor.X, 0);
             }
+            PetSensor.Reset();
             _player.Pause();
             Hide();
         }
-        else if (!_leader.IsHidden && _hiddenWithLeader)
+        else if (!_leader.IsHidden && _hiddenWithLeader && _leader.IsPerched)
         {
             _hiddenWithLeader = false;
             Show();
-            MoveTo(_anchor);
             _player.Resume();
+            if (_leader.LastQuietWasGame)
+            {
+                // The game closed and Riko has landed again: fly back in next to it.
+                _beside = false;
+                FlyIn();
+            }
+            else
+            {
+                MoveTo(_anchor);   // a fullscreen video ended: just reappear
+            }
         }
         return _hiddenWithLeader;
     }

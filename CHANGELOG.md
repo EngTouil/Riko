@@ -2,6 +2,14 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.1.0: Safe for games
+- Riko hides and does nothing at all while you play: fullscreen, BattlEye or Easy Anti-Cheat running, Rainbow Six Siege or Valorant, or a game from your own list (Settings → Games)
+- Spots games only by the names of running programs, never by touching them
+- The Cursor thief only moves the cursor when your desktop is in front, and lets go at once if you open anything
+- A running focus session pauses during a game and resumes after
+- When the game closes, Riko flies back in and says hi; the friend follows
+- New "Safe for games" section in the README
+
 ## 1.0.1: Smoother
 - App window: the soft shadow is drawn once instead of with every little change inside, so tabs, scrolling and the live Riko on Home are lighter; switch knobs use a plain shadow; only the page you look at is refreshed
 - Flying is in step with the screen's refresh, so motion is even instead of skipping frames now and then

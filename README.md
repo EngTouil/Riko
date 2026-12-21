@@ -6,7 +6,7 @@ A tiny pixel-art cockatiel that lives on your Windows desktop. It sits on your w
 
 ## Install
 
-1. Download **RikoSetup-1.0.1.exe** from the [Releases](../../releases) page and run it.
+1. Download **RikoSetup-1.1.0.exe** from the [Releases](../../releases) page and run it.
 2. Windows may say **"Windows protected your PC"** because Riko is a new app that isn't code-signed yet. Click **More info**, then **Run anyway**.
 3. Riko installs just for you (no admin rights) and starts. Find it later in the Start menu.
 
@@ -27,7 +27,7 @@ To uninstall: Windows Settings → Apps → Riko. It asks if you also want to de
 - To-do list with progress, reordering and two-step clearing
 - Mood (happy, energy, bored) and a bond that grows over about a week
 - A friend: adopt a white budgie with its own hidden personality
-- Mischief: borrows your cursor when you step away, plays peekaboo, stares, taps your screen
+- Mischief: borrows your cursor when you step away from your desktop, plays peekaboo, stares, taps your screen
 - Little thoughts in a speech bubble when you go back to your desktop
 
 Every feature has an off switch in Settings.
@@ -35,6 +35,27 @@ Every feature has an off switch in Settings.
 ## Privacy
 
 Riko never connects to the internet and needs no permissions. It only reads where your cursor is, *when* you last used the keyboard or mouse (never what you type), the speaker level (never records), CPU load and battery. Its memories are a few small files in `%AppData%\Riko`.
+
+## Safe for games
+
+While you play, Riko hides and does **nothing at all**: no cursor reading, no sound meter, no tricks, no moving anything. It goes quiet when:
+
+- anything runs fullscreen (games, videos, presentations)
+- an anti-cheat is running: **BattlEye** or **Easy Anti-Cheat** (they only run while their game runs, windowed games included)
+- a game it knows is running: **Rainbow Six Siege**, **Valorant**
+- a game from your own list is running (Settings → Games)
+
+To spot a game, Riko only reads the *names* of running programs, the same list Task Manager shows. When the game closes, Riko flies back in and says hi.
+
+Things Riko **never** does, game or not:
+
+- open, read or write another program's memory, or inject anything into it
+- install a driver or run as admin
+- hook your keyboard or mouse, or record what you type or click
+- send fake clicks or key presses
+- move your cursor while any app or game is in front (the Cursor thief only plays when your desktop is in front, and you can switch it off)
+
+No app can promise how every anti-cheat will judge it, because their rules are private. What Riko can promise is that it stays out of the way and does nothing while you play.
 
 ## Build it yourself
 

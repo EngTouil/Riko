@@ -66,7 +66,7 @@ public partial class BirdWindow
     /// <summary>Where Riko's body is, when it can be petted (perched, awake, not busy).</summary>
     private PixelRect? PettableBody()
     {
-        if (_state != State.Perched || _hiddenForFullscreen || Asleep || _focusing || _trick is not null) return null;
+        if (_state != State.Perched || _quiet || Asleep || _focusing || _trick is not null) return null;
         return BodyBox();
     }
 
@@ -102,7 +102,7 @@ public partial class BirdWindow
     /// <summary>Petting watch; called 4 times a second.</summary>
     private void BondTick()
     {
-        if (_hiddenForFullscreen) return;
+        if (_quiet) return;
         PetSensor.Check();
         // While annoyed or sulking, keep the back turned to the cursor.
         if (_state == State.Perched && (IsAnnoyed || IsSulking) && !_petting && !_player.IsPlayingOnce)
@@ -129,7 +129,7 @@ public partial class BirdWindow
 
     private void SayQuote()
     {
-        if (_state != State.Perched || _hiddenForFullscreen || Asleep || _focusing) return;
+        if (_state != State.Perched || _quiet || Asleep || _focusing) return;
         _quotes ??= QuoteBag.Default(new Random());
         string quote = _quotes.Next();
         Say(quote, 6);

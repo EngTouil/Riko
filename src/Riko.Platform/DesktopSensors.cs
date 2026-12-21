@@ -86,6 +86,8 @@ public static class DesktopSensors
         IntPtr fg = GetForegroundWindow();
         if (fg == IntPtr.Zero || fg == self || IgnoredClasses.Contains(ClassName(fg)))
             return false;
+        // Any window that covers the whole screen counts, including a maximized app when the
+        // taskbar auto-hides: Riko steps aside (and comes back quietly).
         if (!GetWindowRect(fg, out var r)) return false;
         return r.Left <= 0 && r.Top <= 0 &&
                r.Right >= GetSystemMetrics(SM_CXSCREEN) && r.Bottom >= GetSystemMetrics(SM_CYSCREEN);

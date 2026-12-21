@@ -57,7 +57,8 @@ public partial class BirdWindow
         bool bored = Mood?.IsBored == true;
 
         // Every time you step away for 15 seconds (then only now and then while you stay away).
-        if (_settings.CursorThief && _thief.ShouldSteal(now, DesktopSensors.IdleTime()))
+        // Only when your desktop is in front: never while a game or any other app has focus.
+        if (_settings.CursorThief && MayMoveCursor() && _thief.ShouldSteal(now, DesktopSensors.IdleTime()))
         {
             StartCursorTheft();
             return true;
@@ -210,6 +211,12 @@ public partial class BirdWindow
                     // You're pulling back: a short tug-of-war, then Riko lets go.
                     trick.Phase = TrickPhase.Tug;   // keeps its claws on it while you tug
                     trick.PhaseStart = t;
+                    return;
+                }
+                if (!MayMoveCursor())
+                {
+                    // You opened a game or an app meanwhile: let go of the cursor right away.
+                    EndTrick(giggle: false);
                     return;
                 }
                 PixelPoint at = trick.Carry.At(inPhase);
@@ -416,6 +423,11 @@ public partial class BirdWindow
         var from = new PixelPoint(Math.Clamp(_anchor.X, work.Left + EdgeMargin, work.Right - EdgeMargin), _anchor.Y);
         StartFlight(PerchPlanner.DropBelow(from, edges, work, EdgeMargin), flaps: false);   // keep the giggle audible
     }
+
+    /// <summary>
+    /// The only time Riko moves your cursor: your desktop is the active window and no game is running.
+    /// </summary>
+    private static bool MayMoveCursor() => DesktopSensors.IsDesktopForeground() && !GameGuard.IsGameRunning;
 
     /// <summary>A fullscreen app started mid-trick: drop everything and go back home.</summary>
     private void CancelTrick()

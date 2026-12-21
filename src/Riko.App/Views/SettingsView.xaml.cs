@@ -54,6 +54,14 @@ public partial class SettingsView : UserControl
             e.Handled = true;
         };
 
+        GamesInput.TextChanged += (_, _) =>
+        {
+            GamesPlaceholder.Visibility = GamesInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Collect();
+        };
+        GameGuard.Changed += ShowGameStatus;
+        ShowGameStatus();
+
         LetsGoButton.Click += (_, _) =>
         {
             WelcomeBanner.Visibility = Visibility.Collapsed;
@@ -77,6 +85,7 @@ public partial class SettingsView : UserControl
         QuotesBox.IsChecked = _settings.Quotes;
         RideBox.IsChecked = _settings.RideCursor;
         ClickSoundBox.IsChecked = _settings.ClickSound;
+        GamesInput.Text = _settings.MyGames;
         SoundsBox.IsChecked = _settings.Sounds;
         VolumeSlider.Value = _settings.Volume;
         VolumeText.Text = $"{_settings.Volume}%";
@@ -112,6 +121,12 @@ public partial class SettingsView : UserControl
         _settings.ClickSound = ClickSoundBox.IsChecked == true;
         _settings.Sounds = SoundsBox.IsChecked == true;
         _settings.Volume = (int)Math.Round(VolumeSlider.Value);
+        _settings.MyGames = GamesInput.Text.Trim();
         SettingsChanged?.Invoke(_settings.Clone());
     }
+
+    private void ShowGameStatus() =>
+        GameStatus.Text = GameGuard.Reason is { } reason
+            ? $"Right now: hiding ({reason} is running)"
+            : "Right now: no game running";
 }
