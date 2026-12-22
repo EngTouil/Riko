@@ -35,7 +35,7 @@ public partial class TodoView : UserControl
     public TodoView()
     {
         InitializeComponent();
-        EmptyRiko.Source = SpriteAssets.Portrait("idle");
+        EmptyRiko.Source = SpriteAssets.Portrait();
         AddButton.Click += (_, _) => AddTask();
         Input.KeyDown += (_, e) =>
         {

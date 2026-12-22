@@ -28,7 +28,8 @@ public static class SpriteAssets
         var frames = new BitmapSource[info.Frames];
         for (int i = 0; i < info.Frames; i++)
         {
-            var frame = new CroppedBitmap(sheet, new Int32Rect(i * info.FrameWidth, 0, info.FrameWidth, info.FrameHeight));
+            var frame = new CroppedBitmap(sheet, new Int32Rect(
+                i % info.Columns * info.FrameWidth, info.SheetY + i / info.Columns * info.FrameHeight, info.FrameWidth, info.FrameHeight));
             frame.Freeze();
             frames[i] = frame;
         }
@@ -61,9 +62,12 @@ public static class SpriteAssets
     /// After startup, decodes the remaining animations one at a time whenever the app is idle,
     /// so the first dance or flight doesn't pause to load its pictures.
     /// </summary>
-    public static void WarmUpWhenIdle()
+    /// <param name="wanted">Which animations: the friend's and the night ones only load when they're needed.</param>
+    public static void WarmUpWhenIdle(Predicate<string> wanted)
     {
-        var names = new Queue<string>(Manifest.Animations.Keys);
+        var names = new Queue<string>();
+        foreach (string name in Manifest.Animations.Keys)
+            if (wanted(name)) names.Enqueue(name);
         void Next()
         {
             if (names.Count == 0) return;
@@ -73,13 +77,13 @@ public static class SpriteAssets
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)Next);
     }
 
-    /// <summary>The first frame of an animation, for portraits.</summary>
-    public static BitmapSource Portrait(string animation = "idle") => Frames(animation)[0];
+    /// <summary>A still picture for the app's pages.</summary>
+    public static BitmapSource Portrait(string animation = "portrait") => Frames(animation)[0];
 
     private static SpriteManifest LoadManifest()
     {
-        var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/riko_sprites.json"))
-                   ?? throw new InvalidOperationException("riko_sprites.json is missing from the app resources.");
+        var info = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/birds.json"))
+                   ?? throw new InvalidOperationException("birds.json is missing from the app resources.");
         using var stream = info.Stream;
         return SpriteManifest.Load(stream);
     }

@@ -46,7 +46,7 @@ public partial class MainWindow : Window
         _friend = friend;
         _bird = bird;
 
-        Logo.Source = SpriteAssets.Portrait("idle");
+        Logo.Source = SpriteAssets.Portrait();
         HomePage.Attach(mood);
         TodoPage.Attach(todo, saveTodo);
         TodoPage.TaskCompleted += () => TaskCompleted?.Invoke();
@@ -202,7 +202,7 @@ public partial class MainWindow : Window
         DateTime now = DateTime.Now;
         BirdWindow? bird = _bird();
         if (_page == MainPage.Home)
-            HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", FocusLine(now));
+            HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", bird?.FacingRight ?? false, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, now);   // only the page you see is refreshed
         else if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
     }

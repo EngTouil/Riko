@@ -14,6 +14,7 @@ public partial class BirdWindow
     private PetSensor? _petSensor;
     private readonly AttentionTracker _attention = new();
     private bool _petting;
+    private DateTime _pettingSince;
     private DateTime _annoyedUntil;
 
     private QuoteBag? _quotes;
@@ -48,6 +49,7 @@ public partial class BirdWindow
         sensor.Started += () =>
         {
             _petting = true;
+            _pettingSince = DateTime.UtcNow;
             Face(DesktopSensors.CursorPosition().X > _anchor.X);   // lean into your hand
             PlayRestingAnimation();
         };
@@ -108,7 +110,7 @@ public partial class BirdWindow
         if (_state == State.Perched && (IsAnnoyed || IsSulking) && !_petting && !_player.IsPlayingOnce)
         {
             PixelPoint cursor = DesktopSensors.CursorPosition();
-            if (Math.Abs(cursor.X - _anchor.X) > 6 * _scale) Face(cursor.X < _anchor.X);
+            if (Math.Abs(cursor.X - _anchor.X) > 6 * _scale) _body.TurnTo(cursor.X < _anchor.X);
         }
     }
 
@@ -133,7 +135,7 @@ public partial class BirdWindow
         _quotes ??= QuoteBag.Default(new Random());
         string quote = _quotes.Next();
         Say(quote, 6);
-        Face(_rng.Next(2) == 0);
+        _body.TurnTo(_rng.Next(2) == 0);
         QuoteSaid?.Invoke(quote);
     }
 
@@ -141,7 +143,7 @@ public partial class BirdWindow
     public void Say(string text, double seconds)
     {
         _bubble?.FadeAway();
-        var bubble = new SpeechBubble(text, new PixelPoint(_anchor.X, _anchor.Y - 25 * _scale), seconds);
+        var bubble = new SpeechBubble(text, new PixelPoint(_anchor.X, _anchor.Y - 27 * _scale), seconds);
         bubble.Closed += (_, _) => { if (_bubble == bubble) _bubble = null; };   // an older bubble closing must not forget a newer one
         _bubble = bubble;
         bubble.Show();
@@ -224,8 +226,7 @@ public partial class BirdWindow
         _flight = null;
         _freeFlight = null;
         _state = State.Flying;
-        Play(Anim("fly"));
-        Face(ride.Path.GoesRight);
+        _body.Fly(ride.Path.GoesRight);
         RikoSounds.Play(RikoSound.WingFlaps);
         _flightClock.Restart();
         _motionTimer.Start();
@@ -250,6 +251,7 @@ public partial class BirdWindow
                 return;
             }
             MoveTo(ride.Path!.PositionAt(t));
+            _body.InAir(t, _anchor.Y, _scale);
             if (!ride.Path.IsFinished(t)) return;
             ride.Arrived = true;
             ride.LastTime = t;

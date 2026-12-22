@@ -23,8 +23,8 @@ public partial class FlockView : UserControl
     public FlockView()
     {
         InitializeComponent();
-        AdoptPortrait.Source = SpriteAssets.Portrait("friend_idle");
-        FriendPortrait.Source = SpriteAssets.Portrait("friend_idle");
+        AdoptPortrait.Source = SpriteAssets.Portrait("friend_portrait");
+        FriendPortrait.Source = SpriteAssets.Portrait("friend_portrait");
 
         NameInput.TextChanged += (_, _) =>
             NamePlaceholder.Visibility = NameInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

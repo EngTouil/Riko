@@ -4,10 +4,13 @@ public enum DanceMoveKind
 {
     Groove,      // the normal bob
     FastGroove,  // a quicker bob
-    Spin,        // turn left and right quickly
+    Spin,        // two quick turns on the spot
     Hop,         // a little jump sideways along the perch
     Loop,        // a small loop-the-loop in the air, back to the same spot
-    WingWave,    // wing raised high
+    WingWave,    // both wings up, facing you
+    SideStep,    // steps to one side and back
+    Sway,        // eyes closed, swaying from side to side
+    Jump,        // two jumps with open wings
 }
 
 public readonly record struct DanceMove(DanceMoveKind Kind, double Seconds);
@@ -20,12 +23,15 @@ public sealed class DanceChoreographer
 {
     private static readonly (DanceMoveKind Kind, int Weight, double MinSeconds, double MaxSeconds)[] Moves =
     {
-        (DanceMoveKind.Groove, 30, 2.0, 4.0),
-        (DanceMoveKind.FastGroove, 15, 1.5, 3.0),
-        (DanceMoveKind.Spin, 15, 1.0, 1.5),
-        (DanceMoveKind.Hop, 20, 0.45, 0.45),
-        (DanceMoveKind.Loop, 10, 1.6, 1.6),
-        (DanceMoveKind.WingWave, 10, 1.7, 1.7),
+        (DanceMoveKind.Groove, 22, 1.5, 3.5),
+        (DanceMoveKind.FastGroove, 12, 1.3, 2.6),
+        (DanceMoveKind.Spin, 12, 0.4, 0.4),        // the moves below play once: their picture decides how long
+        (DanceMoveKind.WingWave, 14, 0.4, 0.4),
+        (DanceMoveKind.SideStep, 14, 0.4, 0.4),
+        (DanceMoveKind.Sway, 12, 0.4, 0.4),
+        (DanceMoveKind.Jump, 10, 0.4, 0.4),
+        (DanceMoveKind.Hop, 12, 0.45, 0.45),
+        (DanceMoveKind.Loop, 7, 1.6, 1.6),
     };
 
     private readonly Random _rng;
@@ -54,6 +60,17 @@ public sealed class DanceChoreographer
         _last = DanceMoveKind.Groove;
         return new DanceMove(DanceMoveKind.Groove, 3);
     }
+
+    /// <summary>The play-once picture for a move, or null when the move is a loop or a real jump through the air.</summary>
+    public static string? Animation(DanceMoveKind kind) => kind switch
+    {
+        DanceMoveKind.Spin => "dance_spin",
+        DanceMoveKind.WingWave => "dance_wave",
+        DanceMoveKind.SideStep => "dance_step",
+        DanceMoveKind.Sway => "dance_sway",
+        DanceMoveKind.Jump => "dance_jump",
+        _ => null,
+    };
 
     /// <summary>A new song: start fresh.</summary>
     public void Reset() => _last = null;

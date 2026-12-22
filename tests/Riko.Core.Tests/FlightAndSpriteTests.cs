@@ -36,8 +36,18 @@ public class SpriteManifestTests
     [Fact]
     public void FrameRuns_CollapseRepeatedFrames()
     {
-        var runs = FrameRuns.FromOrder(new[] { 0, 0, 0, 1, 1, 0 });
-        Assert.Equal(new[] { new FrameRun(0, 3), new FrameRun(1, 2), new FrameRun(0, 1) }, runs.ToArray());
+        var runs = FrameRuns.From(new[] { 0, 0, 0, 1, 1, 0 }, new[] { 80, 80, 80, 50, 50, 100 }, 12);
+        Assert.Equal(new[] { new FrameRun(0, 240), new FrameRun(1, 100), new FrameRun(0, 100) }, runs.ToArray());
+        Assert.Equal(new[] { new FrameRun(0, 166) }, FrameRuns.From(new[] { 0, 0 }, null, 12).ToArray());
+    }
+
+    [Fact]
+    public void RunAt_FindsThePlaceInTheLoop()
+    {
+        var runs = new[] { new FrameRun(0, 100), new FrameRun(1, 50) };
+        Assert.Equal(0, FrameRuns.RunAt(runs, 99));
+        Assert.Equal(1, FrameRuns.RunAt(runs, 100));
+        Assert.Equal(0, FrameRuns.RunAt(runs, 150));
     }
 
     [Fact]

@@ -24,17 +24,17 @@ public partial class BirdWindow : Window
 
     // The window is a fixed canvas measured in sprite pixels ("units").
     // Riko's feet are always drawn at the same point inside it.
-    private const int CanvasUnitsW = 32, CanvasUnitsH = 28;
-    private const int AnchorUnitsX = 16, AnchorUnitsY = 22;
+    private const int CanvasUnitsW = 56, CanvasUnitsH = 42;
+    private const int AnchorUnitsX = 28, AnchorUnitsY = 35;
 
     // Behavior tuning
     private static readonly TimeSpan BehaviorTick = TimeSpan.FromMilliseconds(250);
     private const int MinSecondsBetweenFlights = 60, MaxSecondsBetweenFlights = 180;
     private const double FlightSpeedUnitsPerSecond = 80;   // sprite pixels per second
-    private const int CursorWatchRange = 500;              // physical pixels
     private static readonly TimeSpan IdleSleepAfter = TimeSpan.FromMinutes(5);
     private const double NightSpeed = 0.7;                 // flights are slower at night
 
+    private readonly BirdAnimator _body;
     private readonly SpritePlayer _player;
     private readonly PerchPlanner _planner = new(new Random());
     private readonly Random _rng = new();
@@ -53,7 +53,6 @@ public partial class BirdWindow : Window
     private readonly DanceChoreographer _choreographer = new(new Random());
     private DateTime _danceMoveEndsAt;      // when to pick the next dance move
     private bool _danceFast;                // current move is the fast groove
-    private bool _spinning;                 // current move is a spin
     private DanceMotion? _danceMotion;      // a hop or loop in progress
     private ChasePath? _chase;              // chasing (or being chased by) the friend
     private readonly PcHealth _pc = new();
@@ -67,7 +66,6 @@ public partial class BirdWindow : Window
     private bool _breakDue;                 // a break reminder is waiting for a good moment
     private bool _remindOnLanding;          // this flight goes to the cursor for a break reminder
     private bool _focusing;                 // a focus session is running: Riko works quietly by your window
-    private bool _facingRight;
     private bool _quiet;
     private int _ticks;
 
@@ -95,7 +93,8 @@ public partial class BirdWindow : Window
         _breaks = new BreakTracker(TimeSpan.FromMinutes(settings.BreakMinutes));
         _isNight = IsNightNow();
 
-        _player = new SpritePlayer(Sprite, SpriteAssets.Manifest, SpriteAssets.Frames);
+        _body = new BirdAnimator(Sprite, Anim, LayoutSprite, () => { if (_state == State.Perched) PlayRestingAnimation(); }, _rng);
+        _player = _body.Player;
 
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
         _behaviorTimer.Tick += (_, _) => OnBehaviorTick();
@@ -126,7 +125,9 @@ public partial class BirdWindow : Window
             _breaks.Reset();              // sleeping Riko doesn't nag
             _breakDue = false;
         }
-        if (_state == State.Perched) PlayRestingAnimation();
+        if (_state != State.Perched || _quiet) return;
+        if (on && !_idleAsleep) _body.PlayOnce("fall_asleep");
+        else if (!on && !_idleAsleep) _body.PlayOnce("wake");
     }
 
     /// <summary>Called when the user saves the settings window.</summary>
@@ -137,6 +138,7 @@ public partial class BirdWindow : Window
         if (!settings.BreakReminder) _breakDue = false;
         if (!settings.IdleSleep) _idleAsleep = false;
         if (!settings.MusicReaction) _music.Reset();
+        if (!settings.Wandering) _body.LookAhead();
         if (!settings.PcReactions)
         {
             _cpu.Reset();
@@ -171,6 +173,7 @@ public partial class BirdWindow : Window
 
     /// <summary>The animation Riko is playing right now, so the Home page can show the same.</summary>
     public string CurrentAnimation => _player.CurrentName ?? "idle";
+    public bool FacingRight => _body.FacingRight;
 
     // ------------------------------------------------------------------ focus sessions
 
@@ -192,7 +195,7 @@ public partial class BirdWindow : Window
         _breaks.Reset();
         if (_state != State.Perched || _quiet) return;
         if (completed)
-            Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            _body.PlayOnce("stretch");
         else
             PlayRestingAnimation();
     }
@@ -277,14 +280,14 @@ public partial class BirdWindow : Window
         if (_player.CurrentName is null) return;
         AnimationInfo info = _player.Current;
         double unit = _scale * _dipsPerPixel;
-        int anchorX = _facingRight ? info.FrameWidth - info.AnchorX : info.AnchorX;
+        int anchorX = _body.FacingRight ? info.FrameWidth - info.AnchorX : info.AnchorX;
 
         Sprite.Width = info.FrameWidth * unit;
         Sprite.Height = info.FrameHeight * unit;
         Canvas.SetLeft(Sprite, (AnchorUnitsX - anchorX) * unit);
         Canvas.SetTop(Sprite, (AnchorUnitsY - info.AnchorY) * unit);
         // The art faces left; mirror it to face right.
-        Sprite.RenderTransform = new ScaleTransform(_facingRight ? -1 : 1, 1);
+        Sprite.RenderTransform = new ScaleTransform(_body.FacingRight ? -1 : 1, 1);
     }
 
     private void MoveTo(PixelPoint anchor)
@@ -306,18 +309,9 @@ public partial class BirdWindow : Window
 
     private int _sizedForScale;
 
-    private void Face(bool right)
-    {
-        if (_facingRight == right) return;
-        _facingRight = right;
-        LayoutSprite();
-    }
+    private void Face(bool right) => _body.Face(right);
 
-    private void Play(string animation, Action? then = null)
-    {
-        _player.Play(animation, then);
-        LayoutSprite();
-    }
+    private void Play(string animation) => _body.Play(animation);
 
     private void PlayRestingAnimation()
     {
@@ -330,14 +324,19 @@ public partial class BirdWindow : Window
         if (Asleep) return "sleep";
         if (_focusing) return "focus";
         if (IsAnnoyed) return "huff";
-        if (_petting) return "pet";
+        if (_petting)
+        {
+            // It melts more the longer you go on: calm, then fluffy, then hearts.
+            double seconds = (DateTime.UtcNow - _pettingSince).TotalSeconds;
+            return seconds < 1.5 ? "pet" : seconds < 4 ? "pet2" : "pet3";
+        }
         if (_music.IsPlaying) return _danceFast ? "dance_fast" : "dance";
         if (_cpu.IsBusy) return "tired";
         if (_lowBattery) return "droopy";
         if (Mood?.IsExhausted == true) return "tired";
         if (IsSulking) return "sulk";
         if (IsStaring) return "stare";
-        return "idle";
+        return _body.IdleAnimation;    // breathing, with the head turned to your cursor
     }
 
     /// <summary>Switches to the right resting animation when the mood changes (music starts, CPU calms down...).</summary>
@@ -375,6 +374,7 @@ public partial class BirdWindow : Window
     public bool IsFocusing => _focusing;
     public bool IsDancing => _music.IsPlaying && !_quiet;
     public bool IsNight => _isNight;
+    public bool IsLively => _settings.Lively;
 
     /// <summary>Perched, awake and not busy: ready for a moment with the friend.</summary>
     public bool IsFree => IsPerched && !Asleep && !_focusing && !_music.IsPlaying && !IsStaring && _trick is null && _walk is null &&
@@ -386,7 +386,7 @@ public partial class BirdWindow : Window
     {
         if (!IsFree || !_player.Has(Anim(animation))) return false;
         Face(faceRight);
-        Play(Anim(animation), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        _body.PlayOnce(animation);
         RikoSounds.Play(RikoSound.HappyTrill);
         Mood?.Socialized();
         return true;
@@ -413,7 +413,7 @@ public partial class BirdWindow : Window
         _motionTimer.Stop();
         MoveTo(chase.End);
         _state = State.Perched;
-        Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        _body.PlayOnce("touchdown");
         ScheduleNextFlight();   // rest a while before wandering off
     }
 
@@ -422,17 +422,37 @@ public partial class BirdWindow : Window
     /// <summary>A purposeful flight to a new perch along a single arc.</summary>
     private void StartFlight(PerchTarget target, bool flaps = true)
     {
-        if (flaps) RikoSounds.Play(RikoSound.WingFlaps);
+        bool fromPerch = IsOnFoot;
         DropCurrentMove();
         _freeFlight = null;
         _state = State.Flying;
         _flightTarget = target;
         double speed = FlightSpeedUnitsPerSecond * _scale * (_isNight ? NightSpeed : 1);
         _flight = new FlightPath(_anchor, target.Point, speed);
-        Play(Anim("fly"));
-        Face(_flight.GoesRight);
+        _hasLeft = false;
+        // From a perch: look, crouch, jump. Already in the air: just fly on.
+        _leavesAt = fromPerch ? _body.TakeOff(_flight.GoesRight) : 0;
+        _flapWhenLeaving = flaps;
+        if (!fromPerch)
+        {
+            _body.Fly(_flight.GoesRight);
+            LeavePerch();
+        }
         _flightClock.Restart();
         _motionTimer.Start();
+    }
+
+    private double _leavesAt;            // seconds on the flight clock when the feet leave the perch
+    private bool _flapWhenLeaving;
+    private bool _hasLeft = true;
+
+    /// <summary>Getting ready to fly: still standing on the perch.</summary>
+    private bool IsTakingOff => _state == State.Flying && _flight is not null && !_hasLeft;
+
+    private void LeavePerch()
+    {
+        _hasLeft = true;
+        if (_flapWhenLeaving) RikoSounds.Play(RikoSound.WingFlaps);
     }
 
     /// <summary>
@@ -465,7 +485,7 @@ public partial class BirdWindow : Window
         _state = State.Flying;
         _flightTarget = target;
         _freeFlight = new FreeFlight(_anchor, target, bounds, _scale, _rng, wander ? null : 0, throwVx, throwVy);
-        Play(Anim("fly"));
+        _body.LetGo();
         _flightClock.Restart();
         _lastMotionTime = TimeSpan.Zero;
         _perchRechosen = false;
@@ -493,25 +513,26 @@ public partial class BirdWindow : Window
             // Break reminder: face the cursor and stretch (twice), then rest.
             _remindOnLanding = false;
             Face(DesktopSensors.CursorPosition().X > _anchor.X);
-            Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            _body.PlayOnce("stretch");
         }
         else if (_helloOnLanding)
         {
             // Back after a game: a happy giggle.
             _helloOnLanding = false;
-            Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            _body.PlayOnce("giggle");
         }
         else if (_giggleOnLanding)
         {
             // Back from mischief: a proud little giggle.
             _giggleOnLanding = false;
-            Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            _body.PlayOnce("giggle");
         }
         else
         {
-            // Touchdown plays once (squat, wings fold), then Riko goes back to idle or sleep.
+            // Touchdown: knees bend, a little wobble, wings fold. Once in a while it trips
+            // and acts like nothing happened.
             RikoSounds.Play(RikoSound.LandingChirp);
-            Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            _body.PlayOnce(_rng.Next(14) == 0 && !_focusing && !Asleep ? "stumble" : "touchdown");
         }
         ScheduleNextFlight();
         Landed?.Invoke();
@@ -541,6 +562,8 @@ public partial class BirdWindow : Window
             }
             MoveTo(new PixelPoint(cursor.X - _grabOffset.X, cursor.Y - _grabOffset.Y));
             RecordDrag(cursor);
+            var (vx, vy) = ThrowVelocity();
+            _body.Held(vx, vy, _scale);              // swings behind your hand, flaps when you go fast
             return;
         }
 
@@ -567,7 +590,8 @@ public partial class BirdWindow : Window
             double t = _flightClock.Elapsed.TotalSeconds;
             MoveTo(_chase.PositionAt(t));
             int direction = _chase.HorizontalDirectionAt(t);
-            if (direction != 0) Face(direction > 0);
+            if (direction != 0) _body.TurnInAir(direction > 0);
+            _body.InAir(t, _anchor.Y, _scale);
             if (_chase.IsLanding(t)) Play(Anim("land"));
             if (_chase.IsFinished(t)) FinishChase();
             return;
@@ -578,7 +602,7 @@ public partial class BirdWindow : Window
             double t = _flightClock.Elapsed.TotalSeconds;
             MoveTo(_danceMotion.PositionAt(t));
             int direction = _danceMotion.HorizontalDirectionAt(t);
-            if (direction != 0) Face(direction > 0);
+            if (direction != 0) _body.TurnInAir(direction > 0);
             if (_danceMotion.DurationSeconds - t < 0.3) Play(Anim("land"));
             if (_danceMotion.IsFinished(t)) FinishDanceMotion();
             return;
@@ -612,17 +636,21 @@ public partial class BirdWindow : Window
             }
 
             MoveTo(_freeFlight.Position);
+            _body.InAir(now.TotalSeconds, _anchor.Y, _scale);
             if (_freeFlight.IsOnFinalApproach) Play(Anim("land"));
             // Turn to face the way Riko is flying, ignoring tiny sideways drift.
-            if (Math.Abs(_freeFlight.VelocityX) > 10 * _scale) Face(_freeFlight.VelocityX > 0);
+            if (Math.Abs(_freeFlight.VelocityX) > 10 * _scale) _body.TurnInAir(_freeFlight.VelocityX > 0);
             if (_freeFlight.IsFinished) Land();
             return;
         }
 
         if (_state == State.Flying && _flight is not null)
         {
-            double t = _flightClock.Elapsed.TotalSeconds;
+            double t = _flightClock.Elapsed.TotalSeconds - _leavesAt;
+            if (t < 0) return;                       // still crouching
+            if (!_hasLeft) LeavePerch();
             MoveTo(_flight.PositionAt(t));
+            _body.InAir(t, _anchor.Y, _scale);
             if (_flight.DurationSeconds - t < 0.35) Play(Anim("land"));   // brake for the last moment
             if (_flight.IsFinished(t)) Land();
         }
@@ -666,18 +694,20 @@ public partial class BirdWindow : Window
     {
         _grabPending = false;
         _bubble?.FadeAway();
-        Play(Anim("held"));                      // nervous flapping
+        _body.StartHeld();
         Grabbed?.Invoke();
         Mood?.Played();
     }
 
-    /// <summary>A quick click on Riko (no drag): your sound, a happy giggle, and Riko stays put.</summary>
+    /// <summary>A quick click on Riko (no drag): your sound, a happy reaction, and Riko stays put.</summary>
     private void OnClicked()
     {
         MoveTo(_anchor);
         Mood?.Played();
         RikoSounds.PlayClick();
-        Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        if (Asleep) _body.PlayOnce("startled");       // you woke it up!
+        else _body.ReactToClick();
+        if (DateTime.UtcNow >= _nextFlightAt) ScheduleNextFlight();   // it was about to leave: stay a bit
     }
 
     private void Release()
@@ -775,9 +805,12 @@ public partial class BirdWindow : Window
         if (TryMischief()) return;
         if (TryRide()) return;
 
+        // Little acts while it just sits: a blink, preening, a yawn, or playing alone when bored.
+        if (_body.TryIdleAct(_settings.Lively, Mood?.IsBored == true)) return;
+
         if (!_settings.Wandering) return;
         if (!IsStaring && !IsSulking && TryWalk()) return;   // sulking: no happy little walks
-        if (_ticks % 4 == 0 && !_music.IsPlaying && !IsStaring) WatchCursor();          // every 1 s
+        if (!IsStaring && !IsSulking) _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);   // the head follows your cursor
         if (DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }
 
@@ -796,7 +829,7 @@ public partial class BirdWindow : Window
             if (_state == State.Perched) PlayRestingAnimation();   // put the nightcap on (or take it off)
         }
 
-        // Idle sleep: away for 5 minutes, Riko falls asleep. Back: it wakes up with a little wing flick.
+        // Idle sleep: away for 5 minutes, Riko falls asleep. Back: it opens one eye, stretches and shakes.
         // A worn-out Riko dozes off sooner.
         TimeSpan napAfter = Mood?.IsExhausted == true ? TimeSpan.FromMinutes(1) : IdleSleepAfter;
         if (!_idleAsleep && _settings.IdleSleep && idle >= napAfter && _state == State.Perched)
@@ -805,14 +838,14 @@ public partial class BirdWindow : Window
             if (!_sleepMode)
             {
                 RikoSounds.Play(RikoSound.SleepyPeep);
-                PlayRestingAnimation();
+                _body.PlayOnce("fall_asleep");
             }
         }
         else if (_idleAsleep && (idle < TimeSpan.FromSeconds(2) || !_settings.IdleSleep))
         {
             _idleAsleep = false;
-            if (_state == State.Perched && !_sleepMode)
-                Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+            if (_state == State.Perched && !_sleepMode && !_player.IsPlayingOnce)
+                _body.PlayOnce("wake");
         }
 
         if (_focusing)
@@ -832,7 +865,6 @@ public partial class BirdWindow : Window
     /// <summary>While music plays: perform the current move, and pick a new random one when it ends.</summary>
     private void Dance()
     {
-        if (_spinning) Face(!_facingRight);                       // spin: turn every 0.25 s
         if (_player.IsPlayingOnce || DateTime.UtcNow < _danceMoveEndsAt) return;
         StartDanceMove(_choreographer.Next());
     }
@@ -840,7 +872,6 @@ public partial class BirdWindow : Window
     private void StartDanceMove(DanceMove move)
     {
         _danceFast = move.Kind == DanceMoveKind.FastGroove;
-        _spinning = move.Kind == DanceMoveKind.Spin;
         _danceMoveEndsAt = DateTime.UtcNow.AddSeconds(move.Seconds);
 
         switch (move.Kind)
@@ -851,11 +882,9 @@ public partial class BirdWindow : Window
             case DanceMoveKind.Loop:
                 if (!StartLoop()) StartHop();                    // no room above: hop instead
                 break;
-            case DanceMoveKind.WingWave:
-                Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
-                break;
             default:
-                RefreshMood();                                    // groove, fast groove or spin
+                if (DanceChoreographer.Animation(move.Kind) is { } picture) _body.PlayOnce(picture);
+                else RefreshMood();                               // groove or fast groove
                 break;
         }
     }
@@ -905,7 +934,7 @@ public partial class BirdWindow : Window
         MoveTo(motion.End);
         _perchOffsetX += motion.Dx;
         _state = State.Perched;
-        Play(Anim("touchdown"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
+        _body.PlayOnce("touchdown");
     }
 
     /// <summary>Reads the speaker level (volume only) to know if music is playing.</summary>
@@ -924,7 +953,6 @@ public partial class BirdWindow : Window
             // A new song starts with a plain groove; when the music stops, so do the moves.
             _choreographer.Reset();
             _danceFast = false;
-            _spinning = false;
             _danceMoveEndsAt = DateTime.UtcNow.AddSeconds(2);
         }
     }
@@ -1034,17 +1062,6 @@ public partial class BirdWindow : Window
     private DateTime _followUntil;
     private int _coverCheckTicks;
 
-    /// <summary>Now and then, Riko turns to look at the cursor when it is close.</summary>
-    private void WatchCursor()
-    {
-        if (_rng.NextDouble() > 0.5) return;
-        PixelPoint cursor = DesktopSensors.CursorPosition();
-        int dx = cursor.X - _anchor.X, dy = cursor.Y - _anchor.Y;
-        if (Math.Abs(dx) > CursorWatchRange || Math.Abs(dy) > CursorWatchRange) return;
-        if (Math.Abs(dx) < 8 * _scale) return;
-        Face(dx > 0);
-    }
-
     // ------------------------------------------------------------------ quiet for games
 
     private bool _helloOnLanding;   // back from a game: giggle when landing
@@ -1088,7 +1105,7 @@ public partial class BirdWindow : Window
         PetSensor.Reset();
         _music.Reset();
         _bubble?.FadeAway();
-        _player.Pause();
+        _body.Stop();
         Hide();
     }
 

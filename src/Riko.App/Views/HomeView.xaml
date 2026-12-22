@@ -5,9 +5,10 @@
         <!-- Riko live, in a soft green circle -->
         <Grid Width="220" Height="220" HorizontalAlignment="Center">
             <Ellipse Fill="{StaticResource Badge}" />
-            <Image x:Name="LiveRiko" Width="140" Height="140" Stretch="Uniform"
-                   RenderOptions.BitmapScalingMode="NearestNeighbor"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Canvas>
+                <Image x:Name="LiveRiko" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       RenderTransformOrigin="0.5,0.5" />
+            </Canvas>
         </Grid>
 
         <TextBlock x:Name="ActivityText" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Ink}"

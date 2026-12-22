@@ -23,7 +23,7 @@ public partial class FocusView : UserControl
     {
         InitializeComponent();
         SlidingTabs.Attach(PresetPill, PresetPanel);
-        FocusRiko.Source = SpriteAssets.Portrait("focus");
+        FocusRiko.Source = SpriteAssets.Portrait("portrait_focus");
 
         StartButton.Click += (_, _) => StartRequested?.Invoke(SelectedPreset);
         PauseButton.Click += (_, _) =>

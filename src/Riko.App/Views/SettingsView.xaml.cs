@@ -21,7 +21,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
 
-        foreach (CheckBox box in new[] { WanderingBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, ThiefBox, PlayfulBox, QuotesBox, RideBox, ClickSoundBox, SoundsBox, StartupBox })
+        foreach (CheckBox box in new[] { WanderingBox, LivelyBox, IdleSleepBox, NightModeBox, MusicBox, PcBox, BreakBox, ThiefBox, PlayfulBox, QuotesBox, RideBox, ClickSoundBox, SoundsBox, StartupBox })
         {
             box.Checked += (_, _) => Collect();
             box.Unchecked += (_, _) => Collect();
@@ -39,7 +39,7 @@ public partial class SettingsView : UserControl
 
         Version? version = typeof(SettingsView).Assembly.GetName().Version;
         VersionText.Text = version is null ? "Riko" : $"Riko {version.Major}.{version.Minor}.{version.Build}";
-        AboutRiko.Source = SpriteAssets.Portrait("idle");
+        AboutRiko.Source = SpriteAssets.Portrait();
         // Opens your browser only when you click the link. Riko itself never connects to anything.
         GitHubLink.RequestNavigate += (_, e) =>
         {
@@ -74,6 +74,7 @@ public partial class SettingsView : UserControl
         _loading = true;
         _settings = settings.Clone();
         WanderingBox.IsChecked = _settings.Wandering;
+        LivelyBox.IsChecked = _settings.Lively;
         IdleSleepBox.IsChecked = _settings.IdleSleep;
         NightModeBox.IsChecked = _settings.NightMode;
         MusicBox.IsChecked = _settings.MusicReaction;
@@ -107,6 +108,7 @@ public partial class SettingsView : UserControl
         if (_loading) return;
 
         _settings.Wandering = WanderingBox.IsChecked == true;
+        _settings.Lively = LivelyBox.IsChecked == true;
         _settings.IdleSleep = IdleSleepBox.IsChecked == true;
         _settings.NightMode = NightModeBox.IsChecked == true;
         _settings.MusicReaction = MusicBox.IsChecked == true;

@@ -74,15 +74,15 @@ public partial class BirdWindow
                 return true;
             }
             _stareUntil = DateTime.UtcNow.AddSeconds(5 + _rng.NextDouble() * 4);
-            Face(DesktopSensors.CursorPosition().X > _anchor.X);
-            PlayRestingAnimation();
+            _body.TurnTo(DesktopSensors.CursorPosition().X > _anchor.X);
+            RefreshMood();
             return true;
         }
         if (_mischiefPlanner.IsDue(MischiefKind.Tap, now, bored))
         {
             _mischiefPlanner.Done(MischiefKind.Tap, now);
             Face(_rng.Next(2) == 0);
-            Play(Anim("tap"), () => { if (_state == State.Perched) PlayRestingAnimation(); });   // silent
+            _body.PlayOnce("tap");   // silent
             return true;
         }
         if (_mischiefPlanner.IsDue(MischiefKind.Peekaboo, now, bored))
@@ -99,7 +99,7 @@ public partial class BirdWindow
     {
         if (!IsStaring) return;
         PixelPoint cursor = DesktopSensors.CursorPosition();
-        if (Math.Abs(cursor.X - _anchor.X) > 6 * _scale) Face(cursor.X > _anchor.X);
+        if (Math.Abs(cursor.X - _anchor.X) > 6 * _scale) _body.TurnTo(cursor.X > _anchor.X);
     }
 
     // ------------------------------------------------------------------ cursor thief
@@ -266,7 +266,7 @@ public partial class BirdWindow
         int height = work.Bottom - work.Top;
         int y = work.Top + (int)(height * (0.25 + _rng.NextDouble() * 0.4));
         int hiddenX = trick.Edge > 0 ? work.Right + 22 * _scale : work.Left - 22 * _scale;
-        int peekX = trick.Edge > 0 ? work.Right + 5 * _scale : work.Left - 5 * _scale;
+        int peekX = trick.Edge > 0 ? work.Right + _scale : work.Left - _scale;
         trick.HiddenAt = new PixelPoint(hiddenX, y);
         trick.PeekAt = new PixelPoint(peekX, y);
     }
@@ -333,7 +333,8 @@ public partial class BirdWindow
 
     private DanceMotion? _walk;
     private DateTime _nextWalkAt = DateTime.UtcNow.AddSeconds(10);
-    private const double WalkUnitsPerSecond = 14;
+    private const double WalkUnitsPerSecond = 12.5;   // one pixel per picture, so the feet don't slide
+    private const double HopUnitsPerSecond = 17;
 
     /// <summary>Now and then, a little waddle along the perch. True if Riko started walking.</summary>
     private bool TryWalk()
@@ -348,18 +349,25 @@ public partial class BirdWindow
         int dx = Math.Clamp(_anchor.X + dir * distance, lo, Math.Max(lo, hi)) - _anchor.X;
         if (Math.Abs(dx) < 4 * _scale) return false;   // no room to walk
 
-        double seconds = Math.Abs(dx) / (WalkUnitsPerSecond * _scale);
-        _walk = DanceMotion.Hop(_anchor, dx, 0, seconds);   // a "hop" with no height is a walk
-        _state = State.Flying;
-        Face(dx > 0);
-        Play(Anim("walk"));
-        _flightClock.Restart();
-        _motionTimer.Start();
+        _body.TurnTo(dx > 0, () => StartWalk(dx));
         return true;
     }
 
-    /// <summary>Standing on its perch: sitting, waddling along it, or still thinking about stealing the cursor.</summary>
-    private bool IsOnFoot => _state == State.Perched || _walk is not null || _trick is { Phase: TrickPhase.Hesitate };
+    /// <summary>Waddles <paramref name="dx"/> pixels along the perch; sometimes it hops instead.</summary>
+    private void StartWalk(int dx)
+    {
+        if (_state != State.Perched || _quiet) return;    // something came up while it was turning
+        bool hops = _rng.Next(4) == 0;
+        double seconds = Math.Abs(dx) / ((hops ? HopUnitsPerSecond : WalkUnitsPerSecond) * _scale);
+        _walk = DanceMotion.Hop(_anchor, dx, 0, seconds);   // a "hop" with no height is a walk
+        _state = State.Flying;
+        Play(Anim(hops ? "hop" : "walk"));
+        _flightClock.Restart();
+        _motionTimer.Start();
+    }
+
+    /// <summary>Standing on its perch: sitting, waddling along it, about to take off, or still thinking about stealing the cursor.</summary>
+    private bool IsOnFoot => _state == State.Perched || _walk is not null || IsTakingOff || _trick is { Phase: TrickPhase.Hesitate };
 
     /// <summary>Stops a walk halfway and remembers the new spot on the window.</summary>
     private void StopWalking()
@@ -381,8 +389,8 @@ public partial class BirdWindow
         MoveTo(walk.End);
         _perchOffsetX += walk.Dx;
         _state = State.Perched;
-        if (_rng.Next(3) == 0) Face(!_facingRight);   // sometimes looks back the way it came
         PlayRestingAnimation();
+        if (_rng.Next(4) == 0) _body.TurnTo(!_body.FacingRight);   // sometimes looks back the way it came
     }
 
     // ------------------------------------------------------------------ shared
@@ -396,8 +404,7 @@ public partial class BirdWindow
         _state = State.Flying;
         double speed = FlightSpeedUnitsPerSecond * 1.3 * _scale * (_isNight ? NightSpeed : 1);
         trick.Path = new FlightPath(_anchor, flyTo, speed);
-        Play(Anim("fly"));
-        Face(trick.Path.GoesRight);
+        _body.Fly(trick.Path.GoesRight);
         RikoSounds.Play(RikoSound.WingFlaps);
         _flightClock.Restart();
         _motionTimer.Start();
@@ -406,6 +413,7 @@ public partial class BirdWindow
     private void FlyAlong(FlightPath path, double t)
     {
         MoveTo(path.PositionAt(t));
+        _body.InAir(t, _anchor.Y, _scale);
     }
 
     /// <summary>Called by the motion timer while a trick runs.</summary>

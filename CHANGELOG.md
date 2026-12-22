@@ -2,6 +2,17 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.2.0: Alive
+- Every animation is redrawn: over a hundred moves, for day and night (nightcap on), with their own timing instead of one fixed speed
+- Riko's head follows your cursor in small steps; if you stay behind it, it turns around
+- Little acts while it sits: blinks, preening, scratching, stretching, yawning, pecking; a bored Riko plays with a pebble
+- Real turns, a crouch before taking off, gliding on the way down, a wobble when landing, and once in a while a stumble
+- Carried: it hangs from your hand and swings with every move, flaps when you go fast, and faces the way you drag it; let go, it flutters and flies off
+- Different reactions to clicks, petting that gets happier the longer it lasts, falling asleep and waking up properly
+- New dance moves: side steps, spins, swaying, waves and jumps
+- The friend has its own moves: the shy one hides behind a wing, the clingy one asks for attention and cuddles up
+- New switch in Settings: Lively (turn it off for a calmer bird)
+
 ## 1.1.1: Fixes
 - The focus timer no longer pauses when you work in a maximized or fullscreen app, only during games
 - Pressing "Let's focus!" while Riko is walking or playing a trick now works every time

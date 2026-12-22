@@ -35,7 +35,15 @@
                     <CheckBox x:Name="WanderingBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Fly around" />
-                            <TextBlock Text="I visit your windows and peek at your cursor" Style="{StaticResource Hint}" />
+                            <TextBlock Text="I visit your windows and watch your cursor" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Rectangle Style="{StaticResource Divider}" />
+
+                    <CheckBox x:Name="LivelyBox" Style="{StaticResource Toggle}">
+                        <StackPanel>
+                            <TextBlock Text="Lively" />
+                            <TextBlock Text="I preen, stretch, yawn and play often. Off: I stay calm, only now and then" Style="{StaticResource Hint}" />
                         </StackPanel>
                     </CheckBox>
                     <Rectangle Style="{StaticResource Divider}" />

@@ -75,7 +75,7 @@ public partial class App : Application
         }
         bird.Landed += FirstLanding;
         bird.Show();
-        SpriteAssets.WarmUpWhenIdle();
+        SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && name.EndsWith("_night") == bird.IsNight);
 
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, () => _bird, () => _flock.Friend);
         _main = main;

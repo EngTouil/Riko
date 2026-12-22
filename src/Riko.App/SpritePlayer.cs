@@ -10,7 +10,7 @@ namespace Riko.App;
 
 /// <summary>
 /// Plays sprite-sheet animations on an Image. The timer only wakes up when the picture changes
-/// (for the idle loop that is about 5 times every 2 seconds), which keeps CPU use near zero.
+/// (for the breathing loop that is about 8 times every 2.4 seconds), which keeps CPU use near zero.
 /// </summary>
 public sealed class SpritePlayer
 {
@@ -21,9 +21,9 @@ public sealed class SpritePlayer
     private readonly Func<string, BitmapSource[]> _frames;
     private readonly Dictionary<string, Clip> _clips = new();   // built the first time each animation plays
     private readonly DispatcherTimer _timer;
-    private readonly TimeSpan _tick;
     private Clip? _current;
     private int _run;
+    private readonly System.Diagnostics.Stopwatch _shown = new();   // how long the current picture has been up
     private Action? _onFinished;   // set for animations that play once instead of looping
 
     public string? CurrentName { get; private set; }
@@ -35,8 +35,6 @@ public sealed class SpritePlayer
         _image = image;
         _manifest = manifest;
         _frames = frames;
-        _tick = TimeSpan.FromSeconds(1.0 / Math.Max(1, manifest.Fps));
-
         _timer = new DispatcherTimer(DispatcherPriority.Render);
         _timer.Tick += (_, _) => Advance();
     }
@@ -50,21 +48,41 @@ public sealed class SpritePlayer
     /// Starts an animation from its first frame. Loops, unless <paramref name="onFinished"/> is given:
     /// then it plays once and calls it. A looping animation that is already playing is left alone.
     /// </summary>
-    public void Play(string name, Action? onFinished = null)
+    /// <param name="keepPlace">Continue at the same moment of the loop (the head moves, the breathing goes on).</param>
+    public void Play(string name, Action? onFinished = null, bool keepPlace = false)
     {
         if (CurrentName == name && onFinished is null && _onFinished is null) return;
-        if (!_clips.TryGetValue(name, out var clip))
+        Clip clip = GetClip(name);
+        int start = 0;
+        if (keepPlace && _current is not null && _onFinished is null && onFinished is null)
         {
-            if (!_manifest.Animations.TryGetValue(name, out var info))
-                throw new ArgumentException($"No animation named '{name}' in riko_sprites.json.", nameof(name));
-            clip = new Clip(info, _frames(name), FrameRuns.FromOrder(info.Order));
-            _clips[name] = clip;
+            int elapsed = (int)_shown.ElapsedMilliseconds;
+            for (int i = 0; i < _run; i++) elapsed += _current.Runs[i].Ms;
+            start = FrameRuns.RunAt(clip.Runs, elapsed);
         }
         CurrentName = name;
         _current = clip;
         _onFinished = onFinished;
-        _run = 0;
+        _run = start;
         ShowRun();
+    }
+
+    /// <summary>How long an animation takes, in milliseconds.</summary>
+    public int LengthMs(string name)
+    {
+        int total = 0;
+        foreach (FrameRun run in GetClip(name).Runs) total += run.Ms;
+        return total;
+    }
+
+    private Clip GetClip(string name)
+    {
+        if (_clips.TryGetValue(name, out var clip)) return clip;
+        if (!_manifest.Animations.TryGetValue(name, out var info))
+            throw new ArgumentException($"No animation named '{name}' in birds.json.", nameof(name));
+        clip = new Clip(info, _frames(name), FrameRuns.From(info.Order, info.Ms, _manifest.Fps));
+        _clips[name] = clip;
+        return clip;
     }
 
     public void Pause() => _timer.Stop();
@@ -94,11 +112,12 @@ public sealed class SpritePlayer
         var clip = _current!;
         FrameRun run = clip.Runs[_run];
         _image.Source = clip.Frames[run.Frame];
+        _shown.Restart();
 
         _timer.Stop();
         if (clip.Runs.Count > 1 || _onFinished is not null)
         {
-            _timer.Interval = _tick * run.Ticks;
+            _timer.Interval = TimeSpan.FromMilliseconds(run.Ms);
             _timer.Start();
         }
     }

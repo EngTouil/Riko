@@ -30,10 +30,11 @@ public partial class HomeView : UserControl
         _mood = mood;
         _live = new SpritePlayer(LiveRiko, SpriteAssets.Manifest, SpriteAssets.Frames);
         _live.Play("idle");
+        LayoutLive(facingRight: false);
     }
 
     /// <summary>Called a few times a second while the window is open.</summary>
-    public void Refresh(string activity, string animation, string? focusLine)
+    public void Refresh(string activity, string animation, bool facingRight, string? focusLine)
     {
         if (activity != _lastActivity)
         {
@@ -44,9 +45,26 @@ public partial class HomeView : UserControl
 
         FocusStatusText.Text = focusLine ?? "";
         FocusStatusText.Visibility = focusLine is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_live is not null && _live.Has(animation)) _live.Play(animation);
+        // Turning and taking off are short steps between two poses: skip them here.
+        if (_live is not null && _live.Has(animation) && !animation.Contains("turn") && !animation.StartsWith("takeoff"))
+        {
+            _live.Play(animation, keepPlace: animation.StartsWith("idle") && _live.CurrentName?.StartsWith("idle") == true);
+            LayoutLive(facingRight);
+        }
         DrawBars(animate: true);
         DrawHearts();
+    }
+
+    private const double LiveUnit = 6, FeetX = 114, FeetY = 178;   // size of one sprite pixel; where the feet stand in the circle
+
+    private void LayoutLive(bool facingRight)
+    {
+        AnimationInfo info = _live!.Current;
+        LiveRiko.Width = info.FrameWidth * LiveUnit;
+        LiveRiko.Height = info.FrameHeight * LiveUnit;
+        Canvas.SetLeft(LiveRiko, FeetX - (facingRight ? info.FrameWidth - info.AnchorX : info.AnchorX) * LiveUnit);
+        Canvas.SetTop(LiveRiko, FeetY - info.AnchorY * LiveUnit);
+        LiveRiko.RenderTransform = new ScaleTransform(facingRight ? -1 : 1, 1);
     }
 
     /// <summary>Five hearts: how close you and Riko are.</summary>
