@@ -2,6 +2,13 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.2.2: Safer for games
+- Riko stays hidden while something is fullscreen, also when you Alt+Tab or open Windows Settings, a chat or the Start menu on top of it
+- Knows Ubisoft's new anti-cheat (Rainbow Six Siege, since September 2026) and more games by name
+- Comes back only when the game has been closed for 12 seconds, so it never pops up during a restart or a loading screen
+- While hidden, its windows are no longer always-on-top
+- New in Settings → Games: "Extra safe: close me when a game starts"
+
 ## 1.2.1: Quieter, and singing
 - Click Riko and it really sings: beak and body follow every note of the song, and the song stops if you pick it up
 - Calmer when left alone; click, carry or pet a bird and it gets playful for a few minutes

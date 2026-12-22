@@ -27,6 +27,10 @@ public static class WindowTools
     public static void StayOnTop(IntPtr self) =>
         SetWindowPos(self, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
+    /// <summary>While hidden, the window isn't an always-on-top window either: nothing over your game, not even an invisible one.</summary>
+    public static void StepBack(IntPtr self) =>
+        SetWindowPos(self, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+
     /// <summary>The window's DPI (96 = 100% scaling).</summary>
     public static int Dpi(IntPtr self)
     {

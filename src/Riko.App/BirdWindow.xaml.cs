@@ -235,7 +235,7 @@ public partial class BirdWindow : Window
         GameGuard.Changed += CheckQuiet;
         Closed += (_, _) => GameGuard.Changed -= CheckQuiet;
         _behaviorTimer.Start();
-        if (GameGuard.IsGameRunning || DesktopSensors.IsFullscreenActive(_hwnd))
+        if (GameGuard.IsGameRunning || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd), DateTime.UtcNow))
         {
             // A game is already running: stay hidden until it closes, then fly in.
             PixelRect off = DesktopSensors.WorkArea();
@@ -1094,6 +1094,8 @@ public partial class BirdWindow : Window
     /// <summary>True when Riko's last hiding was for a game (the friend flies back in too).</summary>
     public bool LastQuietWasGame { get; private set; }
 
+    private readonly QuietHold _fullscreen = new(TimeSpan.FromSeconds(3));
+
     /// <summary>
     /// Quiet while a game runs (any anti-cheat, a known game, one from your list) or anything is
     /// fullscreen. Quiet means hidden and doing nothing: no cursor reading, no sound meter, no tricks.
@@ -1102,7 +1104,8 @@ public partial class BirdWindow : Window
     {
         if (_hwnd == IntPtr.Zero || _state == State.Dragging) return;
         bool game = GameGuard.IsGameRunning;
-        bool quiet = game || DesktopSensors.IsFullscreenActive(_hwnd);
+        // While a game runs, don't even look at the screen: the game's name was enough.
+        bool quiet = game || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd), DateTime.UtcNow, DesktopSensors.IsSwitchingWindows());
         if (game) _quietForGame = true;   // a game during a fullscreen moment still counts as a game
         if (quiet && !_quiet) GoQuiet();
         else if (!quiet && _quiet) ComeBack();
@@ -1129,6 +1132,7 @@ public partial class BirdWindow : Window
         _bubble?.FadeAway();
         _body.Stop();
         Hide();
+        if (_hwnd != IntPtr.Zero) WindowTools.StepBack(_hwnd);
     }
 
     /// <summary>
@@ -1143,6 +1147,7 @@ public partial class BirdWindow : Window
         {
             MoveTo(_quietSpot);
             Show();
+            WindowTools.StayOnTop(_hwnd);
             _player.Resume();
             if (_quietMidAir) StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());   // finish landing somewhere
             else PlayRestingAnimation();
@@ -1154,6 +1159,7 @@ public partial class BirdWindow : Window
         PixelRect work = DesktopSensors.WorkArea();
         MoveTo(new PixelPoint(work.Right + 30 * _scale, work.Top + (work.Bottom - work.Top) / 3));
         Show();
+        WindowTools.StayOnTop(_hwnd);
         _player.Resume();
         _helloOnLanding = true;
         StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());

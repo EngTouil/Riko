@@ -13,7 +13,7 @@
     <AssemblyName>Riko</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
-    <Version>1.2.1</Version>
+    <Version>1.2.2</Version>
     <!-- WPF needs the DPI setting in app.manifest; this WinForms hint about it does not apply. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Product>Riko</Product>

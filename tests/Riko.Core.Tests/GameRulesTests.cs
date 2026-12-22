@@ -17,6 +17,8 @@ public class GameRulesTests
     [InlineData("BEService_x64.exe", "BattlEye")]
     [InlineData("EasyAntiCheat.exe", "Easy Anti-Cheat")]
     [InlineData("EasyAntiCheat_EOS.exe", "Easy Anti-Cheat")]
+    [InlineData("sen_service.exe", "Ubisoft Anti-Cheat")]
+    [InlineData("sen_launcher.exe", "Ubisoft Anti-Cheat")]
     public void AntiCheat_MakesRikoQuiet(string program, string reason)
     {
         Assert.Equal(reason, GameRules.QuietReason(new[] { "explorer.exe", program }, None));
@@ -27,6 +29,7 @@ public class GameRulesTests
     [InlineData("RainbowSix_BE.exe")]
     [InlineData("RainbowSix_Vulkan.exe")]
     [InlineData("rainbowsix.EXE")]
+    [InlineData("RainbowSixHelper.exe")]
     public void RainbowSix_IsKnown_EvenWithoutBattlEye(string program)
     {
         Assert.Equal("Rainbow Six Siege", GameRules.QuietReason(new[] { program }, None));
@@ -58,6 +61,34 @@ public class GameRulesTests
     {
         var names = GameRules.ParseList(" RocketLeague.exe, cs2 ;\r\n\"C:\\Games\\Fortnite\\FortniteClient-Win64-Shipping.exe\"\n\n cs2.exe ");
         Assert.Equal(new[] { "RocketLeague.exe", "cs2.exe", "FortniteClient-Win64-Shipping.exe" }, names);
+    }
+
+    [Fact]
+    public void QuietHold_HidesAtOnce_AndComesBackOnlyWhenItsReallyOver()
+    {
+        var hold = new QuietHold(TimeSpan.FromSeconds(3));
+        var t = new DateTime(2026, 12, 22, 14, 0, 0);
+        Assert.False(hold.Update(false, t));
+        Assert.True(hold.Update(true, t.AddSeconds(1)));
+        Assert.True(hold.Update(false, t.AddSeconds(2)));                  // just closed: wait
+        Assert.True(hold.Update(true, t.AddSeconds(4)));                   // it restarted
+        Assert.True(hold.Update(false, t.AddSeconds(5)));
+        Assert.True(hold.Update(false, t.AddSeconds(7), unsure: true));    // Alt+Tab: start counting again
+        Assert.True(hold.Update(false, t.AddSeconds(9)));
+        Assert.False(hold.Update(false, t.AddSeconds(12.5)));
+        Assert.False(hold.Update(false, t.AddSeconds(13), unsure: true));  // Alt+Tab on a normal desktop: nothing changes
+    }
+
+    [Fact]
+    public void ScreenCover_LooksNearEveryEdge()
+    {
+        var points = ScreenCover.Points(1920, 1080).ToList();
+        // Windows Settings in the middle doesn't hide the fullscreen window behind it.
+        Assert.Contains(points, p => p.X < 100 && p.Y < 100);
+        Assert.Contains(points, p => p.X > 1820 && p.Y > 980);
+        Assert.All(points, p => Assert.True(p.X is >= 0 and < 1920 && p.Y is >= 0 and < 1080));
+        Assert.True(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1088), 1920, 1080));
+        Assert.False(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1040), 1920, 1080));   // maximized: the taskbar shows
     }
 
     [Fact]

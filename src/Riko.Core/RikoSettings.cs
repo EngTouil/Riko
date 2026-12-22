@@ -41,6 +41,8 @@ public sealed class RikoSettings
     /// like it does for anti-cheat programs and known games.
     /// </summary>
     public string MyGames { get; set; } = "";
+    /// <summary>Extra safe: Riko closes completely when a game starts (instead of hiding).</summary>
+    public bool CloseForGames { get; set; }
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
 

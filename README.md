@@ -6,7 +6,7 @@ A tiny pixel-art cockatiel that lives on your Windows desktop. It sits on your w
 
 ## Install
 
-1. Download **RikoSetup-1.2.1.exe** from the [Releases](../../releases) page and run it.
+1. Download **RikoSetup-1.2.2.exe** from the [Releases](../../releases) page and run it.
 2. Windows may say **"Windows protected your PC"** because Riko is a new app that isn't code-signed yet. Click **More info**, then **Run anyway**.
 3. Riko installs just for you (no admin rights) and starts. Find it later in the Start menu.
 
@@ -40,12 +40,14 @@ Riko never connects to the internet and needs no permissions. It only reads wher
 
 While you play, Riko hides and does **nothing at all**: no cursor reading, no sound meter, no tricks, no moving anything. It goes quiet when:
 
-- anything runs fullscreen (games, videos, presentations)
-- an anti-cheat is running: **BattlEye** or **Easy Anti-Cheat** (they only run while their game runs, windowed games included)
-- a game it knows is running: **Rainbow Six Siege**, **Valorant**
+- anything runs fullscreen (games, videos, presentations), also while you Alt+Tab or open a small window over it
+- an anti-cheat is running: **BattlEye**, **Easy Anti-Cheat** or **Ubisoft Anti-Cheat** (they only run while their game runs, windowed games included)
+- a game it knows is running: **Rainbow Six Siege**, **Valorant**, Fortnite, Counter-Strike 2, Apex Legends, League of Legends and more
 - a game from your own list is running (Settings → Games)
 
-To spot a game, Riko only reads the *names* of running programs, the same list Task Manager shows. When the game closes, Riko flies back in and says hi.
+To spot a game, Riko only reads the *names* of running programs, the same list Task Manager shows. When the game closes, Riko waits a few seconds, then flies back in and says hi.
+
+Want to be extra safe? Settings → Games → **Close me when a game starts**: Riko quits completely instead of hiding. No program can promise what an anti-cheat will decide, so this is the safest choice.
 
 Things Riko **never** does, game or not:
 

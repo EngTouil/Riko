@@ -176,16 +176,22 @@
                 <StackPanel>
                     <TextBlock Text="I hide and do nothing while you play" Foreground="{StaticResource Ink}" />
                     <TextBlock TextWrapping="Wrap" Style="{StaticResource Hint}"
-                               Text="Fullscreen games, anything with BattlEye or Easy Anti-Cheat, Rainbow Six Siege and Valorant. I only look at the names of running programs, never inside them." />
+                               Text="Fullscreen games, anything with BattlEye, Easy Anti-Cheat or Ubisoft Anti-Cheat, and well-known games like Rainbow Six Siege, Valorant and Fortnite. I only look at the names of running programs, never inside them." />
                     <TextBlock Text="Your other games (program names, comma separated):" Style="{StaticResource Hint}" Margin="0,10,0,6" />
                     <Border CornerRadius="12" Background="{StaticResource Cream}" Height="38" Padding="12,0">
                         <Grid>
-                            <TextBlock x:Name="GamesPlaceholder" Text="e.g. cs2.exe, RocketLeague.exe" Foreground="{StaticResource Muted}"
+                            <TextBlock x:Name="GamesPlaceholder" Text="e.g. Minecraft.exe, eFootball.exe" Foreground="{StaticResource Muted}"
                                        VerticalAlignment="Center" IsHitTestVisible="False" />
                             <TextBox x:Name="GamesInput" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
                                      FontSize="13.5" Foreground="{StaticResource Ink}" MaxLength="2000" />
                         </Grid>
                     </Border>
+                    <CheckBox x:Name="CloseForGamesBox" Style="{StaticResource Toggle}" Margin="-14,6,-14,0">
+                        <StackPanel>
+                            <TextBlock Text="Extra safe: close me when a game starts" />
+                            <TextBlock Text="I quit completely instead of hiding. Open me again when you're done playing" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </CheckBox>
                     <TextBlock x:Name="GameStatus" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>

@@ -77,22 +77,55 @@ public static class DesktopSensors
         return cls is "Progman" or "WorkerW";
     }
 
-    /// <summary>True while a fullscreen app, game or presentation is in front.</summary>
-    public static bool IsFullscreenActive(IntPtr self)
+    // Alt+Tab and Task View: they cover the screen for a moment, whatever is behind them.
+    private static readonly HashSet<string> SwitcherClasses = new(StringComparer.Ordinal)
+    {
+        "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "TaskSwitcherWnd",
+    };
+
+    /// <summary>You're switching windows (Alt+Tab, Task View): no telling yet what will be in front.</summary>
+    public static bool IsSwitchingWindows()
+    {
+        IntPtr fg = GetForegroundWindow();
+        return fg == IntPtr.Zero || SwitcherClasses.Contains(ClassName(fg));
+    }
+
+    /// <summary>
+    /// True while a fullscreen app, game or presentation is on the screen, also when you're not in it right now:
+    /// a smaller window on top of it (Windows Settings, a chat, the Start menu) changes nothing.
+    /// </summary>
+    public static bool IsFullscreenOnScreen(IntPtr self)
     {
         if (SHQueryUserNotificationState(out int state) == 0 &&
             state is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE)
             return true;
 
         // Borderless fullscreen (videos, many games) doesn't always set the state above.
+        int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
         IntPtr fg = GetForegroundWindow();
-        if (fg == IntPtr.Zero || fg == self || IgnoredClasses.Contains(ClassName(fg)))
-            return false;
+        if (CoversScreen(fg, self, width, height)) return true;
+
+        IntPtr last = IntPtr.Zero;
+        foreach (PixelPoint p in ScreenCover.Points(width, height))
+        {
+            IntPtr hit = WindowFromPoint(new POINT { X = p.X, Y = p.Y });
+            IntPtr root = hit == IntPtr.Zero ? hit : GetAncestor(hit, GA_ROOT);
+            if (root == last) continue;      // the same window as the point before
+            last = root;
+            if (CoversScreen(root, self, width, height)) return true;
+        }
+        return false;
+    }
+
+    private static bool CoversScreen(IntPtr hWnd, IntPtr self, int width, int height)
+    {
+        if (hWnd == IntPtr.Zero || hWnd == self || OwnWindows.Contains(hWnd)) return false;
         // Any window that covers the whole screen counts, including a maximized app when the
         // taskbar auto-hides: Riko steps aside (and comes back quietly).
-        if (!GetWindowRect(fg, out var r)) return false;
-        return r.Left <= 0 && r.Top <= 0 &&
-               r.Right >= GetSystemMetrics(SM_CXSCREEN) && r.Bottom >= GetSystemMetrics(SM_CYSCREEN);
+        if (!GetWindowRect(hWnd, out var r) || !ScreenCover.Covers(new PixelRect(r.Left, r.Top, r.Right, r.Bottom), width, height)) return false;
+        // Not the wallpaper, and not a see-through layer some tools put over everything.
+        long ex = GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64();
+        return (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) == 0 && !IgnoredClasses.Contains(ClassName(hWnd));
     }
 
     /// <summary>

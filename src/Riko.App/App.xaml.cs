@@ -150,6 +150,13 @@ public partial class App : Application
     /// </summary>
     private void OnGameChanged()
     {
+        if (GameGuard.IsGameRunning && _settings.CloseForGames)
+        {
+            // Extra safe: not even in the list of running programs. Everything is saved on the way out.
+            if (_main is not null) _main.AllowClose = true;
+            Shutdown();
+            return;
+        }
         if (GameGuard.IsGameRunning)
         {
             if (_focus.Phase == FocusPhase.Off || _focus.IsPaused) return;

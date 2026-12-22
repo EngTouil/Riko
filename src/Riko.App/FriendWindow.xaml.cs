@@ -765,11 +765,13 @@ public partial class FriendWindow : Window
             _bubble?.FadeAway();
             _body.Stop();
             Hide();
+            WindowTools.StepBack(_hwnd);
         }
         else if (!_leader.IsHidden && _hiddenWithLeader && _leader.IsPerched)
         {
             _hiddenWithLeader = false;
             Show();
+            WindowTools.StayOnTop(_hwnd);
             _player.Resume();
             if (_leader.LastQuietWasGame)
             {
