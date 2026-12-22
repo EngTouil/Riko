@@ -49,6 +49,7 @@ public partial class BirdWindow
         sensor.Started += () =>
         {
             _petting = true;
+            Hush();
             _pettingSince = DateTime.UtcNow;
             Face(DesktopSensors.CursorPosition().X > _anchor.X);   // lean into your hand
             PlayRestingAnimation();
@@ -58,6 +59,7 @@ public partial class BirdWindow
             if (!_petting) return;
             _petting = false;
             Mood?.Petted(DateTime.Now);
+            PlayedWith();
             _attention.Noticed();
             if (_state == State.Perched) PlayRestingAnimation();
         };
@@ -68,7 +70,7 @@ public partial class BirdWindow
     /// <summary>Where Riko's body is, when it can be petted (perched, awake, not busy).</summary>
     private PixelRect? PettableBody()
     {
-        if (_state != State.Perched || _quiet || Asleep || _focusing || _trick is not null) return null;
+        if (_state != State.Perched || _quiet || Asleep || _focusing || _trick is not null || _body.IsSinging) return null;
         return BodyBox();
     }
 
@@ -106,6 +108,7 @@ public partial class BirdWindow
     {
         if (_quiet) return;
         PetSensor.Check();
+        MindTheBubble();
         // While annoyed or sulking, keep the back turned to the cursor.
         if (_state == State.Perched && (IsAnnoyed || IsSulking) && !_petting && !_player.IsPlayingOnce)
         {
@@ -119,23 +122,44 @@ public partial class BirdWindow
     {
         bool sulkingBefore = _attention.IsSulking;
         _attention.Update(TimeSpan.FromSeconds(1), idle);
-        if (_attention.IsSulking != sulkingBefore && _state == State.Perched) PlayRestingAnimation();
+        if (_attention.IsSulking != sulkingBefore && _state == State.Perched && !_player.IsPlayingOnce) PlayRestingAnimation();
 
         if (!_settings.Quotes) return;
         bool onDesktop = DesktopSensors.IsDesktopForeground();
-        if (onDesktop && !_wasOnDesktop && _rng.Next(2) == 0) SayQuote();   // about 1 time in 2
+        if (onDesktop && !_wasOnDesktop && _rng.Next(2) == 0) _quoteDueUntil = DateTime.UtcNow.AddSeconds(20);   // about 1 time in 2
+        if (!onDesktop) _quoteDueUntil = default;   // too late, you moved on
         _wasOnDesktop = onDesktop;
     }
 
     // ------------------------------------------------------------------ quotes
 
+    private DateTime _quoteDueUntil;     // a thought is waiting for a calm moment, until then
+
+    /// <summary>Just sitting there. In the middle of anything else (singing, dancing, flying, an act), Riko doesn't talk.</summary>
+    private bool CanTalk =>
+        _state == State.Perched && !_quiet && !Asleep && !_focusing && !_petting && !IsAnnoyed && !IsStaring &&
+        !_music.IsPlaying && !_player.IsPlayingOnce;
+
+    /// <summary>Says a waiting thought once Riko is calm; closes the bubble if something else started.</summary>
+    private void MindTheBubble()
+    {
+        if (!CanTalk) Hush();
+        else if (_bubble is null && DateTime.UtcNow < _quoteDueUntil) SayQuote();
+    }
+
+    /// <summary>Something is starting: the bubble goes away.</summary>
+    private void Hush()
+    {
+        _bubble?.FadeAway();
+        _talkingUntil = default;
+    }
+
     private void SayQuote()
     {
-        if (_state != State.Perched || _quiet || Asleep || _focusing) return;
+        _quoteDueUntil = default;
         _quotes ??= QuoteBag.Default(new Random());
         string quote = _quotes.Next();
         Say(quote, 6);
-        _body.TurnTo(_rng.Next(2) == 0);
         QuoteSaid?.Invoke(quote);
     }
 

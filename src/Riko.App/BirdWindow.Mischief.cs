@@ -65,7 +65,7 @@ public partial class BirdWindow
 
         if (!_settings.Playful) return false;
 
-        if (_mischiefPlanner.IsDue(MischiefKind.Stare, now, bored))
+        if (_mischiefPlanner.IsDue(MischiefKind.Stare, now, bored, Pace == Pace.Playful))
         {
             _mischiefPlanner.Done(MischiefKind.Stare, now);
             if (bored && _rng.Next(2) == 0)
@@ -78,14 +78,14 @@ public partial class BirdWindow
             RefreshMood();
             return true;
         }
-        if (_mischiefPlanner.IsDue(MischiefKind.Tap, now, bored))
+        if (_mischiefPlanner.IsDue(MischiefKind.Tap, now, bored, Pace == Pace.Playful))
         {
             _mischiefPlanner.Done(MischiefKind.Tap, now);
             Face(_rng.Next(2) == 0);
             _body.PlayOnce("tap");   // silent
             return true;
         }
-        if (_mischiefPlanner.IsDue(MischiefKind.Peekaboo, now, bored))
+        if (_mischiefPlanner.IsDue(MischiefKind.Peekaboo, now, bored, Pace == Pace.Playful))
         {
             _mischiefPlanner.Done(MischiefKind.Peekaboo, now);
             StartPeekaboo();
@@ -340,7 +340,7 @@ public partial class BirdWindow
     private bool TryWalk()
     {
         if (DateTime.UtcNow < _nextWalkAt || _player.IsPlayingOnce) return false;
-        _nextWalkAt = DateTime.UtcNow.AddSeconds(12 + _rng.NextDouble() * 18);   // every 12–30 s
+        _nextWalkAt = DateTime.UtcNow.AddSeconds((12 + _rng.NextDouble() * 18) * (Pace == Pace.Playful ? 1 : 2.5));   // every 12–30 s, or 30–75 s when left alone
 
         var (lo, hi) = PerchSpan();
         int distance = _rng.Next(8, 31) * _scale;
@@ -397,6 +397,7 @@ public partial class BirdWindow
 
     private void BeginTrick(Trick trick, PixelPoint flyTo)
     {
+        Hush();
         trick.Phase = TrickPhase.FlyIn;
         _trick = trick;
         _flight = null;

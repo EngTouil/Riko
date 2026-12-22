@@ -97,7 +97,9 @@ def turnclip():
     return f
 
 def draw(k):
-    k=dict(k); sh=k.pop('sh',0); m=k.pop('mirror',0); f=k.pop('fx',None); sp=k.pop('spin',0); pv=k.pop('pivot',(2,-19))
+    k=dict(k)
+    if k.get('head')=='front': k['head']='q'          # never stares straight at you: half-side at most
+    sh=k.pop('sh',0); m=k.pop('mirror',0); f=k.pop('fx',None); sp=k.pop('spin',0); pv=k.pop('pivot',(2,-19))
     im=flyer(**k) if k.pop('fly',0) else riko(**k)
     if BIRD=='friend': im=whiten(im)
     if sp: im=spin_all(im,sp,(CX+pv[0],GROUND+pv[1]))
@@ -221,7 +223,10 @@ def d_step():
 def d_spin():
     o=[dict(),dict(body='front',head='front'),dict(mirror=1),dict(body='back')]
     return [P(B,y=1,crest='flat')]*2+[P(B,**o[(i//2)%4],y=-1-(i%2),crest=('up','rest')[i%2],**({} if o[(i//2)%4] else {'wing':'loose'})) for i in range(16)]+[P(B,y=1,crest='low'),P(B,crest='dip')]
-def d_wave(): return [P(B,body='front',head='front',y=(0,0,-1,-1,0,1)[i%6],fw=(20,-10,-45,-70,-45,0)[i%6],crest='up' if i%6 in(2,3) else 'rest',eye=0 if 6<=i<12 else 1,feet=((8,(i//6%2)*(i%6 in(2,3))),(12,(1-i//6%2)*(i%6 in(2,3))))) for i in range(24)]
+def d_wave():
+    """Both wings up and down, seen from the side."""
+    return [P(B,y=(0,0,-1,-1,0,1)[i%6],head='up' if i%6 in(2,3) else 'L',wing='open',wa=(10,-25,-65,-95,-60,-10)[i%6],far=(0,-40,-80,-112,-75,-20)[i%6],crest='up' if i%6 in(2,3) else 'rest',eye=0 if 6<=i<12 else 1,tail=(8,0,-8,-8,0,8)[i%6],
+        feet=((8,(i//6%2)*(i%6 in(2,3))),(11,(1-i//6%2)*(i%6 in(2,3))))) for i in range(24)]
 def d_jump():
     f=[]
     for _ in range(2): f+=[P(B,y=2,crest='flat',tail=-20),P(B,y=2,crest='flat',tail=-20)]+[P(B,0,d,y=-2,crest='up' if d<0 else 'low',wing='open',wa=(-90,-60,-20,-20,-50,-80)[i],feet=((8,0),(11,0)),tail=-10) for i,d in enumerate((-5,-3,-1,1,3,5))]+[P(B,y=2,crest='flat',wing='loose',tail=-20),P(B,y=0,crest='dip')]
@@ -255,3 +260,35 @@ def tired():
         for h in (1,1,2,2,3,3,4,4,4): f.append(P(100,**T_,hy=h,head='down' if h>1 else 'L',eye=0,crest='flat'))
         f+=[P(60,y=0,hy=-1,crest='up',wing='loose',eye=1),P(80,y=0,crest='up',wing='loose')]+[P(80,**T_,hx=(1,-1)[i%2],eye=0,crest='dip') for i in range(4)]+[P(100,**T_,crest='low')]*4
     return f
+
+
+# ---- singing: drawn from the click sound itself, so beak and body move with the real notes
+def song_frames(ms=60):
+    """The song as (loudness 0..1, pitch in Hz) for every picture."""
+    import array,cmath,math,wave
+    from pathlib import Path
+    w=wave.open(str(Path(__file__).resolve().parents[2]/'assets'/'sounds'/'riko_click.wav')); r=w.getframerate()
+    a=array.array('h',w.readframes(w.getnframes()))[::w.getnchannels()]; n=r*ms//1000; out=[]
+    for i in range(0,len(a)-n+1,n):
+        x=a[i:i+n]; loud=math.sqrt(sum(v*v for v in x)/n); m=sum(x)/n
+        z=sum(1 for p,q in zip(x,x[1:]) if p-m<0<=q-m); out.append((loud,z*1000/ms))
+    top=max(l for l,_ in out); return [(l/top,p) for l,p in out],len(a)*1000//r
+def sing(show):
+    """show: with open wings and little steps; otherwise standing and swaying."""
+    song,total=song_frames(); on=[l>.16 for l,_ in song]; ps=sorted(p for (l,p),o in zip(song,on) if o); mid=ps[len(ps)//2]
+    f=[];side=1;age=0;quiet=0;note=0
+    for i,(l,p) in enumerate(song):
+        start=on[i] and (not on[i-1] if i else True)
+        if start: side=-side; note+=1
+        age=0 if start else age+1; quiet=0 if on[i] else quiet+1
+        if on[i]:
+            high=p>mid; k=dict(head='open',hy=-1 if high else 0,hx=0 if side<0 else 1,y=-1 if age<2 else 0,tilt=(8 if high else 4) if side>0 else -8,crest='up' if l>.45 or age<1 else 'rest',eye=0 if age>1 else 1,tail=-10 if age<2 else 4,wing='loose')
+            if show: k.update(wing='open' if l>.3 else 'small',wa=(-70 if high else -35) if age%2==0 else (-45 if high else -15),feet=((8,1 if side<0 and age<2 else 0),(11,1 if side>0 and age<2 else 0)))
+            elif l>.6: k.update(wing='small',wa=-14 if age%2 else -4)
+        elif not note:                              # you clicked: a deep breath before the first note
+            k=dict(y=1,crest='dip',wing='loose') if i<2 else dict(y=-1,hy=-1 if i>5 else 0,puff=1,crest='up',head='up' if i>5 else 'L',wing='loose',tail=-8)
+        else:                                       # between notes: a breath, a sway, ready for the next one
+            k=dict(y=1 if quiet<3 else (0,-1)[quiet//6%2],hy=0,crest='dip' if quiet<3 else 'rest',tilt=(3,0,-3,0)[quiet//3%4] if quiet>2 else 0,eye=0 if quiet in(9,10) else 1,wing='loose' if quiet<3 else 'fold',tail=(0,8)[quiet//4%2])
+        f.append(P(60,**k))
+    f=[P(100,**f[0][0])]+f[1:-6]+[P(60,puff=1,y=-1,crest='up',eye=0,head='up')]*5       # proud of itself
+    left=total-sum(ms for _,ms,_,_ in f); assert left>0; return f+[P(left,crest='dip')]

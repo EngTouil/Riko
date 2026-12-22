@@ -9,7 +9,7 @@ public class BirdMotionTests
     [InlineData(60, 0, Look.Level)]
     [InlineData(60, -60, Look.Up)]
     [InlineData(40, 60, Look.Down)]
-    [InlineData(0, -40, Look.Front)]
+    [InlineData(0, -40, Look.Quarter)]
     [InlineData(-60, 0, Look.Back)]
     [InlineData(400, 0, Look.Level)]
     [InlineData(-400, 0, Look.Level)]
@@ -90,9 +90,28 @@ public class BirdMotionTests
     }
 
     [Fact]
+    public void Playing_MakesABirdPlayful_ForAFewMinutes()
+    {
+        var now = new DateTime(2026, 12, 22, 12, 0, 0);
+        var play = new Playfulness();
+        Assert.Equal(Pace.Normal, play.PaceAt(now, lively: true));
+        play.PlayedWith(now);
+        Assert.Equal(Pace.Playful, play.PaceAt(now.AddMinutes(2), true));
+        Assert.Equal(Pace.Calm, play.PaceAt(now.AddMinutes(2), false));      // switched off: always calm
+        Assert.Equal(Pace.Normal, play.PaceAt(now.AddMinutes(4), true));
+    }
+
+    [Fact]
+    public void Singing_LastsAsLongAsTheSong()
+    {
+        foreach (string name in new[] { "sing", "sing_show", "sing_night", "sing_show_night" })
+            Assert.InRange(Birds().Animations[name].Ms!.Sum(), 6900, 7050);   // riko_click.wav is 6.97 s
+    }
+
+    [Fact]
     public void IdleActs_LivelyDoesMoreThanCalm_AndNeverRepeatsABigOne()
     {
-        int Count(bool lively)
+        int Count(Pace pace)
         {
             var now = new DateTime(2026, 12, 22, 10, 0, 0);
             var acts = new IdleActs(new Random(5), now);
@@ -100,16 +119,17 @@ public class BirdMotionTests
             string last = "";
             for (int s = 0; s < 3600; s++)
             {
-                string? act = acts.Next(now.AddSeconds(s), lively, bored: false);
-                if (act is null || act.StartsWith("blink") || act is "glance_up" or "look_at_you" or "head_tilt") continue;
+                string? act = acts.Next(now.AddSeconds(s), pace, bored: false);
+                if (act is null || act.StartsWith("blink") || act is "glance_up" or "head_tilt") continue;
                 Assert.NotEqual(last, act);
                 last = act;
                 big++;
             }
             return big;
         }
-        Assert.InRange(Count(true), 100, 260);
-        Assert.InRange(Count(false), 15, 45);
+        Assert.InRange(Count(Pace.Playful), 120, 260);
+        Assert.InRange(Count(Pace.Normal), 40, 80);
+        Assert.InRange(Count(Pace.Calm), 15, 40);
     }
 
     // ---- the real sprite file
@@ -131,7 +151,7 @@ public class BirdMotionTests
             for (int step = 0; step <= 2 * HeldPose.Middle; step++) names.Add($"held_{mode}{step}");
         var acts = new IdleActs(new Random(1), DateTime.MinValue);
         for (int i = 0; i < 4000; i++)
-            if (acts.Next(DateTime.MinValue.AddSeconds(i * 5), true, bored: false) is { } a) names.Add(a);
+            if (acts.Next(DateTime.MinValue.AddSeconds(i * 5), Pace.Playful, bored: false) is { } a) names.Add(a);
         foreach (string n in names.Distinct())
         foreach (string full in new[] { n, n + "_night", "friend_" + n, "friend_" + n + "_night" })
             Assert.True(all.ContainsKey(full), full);

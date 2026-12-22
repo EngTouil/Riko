@@ -25,11 +25,12 @@ public sealed class MischiefPlanner
     /// <summary>12 to 25 minutes between two of the same trick: a few times an hour.</summary>
     private TimeSpan Gap() => TimeSpan.FromMinutes(_rng.Next(12, 26));
 
-    /// <summary>Is it time for this trick?</summary>
-    public bool IsDue(MischiefKind kind, DateTime now, bool bored)
+    /// <summary>Is it time for this trick? <paramref name="playful"/>: you played with Riko a moment ago.</summary>
+    public bool IsDue(MischiefKind kind, DateTime now, bool bored, bool playful = true)
     {
         DateTime due = _next[kind];
         if (bored && kind == MischiefKind.Stare) due = _since[kind] + (due - _since[kind]) / 3;
+        if (!playful) due += due - _since[kind];      // left alone: half as often
         return now >= due;
     }
 

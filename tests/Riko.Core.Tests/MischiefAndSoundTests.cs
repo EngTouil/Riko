@@ -57,6 +57,8 @@ public class MischiefTests
         var plan = new MischiefPlanner(new Random(2), T0);
         Assert.False(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(5), false));
         Assert.True(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(26), false));
+        Assert.False(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(23), false, playful: false));   // left alone: half as often
+        Assert.True(plan.IsDue(MischiefKind.Peekaboo, T0.AddMinutes(51), false, playful: false));
     }
 
     [Fact]

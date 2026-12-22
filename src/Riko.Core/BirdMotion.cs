@@ -1,7 +1,24 @@
 namespace Riko.Core;
 
+/// <summary>How busy a bird is: calm (the Lively switch is off), normal, or playful because you just played with it.</summary>
+public enum Pace { Calm, Normal, Playful }
+
+/// <summary>
+/// A bird left alone is quiet. Click it, carry it or pet it, and it's in the mood to play for a few minutes.
+/// </summary>
+public sealed class Playfulness
+{
+    public static readonly TimeSpan Lasts = TimeSpan.FromMinutes(3);
+    private DateTime _until;
+
+    public void PlayedWith(DateTime now) => _until = now + Lasts;
+
+    public Pace PaceAt(DateTime now, bool lively) =>
+        !lively ? Pace.Calm : now < _until ? Pace.Playful : Pace.Normal;
+}
+
 /// <summary>Where a sitting bird's head points. The order is the way the head travels around.</summary>
-public enum Look { Level, Quarter, Front, QuarterBack, Back, Up, Down }
+public enum Look { Level, Quarter, QuarterBack, Back, Up, Down }
 
 /// <summary>The head follows your cursor, one small step at a time. Distances are in sprite pixels.</summary>
 public static class HeadLook
@@ -16,8 +33,7 @@ public static class HeadLook
     {
         if (Math.Abs(ahead) > RangeX || Math.Abs(below) > RangeY) return Look.Level;   // too far away to care
         if (ahead < -16) return Look.Back;
-        if (ahead < -8) return Look.QuarterBack;
-        if (ahead < 6) return Look.Front;
+        if (ahead < -2) return Look.QuarterBack;
         if (ahead < 13) return Look.Quarter;
         if (below < -0.5 * ahead) return Look.Up;
         if (below > 0.7 * ahead) return Look.Down;
@@ -39,7 +55,6 @@ public static class HeadLook
         Look.Up => "idle_up",
         Look.Down => "idle_down",
         Look.Quarter => "idle_q",
-        Look.Front => "idle_front",
         Look.QuarterBack => "idle_qb",
         Look.Back => "idle_back",
         _ => "idle",
@@ -170,13 +185,14 @@ public sealed class HeldPose
 /// </summary>
 public sealed class IdleActs
 {
-    private static readonly string[] Tiny = { "blink", "blink", "blink", "blink2", "glance_up", "look_at_you", "head_tilt" };
+    private static readonly string[] Tiny = { "blink", "blink", "blink", "blink2", "glance_up", "head_tilt" };
     private static readonly string[] Big = { "preen_self", "shake", "scratch", "stretch", "yawn", "peck" };
-    private static readonly string[] Bored = { "bored_pebble", "bored_tail", "bored_stare" };
+    private static readonly string[] Bored = { "bored_pebble", "bored_tail" };
 
     private readonly Random _rng;
     private DateTime _nextTiny, _nextBig;
     private string _lastBig = "";
+    private Pace _lastPace = Pace.Normal;
 
     public IdleActs(Random rng, DateTime now)
     {
@@ -186,11 +202,19 @@ public sealed class IdleActs
     }
 
     /// <summary>The act to do now, or null. <paramref name="extra"/>: this bird's own acts.</summary>
-    public string? Next(DateTime now, bool lively, bool bored, params string[] extra)
+    public string? Next(DateTime now, Pace pace, bool bored, params string[] extra)
     {
+        if (pace > _lastPace)
+        {
+            // You just played with it: don't make you wait for the first act.
+            DateTime soon = now.AddSeconds(Between(4, 10));
+            if (_nextBig > soon) _nextBig = soon;
+        }
+        _lastPace = pace;
+
         if (now >= _nextBig)
         {
-            _nextBig = now.AddSeconds(lively ? Between(14, 36) : Between(90, 200));
+            _nextBig = now.AddSeconds(pace switch { Pace.Playful => Between(12, 30), Pace.Normal => Between(40, 90), _ => Between(100, 200) });
             _nextTiny = now.AddSeconds(4 + Between(0, 3));
             var pool = new List<string>(Big);
             pool.AddRange(extra);
@@ -204,7 +228,7 @@ public sealed class IdleActs
         }
         if (now >= _nextTiny)
         {
-            _nextTiny = now.AddSeconds(lively ? Between(2, 6) : Between(4, 11));
+            _nextTiny = now.AddSeconds(pace switch { Pace.Playful => Between(2, 6), Pace.Normal => Between(4, 9), _ => Between(5, 12) });
             return Tiny[_rng.Next(Tiny.Length)];
         }
         return null;

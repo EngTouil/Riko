@@ -289,6 +289,7 @@ public partial class FriendWindow : Window
     private void StartFlight(PerchTarget target, bool beside)
     {
         bool fromPerch = _state is State.Perched or State.Walking;
+        _bubble?.FadeAway();
         bool wasFlying = _state == State.Flying && _flight is not null;
         _freeFlight = null;
         _chase = null;
@@ -498,6 +499,7 @@ public partial class FriendWindow : Window
         _beside = false;
         _body.StartHeld();
         _friend.Mood.Played();
+            _leader.PlayedWith();
     }
 
     private void Release()
@@ -512,6 +514,7 @@ public partial class FriendWindow : Window
             _motionTimer.Stop();
             MoveTo(_anchor);
             _friend.Mood.Played();
+            _leader.PlayedWith();
             RikoSounds.Play(RikoSound.HappyTrill, RikoSounds.FriendPitch);
             if (_asleep) PlayOnce("startled");
             else _body.ReactToClick();
@@ -622,6 +625,10 @@ public partial class FriendWindow : Window
         return new PixelRect(_anchor.X - 8 * _scale, _anchor.Y - 20 * _scale, _anchor.X + 8 * _scale, _anchor.Y);
     }
 
+    /// <summary>Just sitting there: no talking in the middle of an act, a dance or a flight.</summary>
+    private bool CanTalk => _state == State.Perched && !_hiddenWithLeader && !_napping && !_worried && !_petting &&
+                            !_leader.IsAsleep && !_leader.IsDancing && !_player.IsPlayingOnce && DateTime.UtcNow >= _celebrateUntil;
+
     /// <summary>Now and then, after Riko shares a thought, the friend chimes in.</summary>
     private void OnLeaderQuote(string quote)
     {
@@ -631,7 +638,7 @@ public partial class FriendWindow : Window
         later.Tick += (_, _) =>
         {
             later.Stop();
-            if (_state != State.Perched || _hiddenWithLeader) return;
+            if (!CanTalk) return;                    // busy with something: the moment has passed
             Face(_leader.Anchor.X > _anchor.X);
             _bubble?.FadeAway();
             var bubble = new SpeechBubble(reply, new PixelPoint(_anchor.X, _anchor.Y - 27 * _scale), 2.5, small: true);
@@ -671,6 +678,7 @@ public partial class FriendWindow : Window
     {
         _ticks++;
         if (SyncHidden()) return;
+        if (_bubble is not null && !CanTalk) _bubble.FadeAway();
         if (_ticks % 4 == 0)
         {
             UpdateMood();
@@ -712,7 +720,7 @@ public partial class FriendWindow : Window
         // Little acts. Shy ones hide behind a wing; clingy ones ask for attention or cuddle up to Riko.
         string own = _friend.Personality == Personality.Shy ? "shy_hide" : _rng.Next(2) == 0 ? "beg" : "cuddle";
         if (own == "cuddle" && (!_beside || _body.FacingRight != _leader.Anchor.X > _anchor.X)) own = "beg";
-        _body.TryIdleAct(_leader.IsLively, _friend.Mood.IsBored, own, own);
+        if (_bubble is null) _body.TryIdleAct(_leader.Pace, _friend.Mood.IsBored, own, own);
     }
 
     /// <summary>Its own dance, with its own moves (not a copy of Riko's).</summary>
@@ -917,7 +925,7 @@ public partial class FriendWindow : Window
     private bool TryMoment()
     {
         if (!_beside || DateTime.UtcNow < _nextMomentAt) return false;
-        _nextMomentAt = DateTime.UtcNow + _timing.NextMoment();
+        _nextMomentAt = DateTime.UtcNow + _timing.NextMoment() * (_leader.Pace == Pace.Playful ? 1 : 1.7);
         if (!_leader.IsFree) return false;
 
         FlockMoment moment = _timing.PickMoment();
@@ -936,7 +944,7 @@ public partial class FriendWindow : Window
     private bool TryChase()
     {
         if (!_beside || DateTime.UtcNow < _nextChaseAt) return false;
-        _nextChaseAt = DateTime.UtcNow + _timing.NextChase();
+        _nextChaseAt = DateTime.UtcNow + _timing.NextChase() * (_leader.Pace == Pace.Playful ? 1 : 1.7);
         if (!_leader.IsFree) return false;
 
         PixelRect work = DesktopSensors.WorkArea();

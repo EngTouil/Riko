@@ -32,12 +32,14 @@ public static class RikoSounds
     /// <summary>Plays a sound if Riko is allowed to make noise right now.</summary>
     public static void Play(RikoSound sound, double pitch = 1.0, bool evenWhenFocusing = false)
     {
+        if (DateTime.UtcNow < _songUntil) return;      // one voice at a time: don't talk over the song
         bool focusing = !evenWhenFocusing && IsFocusing();
         if (!SoundRules.MayPlay(_settings, focusing, DesktopSensors.IsQuietTime())) return;
         PlayNow(sound, pitch);
     }
 
     private static byte[]? _clickWav;
+    private static DateTime _songUntil;
 
     /// <summary>
     /// Your sound when you click Riko. It plays whenever you click (you asked for it), even if the
@@ -50,11 +52,22 @@ public static class RikoSounds
         {
             _clickWav ??= LoadResource("pack://application:,,,/Assets/riko_click.wav");
             PlayBytes(_clickWav, TimeSpan.FromSeconds(7.2));
+            _songUntil = DateTime.UtcNow.AddSeconds(7);
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or TimeoutException)
         {
             // No sound device: stay quiet.
         }
+    }
+
+    public static bool HasSong => _settings.ClickSound;
+
+    /// <summary>Riko stopped singing halfway.</summary>
+    public static void StopSong()
+    {
+        _player?.Stop();
+        _songUntil = default;
+        PlayingUntil = DateTime.UtcNow.AddMilliseconds(400);
     }
 
     private static byte[] LoadResource(string uri)

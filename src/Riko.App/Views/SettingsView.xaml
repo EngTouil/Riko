@@ -43,7 +43,7 @@
                     <CheckBox x:Name="LivelyBox" Style="{StaticResource Toggle}">
                         <StackPanel>
                             <TextBlock Text="Lively" />
-                            <TextBlock Text="I preen, stretch, yawn and play often. Off: I stay calm, only now and then" Style="{StaticResource Hint}" />
+                            <TextBlock Text="Play with me and I get playful for a few minutes. Off: I always stay calm" Style="{StaticResource Hint}" />
                         </StackPanel>
                     </CheckBox>
                     <Rectangle Style="{StaticResource Divider}" />

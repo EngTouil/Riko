@@ -2,6 +2,12 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.2.1: Quieter, and singing
+- Click Riko and it really sings: beak and body follow every note of the song, and the song stops if you pick it up
+- Calmer when left alone; click, carry or pet a bird and it gets playful for a few minutes
+- Speech bubbles only show when a bird is just sitting, never while it sings, dances, flies or does something; if it is busy, the thought waits a moment
+- Birds never stare straight at you anymore, only from the side or half-side
+
 ## 1.2.0: Alive
 - Every animation is redrawn: over a hundred moves, for day and night (nightcap on), with their own timing instead of one fixed speed
 - Riko's head follows your cursor in small steps; if you stay behind it, it turns around

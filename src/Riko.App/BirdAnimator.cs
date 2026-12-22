@@ -59,6 +59,7 @@ public sealed class BirdAnimator
     public void Play(string fullName, Action? then = null)
     {
         if (then is null && !_player.IsPlayingOnce && _player.CurrentName == fullName) return;   // already doing it
+        if (IsSinging) RikoSounds.StopSong();      // something came up: no song without the singer
         FinishTurn();
         _player.Play(fullName, then, keepPlace: SameLoop(fullName, "idle") || SameLoop(fullName, "held"));
         _layout();
@@ -258,16 +259,21 @@ public sealed class BirdAnimator
     }
 
     /// <summary>Now and then, a little act (a blink, preening, a yawn...). True if one started.</summary>
-    public bool TryIdleAct(bool lively, bool bored, params string[] extra)
+    public bool TryIdleAct(Pace pace, bool bored, params string[] extra)
     {
         if (!IsIdle || _look != Look.Level) return false;
-        if (_acts.Next(DateTime.UtcNow, lively, bored, extra) is not { } act || !_player.Has(_name(act))) return false;
+        if (_acts.Next(DateTime.UtcNow, pace, bored, extra) is not { } act || !_player.Has(_name(act))) return false;
         PlayOnce(act);
         return true;
     }
 
     private static readonly string[] Clicks = { "giggle", "click_spin", "click_puff", "click_bow" };
     private int _lastClick = -1;
+
+    public bool IsSinging => _player.IsPlayingOnce && _player.CurrentName?.StartsWith("sing") == true;
+
+    /// <summary>Sings the click song: every note has its own picture. Start the sound right after this.</summary>
+    public void Sing() => PlayOnce(_rng.Next(2) == 0 ? "sing" : "sing_show");
 
     /// <summary>You clicked the bird: a different reaction each time.</summary>
     public void ReactToClick()

@@ -9,7 +9,7 @@ public sealed class RikoSettings
     public bool FirstRunDone { get; set; }
     /// <summary>Short flights every few minutes and looking at the cursor.</summary>
     public bool Wandering { get; set; } = true;
-    /// <summary>Lively: little acts (preening, stretching, pecking) often. Off = calm: only now and then.</summary>
+    /// <summary>Lively: playful for a few minutes after you play with it. Off = always calm.</summary>
     public bool Lively { get; set; } = true;
     /// <summary>Falls asleep when the user is away from the PC.</summary>
     public bool IdleSleep { get; set; } = true;

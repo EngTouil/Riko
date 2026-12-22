@@ -24,6 +24,7 @@ public sealed class SpritePlayer
     private Clip? _current;
     private int _run;
     private readonly System.Diagnostics.Stopwatch _shown = new();   // how long the current picture has been up
+    private int _late;             // milliseconds the pictures are behind; the next ones catch up, so singing stays on the music
     private Action? _onFinished;   // set for animations that play once instead of looping
 
     public string? CurrentName { get; private set; }
@@ -64,6 +65,7 @@ public sealed class SpritePlayer
         _current = clip;
         _onFinished = onFinished;
         _run = start;
+        _late = 0;
         ShowRun();
     }
 
@@ -95,6 +97,7 @@ public sealed class SpritePlayer
     private void Advance()
     {
         if (_current is null) return;
+        _late = Math.Clamp(_late + (int)_shown.ElapsedMilliseconds - _current.Runs[_run].Ms, 0, 500);
         if (_onFinished is not null && _run == _current.Runs.Count - 1)
         {
             Action done = _onFinished;
@@ -117,7 +120,7 @@ public sealed class SpritePlayer
         _timer.Stop();
         if (clip.Runs.Count > 1 || _onFinished is not null)
         {
-            _timer.Interval = TimeSpan.FromMilliseconds(run.Ms);
+            _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, run.Ms - _late));
             _timer.Start();
         }
     }

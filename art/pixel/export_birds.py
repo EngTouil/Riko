@@ -15,14 +15,13 @@ def clips():
     A={}
     # ---- sitting: one breathing loop per direction Riko can look
     A['idle']=loop(); A['idle_up']=loop(head='up'); A['idle_down']=loop(head='down')
-    A['idle_q']=loop(head='q'); A['idle_front']=loop(head='front')
+    A['idle_q']=loop(head='q')
     A['idle_qb']=loop(head='q',flip_head=True); A['idle_back']=loop(head='L',flip_head=True)
     # ---- tiny acts
     B=lambda e:P(70,eye=e)
     A['blink']=[B(.5),B(0),B(.5),P(80)]
     A['blink2']=[B(.5),B(0),B(.5),P(120),B(.5),B(0),B(.5),P(80)]
     A['glance_up']=[P(80,head='up',crest='dip')]+[P(80,head='up',crest='up')]*3+[P(80,head='up')]*8+[P(80,head='up',eye=0)]*2+[P(80,head='up')]*4+[P(80,crest='dip'),P(80)]
-    A['look_at_you']=[P(80,head='q',crest='dip')]+[P(80,head='q')]*9+[P(80,head='q',eye=0)]+[P(80,head='q')]*6+[P(80,crest='dip'),P(80)]
     A['head_tilt']=[P(80,hx=-1,hy=1,crest='dip')]+[P(80,hx=-1,hy=1,crest='up')]*8+[P(80,crest='dip'),P(80)]
     # ---- bigger acts
     full=idle(); i0=next(i for i,(k,*_) in enumerate(full) if k.get('head')=='front'); i1=next(i for i in range(i0+5,len(full)) if full[i][0].get('head')=='front')
@@ -82,8 +81,8 @@ def clips():
     A['dance']=[(k,80,a,b) for k,_,a,b in d_bob()]; A['dance_fast']=[(k,55,a,b) for k,_,a,b in d_bob()]
     A['dance_step']=d_step(); A['dance_spin']=d_spin(); A['dance_wave']=d_wave(); A['dance_sway']=d_sway(); A['dance_jump']=d_jump()
     # ---- reactions
-    A['giggle']=c_giggle(); A['click_spin']=c_spin(); A['click_puff']=c_puff(); A['click_bow']=c_bow()
-    bo=bored(); q0=next(i for i,(k,*_) in enumerate(bo) if k.get('head')=='q' and k.get('flip_head')); A['bored_pebble']=bo[6:q0-2]; A['bored_tail']=bo[q0:-9]; A['bored_stare']=[P(80,head='q',y=1,crest='dip')]*4+[P(80,head='q',y=1,crest='low',eye=.5)]*10+[P(80,head='q',y=-1,hy=-1,crest='rest',eye=0)]*3+[P(80,head='q',y=1,hy=1,crest='low',eye=0)]*5+[P(80,crest='dip'),P(80)]
+    A['giggle']=c_giggle(); A['click_spin']=c_spin(); A['click_puff']=c_puff(); A['click_bow']=c_bow(); A['sing']=sing(False); A['sing_show']=sing(True)
+    bo=bored(); q0=next(i for i,(k,*_) in enumerate(bo) if k.get('head')=='q' and k.get('flip_head')); A['bored_pebble']=bo[6:q0-2]; A['bored_tail']=bo[q0:-9]
     A['tired']=tired()
     A['droopy']=[P(90,y=1,hy=1+(i//12%2),eye=0,crest='flat',wing='loose',tail=-6) for i in range(24)]*2+[P(90,y=1,hy=1,eye=.5,crest='low',wing='loose',tail=-6)]*3+[P(90,y=1,hy=1,crest='low',wing='loose',tail=-6)]*5
     A['huff']=[P(90,puff=1,crest='flat',eye=.5,y=(i//6%2),wing='loose',fx=[('bang',CX+6,HY+3)] if i<8 else None,tail=(8,-6)[i//3%2]) for i in range(24)]
@@ -106,8 +105,8 @@ def clips():
     A['cuddle']=[lean(4,crest='dip'),lean(8,crest='dip',eye=.5)]+[lean(14,hx=-1,eye=0,crest='low',puff=1,hy=(i//6%2),fx=[('heart',CX-10+(i//4%2),HY+6-(i-12)//3)] if 12<=i<28 else None) for i in range(36)]+[lean(8,eye=.5,crest='dip',puff=1),P(80,crest='rest')]
     return A
 FRIEND_ONLY={'shy_hide','beg','cuddle'}
-RIKO_ONLY={'carry','focus','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','bored_stare'}
-CALM={'idle','idle_up','idle_down','idle_q','idle_front','idle_qb','idle_back','sleep','walk','cruise','glide'}
+RIKO_ONLY={'carry','focus','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','sing','sing_show'}
+CALM={'idle','idle_up','idle_down','idle_q','idle_qb','idle_back','sleep','walk','cruise','glide'}
 ANCHOR_X={'carry':CX+6}
 
 def render(bird,night):
