@@ -65,9 +65,21 @@ public partial class MainWindow : Window
             TaskCompleted?.Invoke();
         };
         SettingsPage.FirstMet = mood.FirstMet;
-        Theme.Changed += () => { if (_page == MainPage.Todo) TodoPage.Render(); };
+        void SoftPlants() => PlantLeft.Opacity = PlantRight.Opacity = Theme.IsDark ? 0.8 : 1;
+        SoftPlants();
+        Theme.Changed += () =>
+        {
+            SoftPlants();
+            if (_page == MainPage.Todo) TodoPage.Render();
+        };
         TodoPage.Attach(todo, saveTodo);
         TodoPage.TaskCompleted += () => TaskCompleted?.Invoke();
+        TodoPage.RikoCalled += () => _bird()?.DanceForYou();
+        TodoPage.FocusRequested += item =>
+        {
+            FocusPage.Choose(item);
+            FocusTab.IsChecked = true;
+        };
         SlidingTabs.Attach(TabPill, TabPanel);
         ShowPage(MainPage.Home);
 

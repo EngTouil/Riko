@@ -140,12 +140,36 @@ def swing():
 def mirror():
     im,d=new(13,27); d.ellipse((0,0,12,20),fill=h('B98A4B')); d.ellipse((1,1,11,19),fill=h('E3BB6C')); d.ellipse((2,2,10,18),fill=h('CFE6F0'))
     d.line((4,8,7,5),fill=h('FFFFFF')); d.line((4,11,9,6),fill=h('EFF8FC')); d.rectangle((5,20,7,24),fill=h('B98A4B')); d.rectangle((2,24,10,26),fill=h('A5783E')); save(im,'mirror')
+def shade(name,scene,glass,lamp,reach,floor):
+    """The light in a room (see RoomLight). open: where the dark lies, all but the glass of the window.
+    glass: the rest, for things in front of the glass. lit: how dark it stays with the lamp on, far away from it. moon: moonlight around the window and on the floor."""
+    w,hh=scene.size; gx,gy,gw,gh=glass; cx,cy=gx+gw/2,gy+gh/2
+    op,glass_,lit,moon=(Image.new('RGBA',(w,hh)) for _ in range(4)); a,g,b,m=op.load(),glass_.load(),lit.load(),moon.load(); s=scene.load()
+    for y in range(hh):
+        for x in range(w):
+            hole=s[x,y][3]==0
+            a[x,y]=(255,255,255,70 if hole else 255); g[x,y]=(255,255,255,185 if hole else 0)
+            r=min(1,(((x-lamp[0])/reach)**2+((y-lamp[1])/(reach*.8))**2)**.5)
+            b[x,y]=(255,255,255,8+int(r*20)*8)
+            if hole: continue
+            r=(((x-cx)/(gw*.95))**2+((y-cy)/(gh*1.05))**2)**.5
+            k=int(max(0,1-r)*8)*7
+            if floor and floor<=y<hh-1:                    # the window falls on the floor, slanted, with its bars
+                u=(x-(gx+6+(y-floor)*1.6))/(gw+6); v=(y-floor)/(hh-1-floor)
+                if 0<=u<1 and abs(u-.5)>.03 and abs(v-.45)>.05: k=max(k,44)
+            if k: m[x,y]=(158,184,240,k)
+    save(op,name+'_open'); save(glass_,name+'_glass'); save(lit,name+'_lit'); save(moon,name+'_moon')
+
+def shades():
+    shade('room',Image.open(OUT/'room.png'),(GX,GY,GW,GH),(148,24),105,FLOOR+1)
+    shade('desk',Image.open(OUT.parent/'garden'/'desk.png'),(28,4,40,27),(18,45),78,0)
+
 def glow():
     im=Image.new('RGBA',(84,70)); p=im.load()
     for y in range(70):
         for x in range(84):
             r=(((x-42)/40)**2+((y-22)/44)**2)**.5
-            if r<1: p[x,y]=(255,214,120,int(70*(1-r)//10*10+6))
+            if r<1: p[x,y]=(255,214,120,int(115*(1-r)//10*10+6))
     save(im,'glow')
 
 # ---------------- outside
@@ -172,6 +196,11 @@ def sky():
         if n=='winter': d.line((31,14,31,20),fill=h('7A5236')); d.line((29,14,31,16),fill=h('7A5236')); d.line((33,13,31,16),fill=h('7A5236'))
         else: d.ellipse((28,11,34,17),fill=h({'spring':'F2A8BF','summer':'5E9A4C','autumn':'D8763E'}[n]))
         save(im,'hills_'+n)
+        p=im.load()                         # the same hills under the moon
+        for y in range(GH):
+            for x in range(GW):
+                r,g,b,a=p[x,y]; p[x,y]=(int(r*.27+6),int(g*.30+8),int(b*.36+18),a)
+        save(im,'hills_'+n+'_night')
     im,d=new(9,9); d.ellipse((0,0,8,8),fill=h('FFE08A')); d.ellipse((1,1,7,7),fill=h('FFD25C')); save(im,'sun')
     im,d=new(8,8); d.ellipse((0,0,7,7),fill=h('F4F0D8')); d.ellipse((3,-1,9,6),fill=(0,0,0,0)); save(im,'moon')
     for n,c,e in (('cloud','FFFFFF','E3EDF4'),('cloud_dark','8794A1','74808D')):
@@ -210,7 +239,7 @@ oogpp........
 ..ggwwwggGG..
 ...gggggGGGG.
 ....rr.......''',P),'pigeon_sit')
-for f in (room,perch,plant,lamp,bowl,cushion,swing,mirror,glow,sky): f()
+for f in (room,perch,plant,lamp,bowl,cushion,swing,mirror,glow,shades,sky): f()
 if __name__=='__main__':
     # a look at the whole thing
     import sys

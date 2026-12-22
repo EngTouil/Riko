@@ -83,3 +83,30 @@ public class HomeLifeTests
         Assert.True(started);
     }
 }
+
+public class LightsOutTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 22, 22, 0, 0);
+
+    [Fact]
+    public void GetsSleepyThenSleepsAndLightWakesHim()
+    {
+        var l = new LightsOut();
+        Assert.Equal(Drowsiness.Awake, l.Update(true, T0));
+        Assert.Equal(Drowsiness.Sleepy, l.Update(true, T0.AddSeconds(10)));
+        Assert.Equal(Drowsiness.Asleep, l.Update(true, T0.AddSeconds(30)));
+        Assert.Equal(Drowsiness.Awake, l.Update(false, T0.AddSeconds(31)));
+        Assert.Equal(Drowsiness.Awake, l.Update(true, T0.AddSeconds(32)));       // starts from zero
+    }
+
+    [Fact]
+    public void AClickKeepsHimUpForAnother30Seconds()
+    {
+        var l = new LightsOut();
+        l.Disturb(T0);                                                           // light on: nothing to disturb
+        l.Update(true, T0);
+        l.Disturb(T0.AddSeconds(40));
+        Assert.Equal(Drowsiness.Awake, l.Update(true, T0.AddSeconds(41)));
+        Assert.Equal(Drowsiness.Asleep, l.Update(true, T0.AddSeconds(70)));
+    }
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -135,7 +136,8 @@ public sealed class OutsideView : Canvas
             SkyTime.Night => "sky_night",
             _ => "sky_day",
         });
-        Pixels.Show(_hills, "hills_" + Outside.SeasonOf(now).ToString().ToLowerInvariant());
+        Pixels.Show(_hills, "hills_" + Outside.SeasonOf(now).ToString().ToLowerInvariant() + (night ? "_night" : ""));
+        _falling.Opacity = night ? 0.45 : 1;
         Pixels.Show(_sun, night ? "moon" : "sun");
         Pixels.Place(_sun, 28, Time switch { SkyTime.Dawn => 11, SkyTime.Sunset => 12, _ => 2 });
         _sun.Visibility = IsGray ? Visibility.Collapsed : Visibility.Visible;
@@ -159,13 +161,67 @@ public sealed class OutsideView : Canvas
         if (Weather == Weather.Rain) Pixels.Show(_falling, $"rain{_frame % 4}");
         else if (Weather == Weather.Snow && _frame % 2 == 0) Pixels.Show(_falling, $"snow{_frame / 2 % 8}");
     }
+}
 
-    /// <summary>How dark it is in a room with this window (0 to 1), and the color of that darkness.</summary>
-    public (Color Color, double Darkness) Shade(bool lampOn)
+/// <summary>
+/// The light in a room. At night it is dark, with a little moonlight from the window; a lamp makes everything
+/// around it bright again. By day you hardly see a difference. Only the glass of the window stays clear, and
+/// whatever stands in front of the glass gets dark like the rest.
+/// </summary>
+public sealed class RoomLight : Canvas
+{
+    private readonly List<System.Windows.Shapes.Rectangle> _off = new(), _on = new();
+    private readonly Image _moon, _glow;
+
+    /// <param name="name">The pictures: name_open, name_glass, name_lit and name_moon (make_room.py).</param>
+    /// <param name="things">Everything that can stand in front of the window. As big as the scene.</param>
+    public RoomLight(string name, int width, int height, Canvas things, string glow, double glowX, double glowY)
     {
-        bool night = Time == SkyTime.Night, low = Time is SkyTime.Dawn or SkyTime.Sunset;
-        double dark = night ? (lampOn ? 0.24 : 0.46) : low ? 0.12 : IsGray ? 0.08 : 0;
-        if (Theme.IsDark) dark = Math.Max(dark, 0.14);
-        return (low ? Color.FromRgb(0x5A, 0x2E, 0x4C) : Color.FromRgb(0x14, 0x16, 0x38), dark);
+        IsHitTestVisible = false;
+        double w = width * Pixels.U, h = height * Pixels.U;
+        Children.Add(Dark(Mask(name + "_open")));
+        Canvas inFront = Dark(new VisualBrush(things) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, w, h), Stretch = Stretch.Fill });
+        var onlyGlass = new Canvas { Width = w, Height = h, OpacityMask = Mask(name + "_glass"), Children = { inFront } };
+        RenderOptions.SetBitmapScalingMode(onlyGlass, BitmapScalingMode.NearestNeighbor);
+        Children.Add(onlyGlass);
+        _moon = Pixels.Put(this, name + "_moon", 0, 0);
+        _glow = Pixels.Put(this, glow, glowX, glowY);
+        _moon.Opacity = _glow.Opacity = 0;
+
+        Canvas Dark(Brush where)
+        {
+            var layer = new Canvas { Width = w, Height = h, OpacityMask = where };
+            RenderOptions.SetBitmapScalingMode(layer, BitmapScalingMode.NearestNeighbor);
+            var off = new System.Windows.Shapes.Rectangle { Width = w, Height = h, Opacity = 0 };
+            var on = new System.Windows.Shapes.Rectangle { Width = w, Height = h, Opacity = 0, OpacityMask = Mask(name + "_lit") };
+            RenderOptions.SetBitmapScalingMode(on, BitmapScalingMode.NearestNeighbor);
+            _off.Add(off);
+            _on.Add(on);
+            layer.Children.Add(off);
+            layer.Children.Add(on);
+            return layer;
+        }
+    }
+
+    private static ImageBrush Mask(string picture) => new(SpriteAssets.Picture(picture + ".png")) { Stretch = Stretch.Fill };
+
+    public void Set(OutsideView outside, bool lampOn)
+    {
+        bool night = outside.Time == SkyTime.Night, low = outside.Time is SkyTime.Dawn or SkyTime.Sunset;
+        double dark = night ? 0.72 : low ? 0.22 : outside.IsGray ? 0.12 : 0;
+        if (Theme.IsDark) dark = Math.Max(dark, 0.36);
+        var color = new SolidColorBrush(night ? Theme.IsDark ? Color.FromRgb(0x17, 0x12, 0x18) : Color.FromRgb(0x14, 0x12, 0x2A)
+            : Theme.IsDark ? Color.FromRgb(0x20, 0x16, 0x14) : low ? Color.FromRgb(0x4A, 0x26, 0x38) : Color.FromRgb(0x16, 0x13, 0x2C));
+        color.Freeze();
+        bool helps = lampOn && (night || low);           // by day there is enough light anyway
+        foreach (var part in _off) { part.Fill = color; Fade(part, helps ? 0 : lampOn ? dark * 0.85 : dark); }
+        foreach (var part in _on) { part.Fill = color; Fade(part, helps ? dark : 0); }
+        Fade(_moon, !night ? 0 : (lampOn ? 0.25 : 1) * (outside.IsGray ? 0.45 : 1));
+        Fade(_glow, !lampOn ? 0 : night ? 1 : low ? 0.6 : outside.IsGray ? 0.35 : 0.2);
+    }
+
+    private static void Fade(UIElement part, double to)
+    {
+        if (Math.Abs(part.Opacity - to) > 0.001) part.BeginAnimation(OpacityProperty, Motion.To(to, 0.25));
     }
 }

@@ -19,17 +19,18 @@ public static class Theme
         ("SoftEdge",      "#E3DACC", "#382F2A"),
         ("RowHover",      "#FBF8F3", "#433934"),
         ("TabPill",       "#FFFFFF", "#5E5048"),
-        ("Accent",        "#6BAF5A", "#669F55"),
-        ("AccentHover",   "#5E9E4F", "#74AF62"),
-        ("AccentPressed", "#538C46", "#55874A"),
-        ("AccentEdge",    "#528B45", "#4A7540"),
+        ("Accent",        "#6BAF5A", "#7F9B5E"),
+        ("AccentHover",   "#5E9E4F", "#8CA96A"),
+        ("AccentPressed", "#538C46", "#6C8650"),
+        ("AccentEdge",    "#528B45", "#5D7345"),
         ("ToggleOff",     "#DDD6CB", "#64564D"),
-        ("Badge",         "#EAF5E1", "#3D4735"),   // soft green
-        ("Danger",        "#E0766B", "#CF6D62"),
-        ("DangerEdge",    "#BC5A50", "#9E4F46"),
-        ("HappyColor",    "#F2899A", "#EE8C9C"),
-        ("EnergyColor",   "#F2BE4E", "#EDBE58"),
-        ("BoredColor",    "#9D93DD", "#A79DE0"),
+        ("Badge",         "#EAF5E1", "#40432F"),   // soft green
+        ("Danger",        "#E0766B", "#C66F5E"),
+        ("DangerEdge",    "#BC5A50", "#95503F"),
+        ("HappyColor",    "#F2899A", "#D98D85"),
+        ("EnergyColor",   "#F2BE4E", "#D9AE63"),
+        ("BoredColor",    "#9D93DD", "#AD9ABD"),
+        ("OnColor",       "#FFFFFF", "#FAF0E2"),   // text, ticks and knobs on a colored button
         ("HoverInk",      "#000000", "#FFFFFF"),   // laid over buttons under the mouse, almost see-through
     };
 

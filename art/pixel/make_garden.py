@@ -160,7 +160,7 @@ def desk():
     for y in range(44):
         for x in range(44):
             r=(((x-22)/21)**2+((y-20)/22)**2)**.5
-            if r<1: p[x,y]=(255,214,120,int(80*(1-r)//10*10+6))
+            if r<1: p[x,y]=(255,214,120,int(120*(1-r)//10*10+6))
     gl.save(OUT/'deskglow.png')
     M={'r':'E0766B','R':'C25B52','w':'F6F0E4','t':'A8693C','T':'8A5230'}
     art('mug','''

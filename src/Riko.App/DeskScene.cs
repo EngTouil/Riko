@@ -23,15 +23,18 @@ public sealed class DeskScene : Canvas
     private const double BirdX = 50, DeskY = 56, PotX = 66, MugX = 27;
 
     private readonly OutsideView _outside = new();
-    private readonly Image _lamp, _mug, _steam, _soil, _plant, _bird, _glow;
-    private readonly System.Windows.Shapes.Rectangle _dark = new() { IsHitTestVisible = false, Width = ArtW * U, Height = ArtH * U };
+    private readonly Image _lamp, _mug, _steam, _soil, _plant, _bird;
+    private readonly RoomLight _light;
+    private readonly Canvas _things = new() { Width = ArtW * U, Height = ArtH * U };
     private readonly BirdAnimator _body;
     private readonly Random _rng = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly List<DateTime> _mugClicks = new();
 
     private DeskWork _work;
-    private bool _night, _asleep;
+    private bool _night, _asleep, _sleepy;
+    private readonly LightsOut _lights = new();
+    private DateTime _nextYawn;
     private string _doing = "";                  // "" = just sitting there
     private DateTime _doingUntil, _teaUntil, _spilledUntil;
     private bool? _lampByHand;
@@ -49,22 +52,22 @@ public sealed class DeskScene : Canvas
         SetTop(_outside, 4 * U);
         Children.Add(_outside);
         Put(this, "desk", 0, 0).IsHitTestVisible = false;
-        _lamp = Put(this, "desklamp_off", 9, 37);
-        _soil = Put(this, "soil", PotX + 1, 49);
+        Children.Add(_things);
+        _lamp = Put(_things, "desklamp_off", 9, 37);
+        _soil = Put(_things, "soil", PotX + 1, 49);
         _plant = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform(), Visibility = Visibility.Hidden };
         RenderOptions.SetBitmapScalingMode(_plant, BitmapScalingMode.NearestNeighbor);
         Place(_plant, PotX - 4, 50 - PlantH);
-        Children.Add(_plant);
-        Put(this, "pot", PotX, 50).IsHitTestVisible = false;
-        _mug = Put(this, "mug", MugX, DeskY - 4);
-        _steam = Put(this, "steam0", MugX, DeskY - 9);
+        _things.Children.Add(_plant);
+        Put(_things, "pot", PotX, 50).IsHitTestVisible = false;
+        _mug = Put(_things, "mug", MugX, DeskY - 4);
+        _steam = Put(_things, "steam0", MugX, DeskY - 9);
         _steam.IsHitTestVisible = false;
         _bird = new Image { Stretch = Stretch.Fill, Cursor = Cursors.Hand };
         RenderOptions.SetBitmapScalingMode(_bird, BitmapScalingMode.NearestNeighbor);
-        Children.Add(_bird);
-        Children.Add(_dark);
-        _glow = Put(this, "deskglow", -4, 26);
-        _glow.IsHitTestVisible = false;
+        _things.Children.Add(_bird);
+        _light = new RoomLight("desk", ArtW, ArtH, _things, "deskglow", -4, 26);
+        Children.Add(_light);
 
         _body = new BirdAnimator(_bird, ForNow, LayoutBird, Rest, _rng);
         Rest();
@@ -72,7 +75,7 @@ public sealed class DeskScene : Canvas
         _tick.Tick += (_, _) => Live();
         _outside.Looked += DrawLight;
         Theme.Changed += DrawLight;
-        _bird.MouseLeftButtonUp += (_, _) => { if (!_body.Player.IsPlayingOnce) { _body.ReactToClick(); RikoSounds.Play(RikoSound.Giggle); } };
+        _bird.MouseLeftButtonUp += (_, _) => { _lights.Disturb(DateTime.UtcNow); if (!_body.Player.IsPlayingOnce) { _body.ReactToClick(); RikoSounds.Play(RikoSound.Giggle); } };
         Clickable(_plant, () => { Wiggle(_plant); RikoSounds.Play(RikoSound.Tick); });
         Clickable(_lamp, () => { _lampByHand = !LampOn; RikoSounds.Play(RikoSound.Tick); DrawLight(); });
         Clickable(_mug, ClickMug);
@@ -113,15 +116,22 @@ public sealed class DeskScene : Canvas
     /// <summary>Called a few times a second with what's going on.</summary>
     public void Refresh(DeskWork work, RoomMood now)
     {
-        bool asleep = now.Asleep && work == DeskWork.Free;
+        Drowsiness drowsy = _lights.Update(_outside.Time == SkyTime.Night && !LampOn && work == DeskWork.Free, DateTime.UtcNow);
+        if (drowsy == Drowsiness.Sleepy && !_sleepy) _nextYawn = DateTime.UtcNow;
+        _sleepy = drowsy == Drowsiness.Sleepy;
+        bool asleep = (now.Asleep || drowsy == Drowsiness.Asleep) && work == DeskWork.Free;
+        if (asleep != _asleep && _body.Player.IsPlayingOnce) return;       // first he finishes what he is doing
         if (work == _work && now.Night == _night && asleep == _asleep) return;
         // Stopped: a sip of tea first, then back to normal.
         if (work == DeskWork.Free && _work != DeskWork.Free) _teaUntil = DateTime.UtcNow.AddSeconds(22);
         _work = work;
         _night = now.Night;
+        bool slept = _asleep;
         _asleep = asleep;
         _doingUntil = DateTime.MinValue;
-        if (!_body.Player.IsPlayingOnce) ChooseWork();
+        if (_body.Player.IsPlayingOnce) return;
+        ChooseWork();
+        if (asleep != slept) _body.PlayOnce(asleep ? "fall_asleep" : "wake");
     }
 
     private void Live()
@@ -134,6 +144,13 @@ public sealed class DeskScene : Canvas
         _steam.Visibility = away || spilled ? Visibility.Hidden : Visibility.Visible;
         if (_body.Player.IsPlayingOnce) return;
         if (DateTime.UtcNow >= _doingUntil) ChooseWork();
+        else if (_sleepy && _doing.Length == 0)
+        {
+            Rest();
+            if (DateTime.UtcNow < _nextYawn) return;
+            _nextYawn = DateTime.UtcNow.AddSeconds(6 + _rng.NextDouble() * 5);
+            _body.PlayOnce("yawn");
+        }
         else if (_doing.Length == 0 && !_asleep) _body.TryIdleAct(Pace.Normal, false);
     }
 
@@ -171,7 +188,7 @@ public sealed class DeskScene : Canvas
         else Rest();
     }
 
-    private void Rest() => _body.PlayLoop(_asleep ? "sleep" : _doing.Length > 0 ? _doing : _body.IdleAnimation);
+    private void Rest() => _body.PlayLoop(_asleep ? "sleep" : _doing.Length > 0 ? _doing : _sleepy ? "tired" : _body.IdleAnimation);
 
     private void ClickMug()
     {
@@ -211,10 +228,7 @@ public sealed class DeskScene : Canvas
 
     private void DrawLight()
     {
-        var (color, dark) = _outside.Shade(LampOn);
-        _dark.Fill = new SolidColorBrush(color);
-        _dark.Opacity = dark;
+        _light.Set(_outside, LampOn);
         Show(_lamp, LampOn ? "desklamp_on" : "desklamp_off");
-        _glow.Visibility = LampOn ? Visibility.Visible : Visibility.Collapsed;
     }
 }

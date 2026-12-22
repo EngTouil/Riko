@@ -54,9 +54,10 @@ public class TodoTests
         Assert.Equal("Finish TP3", a.Text);
 
         list.Toggle(a.Id);
-        Assert.Equal(new[] { b.Id, a.Id }, list.Ordered().Select(i => i.Id).ToArray());   // done tasks go last
+        Assert.Equal(new[] { b.Id }, list.Open().Select(i => i.Id).ToArray());
+        Assert.Equal(new[] { a.Id }, list.Finished().Select(i => i.Id).ToArray());
 
-        list.Remove(b.Id);
+        list.Remove(i => i.Id == b.Id);
         Assert.Single(list.Items);
     }
 
@@ -109,7 +110,7 @@ public class TodoOrderTests
     public void MoveDownLandsAfterTarget()
     {
         var list = new TodoList();
-        var a = list.Add("a")!; var b = list.Add("b")!; var c = list.Add("c")!;
+        var c = list.Add("c")!; var b = list.Add("b")!; var a = list.Add("a")!;   // new ones come first
         list.Move(a.Id, c.Id);
         Assert.Equal(new[] { "b", "c", "a" }, list.Items.Select(i => i.Text).ToArray());
     }
@@ -118,7 +119,7 @@ public class TodoOrderTests
     public void MoveUpLandsBeforeTarget()
     {
         var list = new TodoList();
-        var a = list.Add("a")!; var b = list.Add("b")!; var c = list.Add("c")!;
+        var c = list.Add("c")!; var b = list.Add("b")!; var a = list.Add("a")!;   // new ones come first
         list.Move(c.Id, a.Id);
         Assert.Equal(new[] { "c", "a", "b" }, list.Items.Select(i => i.Text).ToArray());
     }
@@ -183,24 +184,102 @@ public class MoodTests
     }
 }
 
-public class TodoClearTests
+public class TodoPageTests
 {
+    private static readonly DateTime Now = new(2026, 12, 22, 15, 0, 0);
+    private static string[] Texts(IEnumerable<TodoItem> items) => items.Select(i => i.Text).ToArray();
+
     [Fact]
-    public void ClearDoneKeepsOpenTasks()
+    public void StarredStaysOnTopAndGroupsDontMix()
     {
         var list = new TodoList();
-        var a = list.Add("a")!; list.Add("b");
-        list.Toggle(a.Id);
-        Assert.Equal(1, list.ClearDone());
-        Assert.Equal(new[] { "b" }, list.Items.Select(i => i.Text).ToArray());
+        list.AddLines("a\nb\nc");
+        TodoItem Get(string t) => list.Items.Single(i => i.Text == t);
+        list.ToggleStar(Get("c").Id);
+        list.ToggleStar(Get("b").Id);
+        list.Add("new");
+        Assert.Equal(new[] { "b", "c", "new", "a" }, Texts(list.Open()));
+        list.Move(Get("a").Id, Get("b").Id);                       // a normal one can't be dragged between the stars
+        Assert.Equal(new[] { "b", "c", "new", "a" }, Texts(list.Open()));
+        list.MoveToTop(Get("a").Id);
+        Assert.Equal(new[] { "b", "c", "a", "new" }, Texts(list.Open()));
+        list.ToggleStar(Get("b").Id);
+        Assert.Equal("c", list.Open().First().Text);
     }
 
     [Fact]
-    public void ClearAllEmptiesTheList()
+    public void PastingAListMakesOneTaskPerLine()
     {
         var list = new TodoList();
-        list.Add("a"); list.Add("b");
-        list.ClearAll();
-        Assert.Empty(list.Items);
+        list.AddLines("- milk\r\n* bread\r\n\r\n  2. call mom\n[ ] pay the bill\n- [x] 3D plot\n-5 degrees\n10 pages");
+        Assert.Equal(new[] { "milk", "bread", "call mom", "pay the bill", "3D plot", "-5 degrees", "10 pages" }, Texts(list.Open()));
+        Assert.Equal(TodoList.MaxPaste, list.AddLines(string.Join("\n", Enumerable.Range(0, 500))).Count);
+    }
+
+    [Fact]
+    public void UndoPutsEverythingBackInPlace()
+    {
+        var list = new TodoList();
+        list.AddLines("a\nb\nc\nd");
+        var gone = list.Remove(i => i.Text is "b" or "d");
+        Assert.Equal(new[] { "a", "c" }, Texts(list.Items));
+        list.Restore(gone);
+        list.Restore(gone);                                        // twice does nothing more
+        Assert.Equal(new[] { "a", "b", "c", "d" }, Texts(list.Items));
+
+        var all = list.Remove(_ => true);
+        list.Add("new");
+        list.Restore(all);
+        Assert.Equal(5, list.Items.Count);
+    }
+
+    [Fact]
+    public void UncheckingReturnsToTheOldPlace()
+    {
+        var list = new TodoList();
+        list.AddLines("a\nb\nc");
+        Guid b = list.Items[1].Id;
+        list.Toggle(b, Now);
+        Assert.Equal(new[] { "a", "c" }, Texts(list.Open()));
+        list.Toggle(b, Now);
+        Assert.Equal(new[] { "a", "b", "c" }, Texts(list.Open()));
+    }
+
+    [Fact]
+    public void FinishedTasksGoAwayAfterAWeek()
+    {
+        var list = new TodoList();
+        list.AddLines("old\nweek\nopen");
+        list.Toggle(list.Items[0].Id, Now.AddDays(-8));
+        list.Toggle(list.Items[1].Id, Now.AddDays(-7));
+        Assert.True(list.TidyUp(Now));
+        Assert.False(list.TidyUp(Now));
+        Assert.Equal(new[] { "week", "open" }, Texts(list.Items));
+    }
+
+    [Fact]
+    public void RenameKeepsTheTaskAndIgnoresEmptyText()
+    {
+        var list = new TodoList();
+        TodoItem a = list.Add("a")!;
+        Assert.False(list.Rename(a.Id, "   "));
+        Assert.True(list.Rename(a.Id, " better "));
+        Assert.Equal("better", a.Text);
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(50, "50 min focused")]
+    [InlineData(120, "2 h focused")]
+    [InlineData(75, "1 h 15 min focused")]
+    public void SaysHowLongYouFocused(int minutes, string text) =>
+        Assert.Equal(text, new TodoItem { FocusMinutes = minutes }.FocusText());
+
+    [Fact]
+    public void SaysWhenItWasDone()
+    {
+        Assert.Equal("Today", TodoList.DayText(Now.AddHours(-5), Now));
+        Assert.Equal("Yesterday", TodoList.DayText(Now.AddHours(-20), Now));
+        Assert.Equal("Fri 18 Dec", TodoList.DayText(Now.AddDays(-4), Now));
     }
 }

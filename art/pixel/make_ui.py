@@ -1,8 +1,8 @@
-"""Little pixel plants for the app window's corners -> assets/ui.  Run: python make_ui.py (needs Pillow)"""
+"""Little pixel plants for the app window's corners, and the notepad of an empty to-do list -> assets/ui.  Run: python make_ui.py (needs Pillow)"""
 from pathlib import Path
 from PIL import Image
 OUT=Path(__file__).resolve().parents[2]/'assets'/'ui'
-PAL={'d':(83,140,70),'g':(107,175,90),'l':(150,205,125),'s':(120,150,95),'p':(242,137,154),'q':(250,190,200),'y':(242,190,78),'t':(205,132,92),'T':(170,102,70),'u':(226,160,120),'w':(255,250,240),'k':(110,84,66)}
+PAL={'d':(83,140,70),'g':(107,175,90),'l':(150,205,125),'s':(120,150,95),'p':(242,137,154),'q':(250,190,200),'y':(242,190,78),'t':(205,132,92),'T':(170,102,70),'u':(226,160,120),'w':(255,250,240),'W':(236,226,208),'b':(143,168,214),'c':(170,120,84),'r':(224,118,107),'k':(110,84,66)}
 FERN='''
 .............ll..........
 ............lgg..........
@@ -53,3 +53,25 @@ def draw(name,art,scale=2):
     im.resize((w*scale,len(rows)*scale),0).save(OUT/name)
 OUT.mkdir(parents=True,exist_ok=True)
 draw('plant_fern.png',FERN); draw('plant_flowers.png',FLOWERS)
+NOTEPAD='''
+..c.c.c.c.c.c.c....
+..k.k.k.k.k.k.k....
+.rrrrrrrrrrrrrrr...
+.rrrrrrrrrrrrrrr...
+.wwwwwwwwwwwwwwwW..
+.wwwwwwwwwwwwwwwW..
+.wdwwwbbbbbbbwwwWy.
+.wwdwwwwwwwwwwwwyyy
+.wwwwwwwwwwwwwwyyyt
+.wgwwwbbbbbwwwyyytW
+.wwwwwwwwwwwwyyytW.
+.wwwwwwwwwwwyyytwW.
+.wgwwwbbbbwuyytwwW.
+.wwwwwwwwwwuutwwwW.
+.wwwwwwwwwkuwwwwwW.
+.wgwwwbbbkwwwwwwwW.
+.wwwwwwwwwwwwwwwwW.
+.wwwwwwwwwwwwwwwwW.
+..WWWWWWWWWWWWWWWW.
+'''
+draw('notepad.png',NOTEPAD,4)

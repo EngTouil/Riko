@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -96,12 +95,21 @@ public partial class FocusView : UserControl
 
     private TodoItem? Task => _todo.Items.Find(i => i.Id == _taskId && !i.Done);
 
+    /// <summary>"Focus on this" on the To-do page. A session that is already running keeps its task.</summary>
+    public void Choose(TodoItem item)
+    {
+        if (_running) return;
+        _garden.AskAbout = null;
+        _taskId = item.Id;
+        ShowTask();
+    }
+
     private void OpenChoices()
     {
         if (_running) return;
         TaskChoices.Children.Clear();
         AddChoice("Nothing special", null);
-        foreach (TodoItem item in _todo.Items.Where(i => !i.Done)) AddChoice(item.Text, item.Id);
+        foreach (TodoItem item in _todo.Open()) AddChoice(item.Text, item.Id);
         TaskPopup.IsOpen = true;
 
         void AddChoice(string text, Guid? id)

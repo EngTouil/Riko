@@ -173,16 +173,26 @@ public partial class BirdWindow : Window
     private static readonly string[] ShowMoves = { "click_puff", "dance_spin", "dance_jump", "dance_wave", "click_spin", "dance_step", "dance_jump", "dizzy", "click_bow" };
 
     /// <summary>The secret show: everything Riko can do, one after the other, and a bow.</summary>
-    public void CrazyShow()
+    public void CrazyShow() => Perform(ShowMoves, RikoSound.Fanfare);
+
+    /// <summary>You wrote his name in your to-do list: a little dance.</summary>
+    public void DanceForYou() => Perform(new[] { "dance_step", "dance_spin", "dance_jump", "dance_wave" }, RikoSound.Giggle);
+
+    /// <summary>If he is busy with something small (or in the air), he finishes that first.</summary>
+    private void Perform(string[] moves, RikoSound sound, int tries = 40)
     {
-        if (!CanReact) return;
+        if (!CanReact)
+        {
+            if (tries > 0 && !_quiet && !_sleepMode) Pixels.After(0.25, () => Perform(moves, sound, tries - 1));
+            return;
+        }
         Hush();
-        RikoSounds.Play(RikoSound.Fanfare);
+        RikoSounds.Play(sound);
         int next = 0;
         void Go()
         {
             if (_state != State.Perched) return;
-            if (next < ShowMoves.Length) _body.Play(Anim(ShowMoves[next++]), Go);
+            if (next < moves.Length) _body.Play(Anim(moves[next++]), Go);
             else PlayRestingAnimation();
         }
         Go();

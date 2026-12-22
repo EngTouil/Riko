@@ -35,10 +35,10 @@ public sealed class RikoRoom : Grid
     };
     private static readonly Spot BowlSpot = new("bowl", 141, FloorY);
 
-    private readonly Canvas _stage = new(), _top = new();
+    private readonly Canvas _stage = new(), _things = new() { Width = RoomW * U, Height = RoomH * U }, _top = new();
     private readonly OutsideView _outside = new();
-    private readonly Image _pigeon, _lamp, _plant, _grown, _grownPot, _bowl, _treat, _cushion, _swing, _mirror, _bird, _glow;
-    private readonly System.Windows.Shapes.Rectangle _dark = new() { IsHitTestVisible = false };
+    private readonly Image _pigeon, _lamp, _plant, _grown, _grownPot, _bowl, _treat, _cushion, _swing, _mirror, _bird;
+    private readonly RoomLight _light;
     private readonly BirdAnimator _body;
     private readonly Random _rng = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -62,6 +62,9 @@ public sealed class RikoRoom : Grid
     private double _walkFrom, _walkSeconds;
     private TimeSpan _moveStart;
     private Action? _onArrive;
+    private readonly LightsOut _lights = new();
+    private bool _sleepy, _lightsAsleep;
+    private DateTime _nextYawn;
     private DateTime _nextMove = DateTime.UtcNow.AddSeconds(6);
 
     public RikoRoom()
@@ -76,29 +79,27 @@ public sealed class RikoRoom : Grid
         _pigeon = Put(_outside.Visitors, "pigeon_sit", 25, 19);
         _pigeon.Visibility = Visibility.Collapsed;
         Image room = Put(_stage, "room", 0, 0);
-        _mirror = Put(_stage, "mirror", 68, 41);
-        _plant = Put(_stage, "plant", 3, 46);
+        _stage.Children.Add(_things);
+        _mirror = Put(_things, "mirror", 68, 41);
+        _plant = Put(_things, "plant", 3, 46);
         _grown = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform() };
         RenderOptions.SetBitmapScalingMode(_grown, BitmapScalingMode.NearestNeighbor);
         Place(_grown, 169, 25 - PlantH);
-        _stage.Children.Add(_grown);
-        _grownPot = Put(_stage, "pot", 173, 24);
+        _things.Children.Add(_grown);
+        _grownPot = Put(_things, "pot", 173, 24);
         Clickable(_grown, () => { Wiggle(_grown); RikoSounds.Play(RikoSound.Tick); });
-        Put(_stage, "perch", 86, 36);
-        _lamp = Put(_stage, "lamp_off", 138, 13);
-        _swing = Put(_stage, "swing", 116, 0);
-        _cushion = Put(_stage, "cushion", 170, 62);
-        _bowl = Put(_stage, "bowl", 120, 62);
-        _treat = Put(_stage, "treat_seed", 123, 59);
+        Put(_things, "perch", 86, 36);
+        _lamp = Put(_things, "lamp_off", 138, 13);
+        _swing = Put(_things, "swing", 116, 0);
+        _cushion = Put(_things, "cushion", 170, 62);
+        _bowl = Put(_things, "bowl", 120, 62);
+        _treat = Put(_things, "treat_seed", 123, 59);
         _treat.Visibility = Visibility.Collapsed;
         _bird = new Image { Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 0.5), Cursor = Cursors.Hand };
         RenderOptions.SetBitmapScalingMode(_bird, BitmapScalingMode.NearestNeighbor);
-        _stage.Children.Add(_bird);
-        _dark.Width = Width;
-        _dark.Height = Height;
-        _stage.Children.Add(_dark);
-        _glow = Put(_stage, "glow", 106, 0);
-        _glow.IsHitTestVisible = false;
+        _things.Children.Add(_bird);
+        _light = new RoomLight("room", RoomW, RoomH, _things, "glow", 106, 0);
+        _stage.Children.Add(_light);
         Children.Add(_stage);
         Children.Add(_top);
 
@@ -198,12 +199,8 @@ public sealed class RikoRoom : Grid
 
     private void DrawLight()
     {
-        var (color, dark) = _outside.Shade(LampOn);
-        _dark.Fill = new SolidColorBrush(color);
-        _dark.Opacity = dark;
+        _light.Set(_outside, LampOn);
         Show(_lamp, LampOn ? "lamp_on" : "lamp_off");
-        _glow.Visibility = LampOn ? Visibility.Visible : Visibility.Collapsed;
-        _glow.Opacity = _outside.Time == SkyTime.Night ? 1 : 0.6;
     }
 
     private void ShowGifts()
@@ -232,7 +229,7 @@ public sealed class RikoRoom : Grid
             _now.Asleep ? "sleep" :
             _now.Focusing ? "read" :
             _now.Dancing ? "dance" :
-            _mood.IsExhausted ? "tired" :
+            _sleepy || _mood.IsExhausted ? "tired" :
             _body.IdleAnimation;
         _body.Play(_now.Night && SpriteAssets.Manifest.Animations.ContainsKey(name + "_night") ? name + "_night" : name);
     }
@@ -240,7 +237,16 @@ public sealed class RikoRoom : Grid
     /// <summary>Called a few times a second with what desktop Riko is doing.</summary>
     public void Refresh(RoomMood now)
     {
+        // Lamp off at night: he gets sleepy, then he sleeps. Music, work and petting keep him up.
+        bool dark = _outside.Time == SkyTime.Night && !LampOn && !now.Focusing && !now.Dancing && !_petting;
+        Drowsiness drowsy = _lights.Update(dark, DateTime.UtcNow);
+        if (drowsy == Drowsiness.Sleepy && !_sleepy) _nextYawn = DateTime.UtcNow;
+        _sleepy = drowsy == Drowsiness.Sleepy;
+        _lightsAsleep = drowsy == Drowsiness.Asleep;
+        if (_lightsAsleep) now = now with { Asleep = true };
+
         if (now == _now) return;
+        if (now.Asleep != _now.Asleep && (!Sitting || _body.Player.IsPlayingOnce)) return;      // first he finishes what he is doing
         bool slept = _now.Asleep, focused = _now.Focusing;
         _now = now;
         if (!Sitting || _body.Player.IsPlayingOnce) return;
@@ -251,7 +257,12 @@ public sealed class RikoRoom : Grid
             if (RoomGifts.Has(RoomGift.Cushion, _mood.Bond) && _spot != bed) FlyTo(bed);
             else _body.PlayOnce("fall_asleep");
         }
-        else if (!now.Asleep && slept) _body.PlayOnce("wake");
+        else if (!now.Asleep && slept)
+        {
+            _body.PlayOnce("wake");
+            if (LampOn && _outside.Time == SkyTime.Night && _rng.Next(2) == 0)
+                After(1.6, () => { if (!_now.Asleep) Say(new[] { "Good morning! Wait... it's still night.", "I wasn't sleeping. I was resting my eyes.", "Five more minutes..." }[_rng.Next(3)], 3.5); });
+        }
         else if (now.Focusing && !focused && _spot.Name != "perch") FlyTo(SpotNamed("perch"));
         else Rest();
     }
@@ -270,6 +281,14 @@ public sealed class RikoRoom : Grid
             _nextMove = DateTime.UtcNow.AddSeconds(1.5 + _rng.NextDouble() * 2);
             string[] moves = { "dance_spin", "dance_wave", "dance_step", "dance_sway", "dance_jump" };
             _body.PlayOnce(moves[_rng.Next(moves.Length)]);
+            return;
+        }
+
+        if (_sleepy)
+        {
+            if (DateTime.UtcNow < _nextYawn) return;
+            _nextYawn = DateTime.UtcNow.AddSeconds(6 + _rng.NextDouble() * 5);
+            _body.PlayOnce("yawn");
             return;
         }
 
@@ -423,6 +442,7 @@ public sealed class RikoRoom : Grid
         if (!Sitting || _petting) return;
         _mood.Played();
         HideBubble();
+        _lights.Disturb(DateTime.UtcNow);
         if (_now.Asleep) { _body.PlayOnce("startled"); return; }
         if (Often(_clicks, 10, 9))
         {
@@ -493,6 +513,7 @@ public sealed class RikoRoom : Grid
     {
         if (_treat.Visibility == Visibility.Visible) return;       // one is waiting already
         if (_now.Asleep) { Say("Zzz... later... zzz", 3); return; }
+        _lights.Disturb(DateTime.UtcNow);
         if (_home.GiveTreat(DateTime.Now, _rng) is not { } treat)
         {
             Say(_rng.Next(2) == 0 ? "I'm full! Thank you." : "No more room in my belly. Tomorrow!", 3.5);

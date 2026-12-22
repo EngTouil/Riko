@@ -19,7 +19,7 @@
     </Style>
 
     <Style x:Key="Primary" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource OnColor}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -99,7 +99,7 @@
     </Style>
 
     <Style x:Key="DangerButton" TargetType="Button">
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource OnColor}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -138,8 +138,12 @@
         </Setter>
     </Style>
 
+    <!-- A round icon button. Tag is the drawing (an x by default), Foreground its lines, Background its filling. -->
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Tag" Value="M0,0 L9,9 M9,0 L0,9" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        <Setter Property="Background" Value="{x:Null}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -147,8 +151,9 @@
                     <Grid x:Name="Root" Width="30" Height="30" RenderTransformOrigin="0.5,0.5" Background="Transparent">
                         <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
                         <Ellipse x:Name="Hover" Fill="{DynamicResource Soft}" Opacity="0" />
-                        <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="{DynamicResource Muted}" StrokeThickness="1.6"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                        <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{TemplateBinding Foreground}"
+                              Fill="{TemplateBinding Background}" StrokeThickness="1.6"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -172,38 +177,8 @@
         </Setter>
     </Style>
 
-    <Style x:Key="RoundMinimize" TargetType="Button">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root" Width="30" Height="30" RenderTransformOrigin="0.5,0.5" Background="Transparent">
-                        <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                        <Ellipse x:Name="Hover" Fill="{DynamicResource Soft}" Opacity="0" />
-                        <Path Data="M0,0 L10,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.6"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                    </Trigger>
-                    <Trigger Property="IsPressed" Value="True">
-                        <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.9" Duration="0:0:0.08"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.9" Duration="0:0:0.08"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation>
-                        </Storyboard></BeginStoryboard></Trigger.EnterActions>
-                        <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.3"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.6" /></DoubleAnimation.EasingFunction></DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.3"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.6" /></DoubleAnimation.EasingFunction></DoubleAnimation>
-                        </Storyboard></BeginStoryboard></Trigger.ExitActions>
-                    </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+    <Style x:Key="RoundMinimize" TargetType="Button" BasedOn="{StaticResource Round}">
+        <Setter Property="Tag" Value="M0,0 L10,0" />
     </Style>
 
     <!-- Round check circle for to-do items: fills in and the tick pops -->
@@ -218,7 +193,7 @@
                         <Ellipse x:Name="Ring" Stroke="{DynamicResource ToggleOff}" StrokeThickness="2" />
                         <Ellipse x:Name="HoverRing" Stroke="{DynamicResource Accent}" StrokeThickness="2" Opacity="0" />
                         <Ellipse x:Name="Fill" Fill="{DynamicResource Accent}" Opacity="0" />
-                        <Path x:Name="Tick" Data="M7,12 L11,16 L17,8" Stroke="White" StrokeThickness="2.4"
+                        <Path x:Name="Tick" Data="M7,12 L11,16 L17,8" Stroke="{DynamicResource OnColor}" StrokeThickness="2.4"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                               RenderTransformOrigin="0.5,0.5">
                             <Path.RenderTransform><ScaleTransform ScaleX="0" ScaleY="0" /></Path.RenderTransform>
@@ -276,7 +251,7 @@
                                 <Grid x:Name="Thumb" Width="21" Height="21" HorizontalAlignment="Left" Margin="3,1,0,0">
                                     <Grid.RenderTransform><TranslateTransform X="0" /></Grid.RenderTransform>
                                     <Ellipse Fill="#24000000" Margin="0,1,0,0" />
-                                    <Ellipse Fill="White" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                    <Ellipse Fill="{DynamicResource OnColor}" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
                                 </Grid>
                             </Grid>
                         </Grid>
@@ -330,7 +305,7 @@
                         <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
                         <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
                     </Trigger>
-                    <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="White" />
+                    <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{DynamicResource OnColor}" />
                         <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Sel" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
                         <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Sel" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"><DoubleAnimation.EasingFunction><QuadraticEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
                     </Trigger>
@@ -442,7 +417,7 @@
                     <Grid x:Name="Root" Width="22" Height="22" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
                         <Ellipse Fill="#2A000000" Margin="0,1.5,0,-1.5" />
-                        <Ellipse Fill="White" />
+                        <Ellipse Fill="{DynamicResource OnColor}" />
                     </Grid>
                     <ControlTemplate.Triggers>
                     <Trigger Property="IsDragging" Value="True">

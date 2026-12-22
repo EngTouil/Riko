@@ -6,26 +6,11 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid>
-            <StackPanel>
-                <TextBlock Text="To-do" Style="{StaticResource PageTitle}" />
-                <TextBlock x:Name="CountText" Style="{StaticResource Hint}" FontSize="13.5" />
-            </StackPanel>
-            <!-- Each needs two clicks: the first one asks "Sure?" -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <Button x:Name="ClearDoneButton" Style="{StaticResource SoftButton}" Content="Clear finished"
-                        MinWidth="132" FontSize="13" />
-                <Button x:Name="ClearAllButton" Style="{StaticResource SoftButton}" Content="Clear all"
-                        MinWidth="132" FontSize="13" Margin="8,0,0,0" />
-            </StackPanel>
-        </Grid>
-
         <!-- Today's progress -->
-        <Border Grid.Row="1" Style="{StaticResource CardBox}" Padding="20,14" Margin="0,14,0,0">
+        <Border Style="{StaticResource CardBox}" Padding="20,14">
             <StackPanel>
                 <Grid>
                     <TextBlock x:Name="ProgressText" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
@@ -39,40 +24,63 @@
             </StackPanel>
         </Border>
 
-        <!-- Add a task -->
-        <Grid Grid.Row="2" Margin="0,12,0,0">
+        <!-- Add a task (or paste a whole list) -->
+        <Grid Grid.Row="1" Margin="0,14,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border CornerRadius="22" Background="{DynamicResource Card}" Height="44" Padding="18,0">
+            <Border CornerRadius="22" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1.5,1.5,1.5,3" Height="46" Padding="18,0">
                 <Grid>
-                    <TextBlock x:Name="Placeholder" Text="What do you want to do today?" Foreground="{DynamicResource Muted}"
-                               VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <TextBlock x:Name="Placeholder" Text="What do you want to do?" Foreground="{DynamicResource Muted}"
+                               VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0" />
                     <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
-                             FontSize="14" Foreground="{DynamicResource Ink}" MaxLength="200" />
+                             FontSize="14" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" MaxLength="200" />
                 </Grid>
             </Border>
             <Button x:Name="AddButton" Grid.Column="1" Style="{StaticResource Primary}" Content="Add"
                     Width="96" Margin="10,0,0,0" />
+            <Button x:Name="MoreButton" Grid.Column="2" Style="{StaticResource Round}" ToolTip="More" Margin="8,0,0,0" VerticalAlignment="Center" />
         </Grid>
 
         <!-- Tasks -->
-        <Grid Grid.Row="3" Margin="0,12,0,0">
+        <Grid Grid.Row="2" Margin="0,14,0,0">
             <ScrollViewer Focusable="False" x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          local:SmoothScroll.IsEnabled="True">
+                          local:SmoothScroll.IsEnabled="True" Margin="0,0,-12,0">
                 <ScrollViewer.Resources>
                     <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
                 </ScrollViewer.Resources>
-                <StackPanel x:Name="ListPanel" Margin="0,0,10,0" />
+                <StackPanel x:Name="Everything" Margin="0,0,12,0">
+                    <StackPanel x:Name="ListPanel" />
+                    <Border x:Name="FinishedHeader" Background="Transparent" Cursor="Hand" Padding="6,8" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M0,0 L5,5 L0,10" Stroke="{DynamicResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform><RotateTransform x:Name="FinishedArrow" /></Path.RenderTransform>
+                            </Path>
+                            <TextBlock x:Name="FinishedText" Style="{StaticResource Hint}" FontSize="13.5" FontWeight="SemiBold" Margin="10,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel x:Name="FinishedPanel" Visibility="Collapsed" />
+                </StackPanel>
             </ScrollViewer>
-            <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                <Image x:Name="EmptyRiko" Width="60" Height="75" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                <TextBlock Text="Nothing here yet" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
-                           HorizontalAlignment="Center" Margin="0,10,0,0" />
-                <TextBlock Text="Add a task and I'll cheer you on!" Style="{StaticResource Hint}" FontSize="13.5"
-                           HorizontalAlignment="Center" />
+
+            <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+                <Image x:Name="Notepad" Stretch="None" RenderOptions.BitmapScalingMode="NearestNeighbor" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyTitle" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
+                           HorizontalAlignment="Center" Margin="0,14,0,0" />
+                <TextBlock x:Name="EmptyText" Style="{StaticResource Hint}" FontSize="13.5" HorizontalAlignment="Center" />
             </StackPanel>
+
+            <!-- Oops? 5 seconds to take it back -->
+            <Border x:Name="UndoBar" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" CornerRadius="22"
+                    Background="{DynamicResource Card}" BorderBrush="{DynamicResource ToggleOff}" BorderThickness="1.5,1.5,1.5,3" Padding="20,6,6,6">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="UndoText" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" MaxWidth="340" TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="UndoButton" Style="{StaticResource SoftButton}" Content="Undo" MinWidth="84" Margin="16,0,0,0" />
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
