@@ -28,13 +28,13 @@
         <Border Grid.Row="1" Style="{StaticResource CardBox}" Padding="20,14" Margin="0,14,0,0">
             <StackPanel>
                 <Grid>
-                    <TextBlock x:Name="ProgressText" FontWeight="SemiBold" Foreground="{StaticResource Ink}" />
+                    <TextBlock x:Name="ProgressText" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
                     <TextBlock x:Name="CheerText" Style="{StaticResource Hint}" Margin="0" HorizontalAlignment="Right"
                                VerticalAlignment="Center" />
                 </Grid>
                 <Grid x:Name="ProgressTrack" Height="10" Margin="0,10,0,0">
-                    <Border CornerRadius="5" Background="{StaticResource Soft}" />
-                    <Border x:Name="ProgressBar" CornerRadius="5" Background="{StaticResource Accent}" HorizontalAlignment="Left" Width="0" />
+                    <Border CornerRadius="5" Background="{DynamicResource Soft}" />
+                    <Border x:Name="ProgressBar" CornerRadius="5" Background="{DynamicResource Accent}" HorizontalAlignment="Left" Width="0" />
                 </Grid>
             </StackPanel>
         </Border>
@@ -45,12 +45,12 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border CornerRadius="22" Background="{StaticResource Card}" Height="44" Padding="18,0">
+            <Border CornerRadius="22" Background="{DynamicResource Card}" Height="44" Padding="18,0">
                 <Grid>
-                    <TextBlock x:Name="Placeholder" Text="What do you want to do today?" Foreground="{StaticResource Muted}"
+                    <TextBlock x:Name="Placeholder" Text="What do you want to do today?" Foreground="{DynamicResource Muted}"
                                VerticalAlignment="Center" IsHitTestVisible="False" />
                     <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
-                             FontSize="14" Foreground="{StaticResource Ink}" MaxLength="200" />
+                             FontSize="14" Foreground="{DynamicResource Ink}" MaxLength="200" />
                 </Grid>
             </Border>
             <Button x:Name="AddButton" Grid.Column="1" Style="{StaticResource Primary}" Content="Add"
@@ -59,7 +59,7 @@
 
         <!-- Tasks -->
         <Grid Grid.Row="3" Margin="0,12,0,0">
-            <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+            <ScrollViewer Focusable="False" x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           local:SmoothScroll.IsEnabled="True">
                 <ScrollViewer.Resources>
                     <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
@@ -68,7 +68,7 @@
             </ScrollViewer>
             <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
                 <Image x:Name="EmptyRiko" Width="60" Height="75" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                <TextBlock Text="Nothing here yet" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                <TextBlock Text="Nothing here yet" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                            HorizontalAlignment="Center" Margin="0,10,0,0" />
                 <TextBlock Text="Add a task and I'll cheer you on!" Style="{StaticResource Hint}" FontSize="13.5"
                            HorizontalAlignment="Center" />

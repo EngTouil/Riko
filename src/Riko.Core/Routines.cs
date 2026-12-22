@@ -47,6 +47,7 @@ public static class NightClock
 
     /// <summary>True between <paramref name="startHour"/>:00 and <paramref name="endHour"/>:00 (it can wrap past midnight).</summary>
     public static bool IsNight(TimeOnly time, int startHour = DefaultStartHour, int endHour = DefaultEndHour) =>
+        startHour == endHour ? false :      // no night at all
         startHour > endHour
             ? time.Hour >= startHour || time.Hour < endHour
             : time.Hour >= startHour && time.Hour < endHour;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -46,13 +47,15 @@ public partial class App : Application
         }
 
         _settings = _store.Load();
+        _settings.Normalize();              // a brand new file too
+        Theme.Apply(_settings.DarkMode);
         _todo = _todoStore.Load();
         _mood = _moodStore.Load();
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
         _flock = _flockStore.Load();
         _flock.Friend?.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
-        RikoSounds.Apply(_settings);
+        RikoSounds.Apply(_settings.Effective());
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) =>
         {
@@ -64,7 +67,7 @@ public partial class App : Application
         _moodSaver.Start();
 
         GameGuard.Start(() => _settings.MyGames);   // before Riko appears, so it never pops up over a game
-        var bird = new BirdWindow(_settings.Clone()) { Mood = _mood };
+        var bird = new BirdWindow(_settings.Effective()) { Mood = _mood };
         GameGuard.Changed += OnGameChanged;
         _bird = bird;
         // The friend comes along once Riko has landed for the first time.
@@ -85,6 +88,9 @@ public partial class App : Application
         main.ResumeFocusRequested += ResumeFocus;
         main.StopFocusRequested += StopFocus;
         main.SettingsChanged += ApplySettings;
+        main.SettingTouched += () => _bird?.Nod();
+        main.BackupRequested += SaveBackup;
+        main.RestoreRequested += RestoreBackup;
         main.TaskCompleted += () =>
         {
             _mood.TaskDone();
@@ -137,9 +143,48 @@ public partial class App : Application
         // slider used to write settings.json and the registry dozens of times a second).
         SaveSoon();
         if (startupChanged && _settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
-        RikoSounds.Apply(_settings);
-        _bird?.ApplySettings(_settings.Clone());
+        RikoSounds.Apply(_settings.Effective());
+        _bird?.ApplySettings(_settings.Effective());
         if (gamesChanged) GameGuard.ScanInBackground();
+    }
+
+    // ------------------------------------------------------------------ backup
+
+    private static string MemoryFolder => Path.GetDirectoryName(SettingsStore.DefaultPath)!;
+    private bool _restored;     // the files were just replaced: don't write the old memories over them
+
+    private void SaveBackup(string path)
+    {
+        try
+        {
+            SaveSettings();
+            SaveTodo();
+            SaveMood();
+            SaveFlock();
+            File.WriteAllText(path, Backup.Create(MemoryFolder, DateTime.Now));
+            _bird?.Nod();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"Oops, I couldn't save the copy:\n{ex.Message}", "Riko", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void RestoreBackup(IReadOnlyDictionary<string, string> files)
+    {
+        try
+        {
+            Backup.Restore(MemoryFolder, files);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"Oops, I couldn't restore everything:\n{ex.Message}", "Riko", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _saveTimer?.Stop();
+        _restored = true;
+        if (_main is not null) _main.AllowClose = true;
+        Shutdown();
     }
 
     private bool _focusPausedForGame;
@@ -244,7 +289,7 @@ public partial class App : Application
             _bird?.EndFocus(completed: true);
             _mood.FocusCompleted();
             SaveMood();
-            RikoSounds.Play(RikoSound.Fanfare);   // the session just ended, so this isn't muted
+            RikoSounds.PlaySessionEnd();
             _tray?.Notify("You did it!", $"Time for a {_focus.Preset?.BreakMinutes ?? 5}-minute break. I'm stretching too!");
         }
         else if (happened == FocusEvent.BreakEnded)
@@ -363,7 +408,7 @@ public partial class App : Application
     {
         FlushSettings();
         if (_main is not null) _main.AllowClose = true;
-        if (_ownsMutex)
+        if (_ownsMutex && !_restored)
         {
             SaveMood();
             SaveFlock();
@@ -373,6 +418,12 @@ public partial class App : Application
         {
             if (_ownsMutex) _singleInstance.ReleaseMutex();
             _singleInstance.Dispose();
+        }
+        if (_restored && Environment.ProcessPath is { } self)
+        {
+            // Come back with the restored memories.
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
         }
         base.OnExit(e);
     }

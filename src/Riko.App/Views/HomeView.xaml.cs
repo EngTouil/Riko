@@ -78,16 +78,14 @@ public partial class HomeView : UserControl
         HeartRow.Children.Clear();
         for (int i = 0; i < 5; i++)
         {
+            var shape = new Path { Data = Geometry.Parse(HeartShape) };
+            shape.SetResourceReference(Shape.FillProperty, i < _mood.Hearts ? "HappyColor" : "ToggleOff");
             var heart = new Viewbox
             {
                 Width = 16,
                 Height = 16,
                 Margin = new Thickness(1.5, 0, 1.5, 0),
-                Child = new Path
-                {
-                    Data = Geometry.Parse(HeartShape),
-                    Fill = (Brush)FindResource(i < _mood.Hearts ? "HappyColor" : "ToggleOff"),
-                },
+                Child = shape,
             };
             HeartRow.Children.Add(heart);
             if (grew && i == _mood.Hearts - 1) Motion.FadeIn(heart, fromY: 6, seconds: 0.5);   // the new heart pops in

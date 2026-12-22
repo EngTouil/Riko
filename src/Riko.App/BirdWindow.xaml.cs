@@ -29,9 +29,8 @@ public partial class BirdWindow : Window
 
     // Behavior tuning
     private static readonly TimeSpan BehaviorTick = TimeSpan.FromMilliseconds(250);
-    private const int MinSecondsBetweenFlights = 60, MaxSecondsBetweenFlights = 180;   // playful; twice as long when left alone
+    private const int MinSecondsBetweenFlights = 60, MaxSecondsBetweenFlights = 180;   // playful; longer when left alone or on Quiet
     private const double FlightSpeedUnitsPerSecond = 80;   // sprite pixels per second
-    private static readonly TimeSpan IdleSleepAfter = TimeSpan.FromMinutes(5);
     private const double NightSpeed = 0.7;                 // flights are slower at night
 
     private readonly BirdAnimator _body;
@@ -145,7 +144,48 @@ public partial class BirdWindow : Window
             _lowBattery = false;
         }
         _isNight = IsNightNow();
-        if (_state == State.Perched) PlayRestingAnimation();
+        if (_state != State.Perched || _quiet) return;
+        if (settings.TaskbarOnly && _perchWindow != 0) StartFlight(ChooseNewPerch());   // down from that window
+        else if (!_player.IsPlayingOnce) PlayRestingAnimation();
+    }
+
+    // ------------------------------------------------------------------ reacting to the app
+
+    /// <summary>Sitting and free to answer you.</summary>
+    private bool CanReact => _state == State.Perched && !_quiet && !_sleepMode && !_player.IsPlayingOnce;
+
+    /// <summary>You changed something in Settings: a small happy move.</summary>
+    public void Nod()
+    {
+        if (!CanReact || _focusing) return;
+        Hush();
+        _body.PlayOnce("giggle");
+    }
+
+    /// <summary>Lights on, lights off, lights on...</summary>
+    public void GetDizzy()
+    {
+        if (!CanReact) return;
+        Hush();
+        _body.PlayOnce("dizzy");
+    }
+
+    private static readonly string[] ShowMoves = { "click_puff", "dance_spin", "dance_jump", "dance_wave", "click_spin", "dance_step", "dance_jump", "dizzy", "click_bow" };
+
+    /// <summary>The secret show: everything Riko can do, one after the other, and a bow.</summary>
+    public void CrazyShow()
+    {
+        if (!CanReact) return;
+        Hush();
+        RikoSounds.Play(RikoSound.Fanfare);
+        int next = 0;
+        void Go()
+        {
+            if (_state != State.Perched) return;
+            if (next < ShowMoves.Length) _body.Play(Anim(ShowMoves[next++]), Go);
+            else PlayRestingAnimation();
+        }
+        Go();
     }
 
     private bool Asleep => _sleepMode || _idleAsleep;
@@ -215,7 +255,7 @@ public partial class BirdWindow : Window
         return PerchPlanner.OnTaskbar(work.Right - 80 * _scale, work, EdgeMargin);
     }
 
-    private bool IsNightNow() => _settings.NightMode && NightClock.IsNight(TimeOnly.FromDateTime(DateTime.Now));
+    private bool IsNightNow() => _settings.NightMode && NightClock.IsNight(TimeOnly.FromDateTime(DateTime.Now), _settings.NightFrom, _settings.NightTo);
 
     /// <summary>The night version of an animation (with the nightcap) when it is night.</summary>
     private string Anim(string name) => _isNight && _player.Has(name + "_night") ? name + "_night" : name;
@@ -374,7 +414,8 @@ public partial class BirdWindow : Window
     public bool IsFocusing => _focusing;
     public bool IsDancing => _music.IsPlaying && !_quiet;
     public bool IsNight => _isNight;
-    public Pace Pace => _playfulness.PaceAt(DateTime.UtcNow, _settings.Lively);
+    public bool TaskbarOnly => _settings.TaskbarOnly;
+    public Pace Pace => _playfulness.PaceAt(DateTime.UtcNow, _settings.Temper);
     private readonly Playfulness _playfulness = new();
 
     /// <summary>You clicked, carried or petted a bird: Riko feels like playing for a few minutes.</summary>
@@ -551,12 +592,16 @@ public partial class BirdWindow : Window
     }
 
     private void ScheduleNextFlight() =>
-        _nextFlightAt = DateTime.UtcNow.AddSeconds(_rng.Next(MinSecondsBetweenFlights, MaxSecondsBetweenFlights + 1) * (Pace == Pace.Playful ? 1 : 2));
+        _nextFlightAt = DateTime.UtcNow.AddSeconds(_rng.Next(MinSecondsBetweenFlights, MaxSecondsBetweenFlights + 1) * (Pace switch { Pace.Playful => 1, Pace.Normal => 2, _ => 4 }));
+
+    /// <summary>The window edges Riko may sit on right now: none if it has to stay on the taskbar.</summary>
+    public IReadOnlyList<PerchEdge> PerchEdges(PixelRect work) =>
+        _settings.TaskbarOnly ? Array.Empty<PerchEdge>() : DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
 
     private PerchTarget ChooseNewPerch()
     {
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
         return _planner.Choose(_anchor, edges, work, EdgeMargin, maxDistance: 300 * _scale);
     }
 
@@ -634,7 +679,7 @@ public partial class BirdWindow : Window
                 PixelRect work = DesktopSensors.WorkArea();
                 IntPtr self = _hwnd;
                 int minWidth = EdgeMargin * 2, headroom = Headroom;
-                _edgeScan = Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
+                _edgeScan = _settings.TaskbarOnly ? Task.FromResult<IReadOnlyList<PerchEdge>>(Array.Empty<PerchEdge>()) : Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
             }
             if (_edgeScan is { IsCompleted: true } scan)
             {
@@ -748,7 +793,7 @@ public partial class BirdWindow : Window
         var (throwVx, throwVy) = ThrowVelocity();
 
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
 
         // Pick the perch below where the throw will carry Riko, not below where it was let go.
         var screen = new PixelRect(work.Left + EdgeMargin, work.Top + Headroom,
@@ -832,7 +877,7 @@ public partial class BirdWindow : Window
         if (!_settings.Wandering) return;
         if (!IsStaring && !IsSulking && TryWalk()) return;   // sulking: no happy little walks
         if (!IsStaring && !IsSulking) _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);   // the head follows your cursor
-        if (DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
+        if (!_player.IsPlayingOnce && DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }
 
     /// <summary>Night, idle sleep and break timing. Runs even while Riko is hidden or flying.</summary>
@@ -850,9 +895,9 @@ public partial class BirdWindow : Window
             if (_state == State.Perched && !_player.IsPlayingOnce) PlayRestingAnimation();   // put the nightcap on (or take it off)
         }
 
-        // Idle sleep: away for 5 minutes, Riko falls asleep. Back: it opens one eye, stretches and shakes.
+        // Idle sleep: away for a few minutes (you choose how many), Riko falls asleep. Back: it opens one eye, stretches and shakes.
         // A worn-out Riko dozes off sooner.
-        TimeSpan napAfter = Mood?.IsExhausted == true ? TimeSpan.FromMinutes(1) : IdleSleepAfter;
+        TimeSpan napAfter = Mood?.IsExhausted == true ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(_settings.NapMinutes);
         if (!_idleAsleep && _settings.IdleSleep && idle >= napAfter && _state == State.Perched)
         {
             _idleAsleep = true;
@@ -995,7 +1040,7 @@ public partial class BirdWindow : Window
     private void StartBreakReminder()
     {
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
         PixelPoint cursor = DesktopSensors.CursorPosition();
 
         // Land beside the cursor, never under it: on the side with more room.

@@ -47,6 +47,9 @@ public static class SpriteAssets
         return sheet;
     }
 
+    /// <summary>A picture for the app window (assets/ui).</summary>
+    public static BitmapSource Picture(string fileName) => Sheet(fileName);
+
     private static BitmapSource LoadSheet(string fileName)
     {
         var image = new BitmapImage();

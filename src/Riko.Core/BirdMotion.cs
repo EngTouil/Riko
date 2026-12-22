@@ -1,6 +1,6 @@
 namespace Riko.Core;
 
-/// <summary>How busy a bird is: calm (the Lively switch is off), normal, or playful because you just played with it.</summary>
+/// <summary>How busy a bird is: calm (set to Quiet), normal, or playful because you just played with it.</summary>
 public enum Pace { Calm, Normal, Playful }
 
 /// <summary>
@@ -13,8 +13,9 @@ public sealed class Playfulness
 
     public void PlayedWith(DateTime now) => _until = now + Lasts;
 
-    public Pace PaceAt(DateTime now, bool lively) =>
-        !lively ? Pace.Calm : now < _until ? Pace.Playful : Pace.Normal;
+    public Pace PaceAt(DateTime now, Temper temper) =>
+        temper == Temper.Quiet ? Pace.Calm :
+        temper == Temper.Playful || now < _until ? Pace.Playful : Pace.Normal;
 }
 
 /// <summary>Where a sitting bird's head points. The order is the way the head travels around.</summary>

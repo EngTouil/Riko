@@ -40,8 +40,8 @@ public sealed class SpeechBubble : Window
 
         var ink = (Brush)Application.Current.FindResource("Ink");
         // Half see-through, so the bubble doesn't hide what's behind it.
-        var cream = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFC, 0xF7));
-        var edge = new SolidColorBrush(Color.FromArgb(0xB0, 0x2F, 0x2D, 0x38));
+        var cream = new SolidColorBrush(WithAlpha(Theme.Get("Cream"), Theme.IsDark ? (byte)0xB0 : (byte)0x80));
+        var edge = new SolidColorBrush(WithAlpha(Theme.Get("Ink"), 0xB0));
 
         var label = new TextBlock
         {
@@ -95,6 +95,8 @@ public sealed class SpeechBubble : Window
             stay.Start();
         };
     }
+
+    private static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
 
     /// <summary>Centers the bubble over the bird, inside the screen.</summary>
     private void Place()

@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 {
     private readonly FocusSession _focus;
     private readonly Func<BirdWindow?> _bird;
+    private readonly RikoMood _mood;
     private readonly Func<FlockFriend?> _friend;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MainPage _page = MainPage.Home;
@@ -31,6 +32,10 @@ public partial class MainWindow : Window
     public event Action? StopFocusRequested;
     public event Action<RikoSettings>? SettingsChanged;
     public event Action? WelcomeDone;
+    /// <summary>You changed a setting.</summary>
+    public event Action? SettingTouched;
+    public event Action<string>? BackupRequested;
+    public event Action<System.Collections.Generic.IReadOnlyDictionary<string, string>>? RestoreRequested;
     /// <summary>A to-do was checked off.</summary>
     public event Action? TaskCompleted;
     public event Action<string>? AdoptRequested;
@@ -46,8 +51,14 @@ public partial class MainWindow : Window
         _friend = friend;
         _bird = bird;
 
+        _mood = mood;
         Logo.Source = SpriteAssets.Portrait();
+        PlantLeft.Source = SpriteAssets.Picture("plant_fern.png");
+        PlantRight.Source = SpriteAssets.Picture("plant_flowers.png");
+        LogoArea.MouseLeftButtonUp += (_, _) => LogoGiggle();
         HomePage.Attach(mood);
+        SettingsPage.FirstMet = mood.FirstMet;
+        Theme.Changed += () => { if (_page == MainPage.Todo) TodoPage.Render(); };
         TodoPage.Attach(todo, saveTodo);
         TodoPage.TaskCompleted += () => TaskCompleted?.Invoke();
         SlidingTabs.Attach(TabPill, TabPanel);
@@ -70,12 +81,17 @@ public partial class MainWindow : Window
 
         SettingsPage.SettingsChanged += s => SettingsChanged?.Invoke(s);
         SettingsPage.WelcomeDone += () => WelcomeDone?.Invoke();
+        SettingsPage.Touched += () => SettingTouched?.Invoke();
+        SettingsPage.BackupRequested += path => BackupRequested?.Invoke(path);
+        SettingsPage.RestoreRequested += files => RestoreRequested?.Invoke(files);
+        SettingsPage.ShowRequested += () => _bird()?.CrazyShow();
+        SettingsPage.DizzyRequested += () => _bird()?.GetDizzy();
 
         MinimizeButton.Click += (_, _) => WindowState = WindowState.Minimized;
         CloseButton.Click += (_, _) => HideSmooth();
         Header.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+            if (e.ButtonState == MouseButtonState.Pressed && !LogoArea.IsMouseOver) DragMove();
         };
         KeyDown += (_, e) =>
         {
@@ -114,6 +130,7 @@ public partial class MainWindow : Window
             tab.IsChecked = true;
         }
         bool wasHidden = !IsVisible || _hiding;
+        if (wasHidden && page is null) HomeTab.IsChecked = true;   // it always opens on Home
         _hiding = false;
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -171,6 +188,7 @@ public partial class MainWindow : Window
         TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
         FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+        PlantRight.Visibility = page == MainPage.Settings ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
         UpdateRunning();
 
@@ -183,7 +201,33 @@ public partial class MainWindow : Window
             MainPage.Settings => SettingsPage,
             _ => HomePage,
         };
-        if (changed && IsVisible) Motion.FadeIn(shown, fromY: 14, seconds: 0.32);
+        if (!changed || !IsVisible) return;
+        Motion.FadeIn(shown, fromY: 14, seconds: 0.32);
+        RikoSounds.Play(RikoSound.Tab);
+    }
+
+    /// <summary>Click the logo: it wiggles and giggles.</summary>
+    private void LogoGiggle()
+    {
+        var both = (TransformGroup)Logo.RenderTransform;
+        var wiggle = new DoubleAnimationUsingKeyFrames();
+        double[] angles = { -12, 11, -8, 6, -3, 0 };
+        for (int i = 0; i < angles.Length; i++)
+            wiggle.KeyFrames.Add(new EasingDoubleKeyFrame(angles[i], KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.09 * (i + 1)))));
+        both.Children[0].BeginAnimation(RotateTransform.AngleProperty, wiggle);
+        both.Children[1].BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(0, -5, TimeSpan.FromSeconds(0.12)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) });
+        RikoSounds.Play(RikoSound.Giggle);
+    }
+
+    private void ShowMoodDot()
+    {
+        var (color, words) =
+            _mood.IsExhausted ? ("EnergyColor", "Riko is sleepy") :
+            _mood.IsBored ? ("BoredColor", "Riko is bored") :
+            _mood.Happiness < 30 ? ("HappyColor", "Riko is a bit sad") : ("Accent", "Riko is happy");
+        MoodDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color);
+        LogoArea.ToolTip = words;
     }
 
     /// <summary>A cute line about the focus session for the Home page, or null when there is none.</summary>
@@ -201,6 +245,7 @@ public partial class MainWindow : Window
         if (!IsVisible) return;
         DateTime now = DateTime.Now;
         BirdWindow? bird = _bird();
+        ShowMoodDot();
         if (_page == MainPage.Home)
             HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", bird?.FacingRight ?? false, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, now);   // only the page you see is refreshed

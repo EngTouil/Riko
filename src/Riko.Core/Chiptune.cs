@@ -1,7 +1,7 @@
 namespace Riko.Core;
 
 /// <summary>Riko's little sounds. All of them are made in code; there are no sound files.</summary>
-public enum RikoSound { LandingChirp, WingFlaps, Giggle, HappyTrill, SleepyPeep, Pop, Fanfare }
+public enum RikoSound { LandingChirp, WingFlaps, Giggle, HappyTrill, SleepyPeep, Pop, Fanfare, Tick, Tab }
 
 /// <summary>
 /// An 8-bit style synthesizer: square waves and noise, like an old game console.
@@ -57,6 +57,12 @@ public static class Chiptune
                 break;
             case RikoSound.SleepyPeep:              // a soft yawning "peeeep" sliding down
                 Sweep(s, 950 * p, 480 * p, 0.28, 0.25, softness: 0.6);
+                break;
+            case RikoSound.Tick:                    // a tiny soft click (switches)
+                Sweep(s, 1100 * p, 700 * p, 0.018, 0.5, softness: 0.8);
+                break;
+            case RikoSound.Tab:                     // a short "chip" (another page)
+                Sweep(s, 1500 * p, 2100 * p, 0.04, 0.4, softness: 0.5);
                 break;
             case RikoSound.Pop:                     // a bubbly pop
                 Sweep(s, 650 * p, 160 * p, 0.05, 0.5);
@@ -118,6 +124,30 @@ public static class Chiptune
         if (i < edge) return (double)i / edge;
         if (i > n - edge) return (double)(n - i) / edge;
         return 1;
+    }
+
+    /// <summary>A copy of a 16-bit WAV file at another volume (0–100).</summary>
+    public static byte[] AtVolume(byte[] wav, int volume)
+    {
+        if (volume >= 100) return wav;
+        byte[] copy = (byte[])wav.Clone();
+        double gain = Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 1.6);   // ears hear loudness, not numbers: half way feels like half
+        // Find the "data" part; everything before it is the description of the sound.
+        int at = 12;
+        while (at + 8 <= copy.Length)
+        {
+            int size = BitConverter.ToInt32(copy, at + 4);
+            if (copy[at] == 'd' && copy[at + 1] == 'a' && copy[at + 2] == 't' && copy[at + 3] == 'a')
+            {
+                int end = (int)Math.Min(copy.Length, at + 8L + size);
+                for (int i = at + 8; i + 1 < end; i += 2)
+                    BitConverter.TryWriteBytes(copy.AsSpan(i, 2), (short)(BitConverter.ToInt16(copy, i) * gain));
+                break;
+            }
+            if (size < 0) break;
+            at += 8 + size + (size & 1);
+        }
+        return copy;
     }
 
     /// <summary>16-bit mono PCM in a standard WAV container.</summary>

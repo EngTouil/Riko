@@ -160,7 +160,7 @@ public partial class TodoView : UserControl
 
     private FrameworkElement Row(TodoItem item)
     {
-        var background = new SolidColorBrush(Colors.White);
+        var background = new SolidColorBrush(Theme.Get("Card"));
         var card = new Border
         {
             Background = background,
@@ -241,7 +241,7 @@ public partial class TodoView : UserControl
         };
 
         // Hover: the card warms up a little and the ✕ appears.
-        Color normal = Colors.White, hover = ((SolidColorBrush)FindResource("RowHover")).Color;
+        Color normal = Theme.Get("Card"), hover = Theme.Get("RowHover");
         card.MouseEnter += (_, _) =>
         {
             background.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(hover, TimeSpan.FromSeconds(0.15)));

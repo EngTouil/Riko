@@ -81,7 +81,7 @@ def clips():
     A['dance']=[(k,80,a,b) for k,_,a,b in d_bob()]; A['dance_fast']=[(k,55,a,b) for k,_,a,b in d_bob()]
     A['dance_step']=d_step(); A['dance_spin']=d_spin(); A['dance_wave']=d_wave(); A['dance_sway']=d_sway(); A['dance_jump']=d_jump()
     # ---- reactions
-    A['giggle']=c_giggle(); A['click_spin']=c_spin(); A['click_puff']=c_puff(); A['click_bow']=c_bow(); A['sing']=sing(False); A['sing_show']=sing(True)
+    A['giggle']=c_giggle(); A['click_spin']=c_spin(); A['click_puff']=c_puff(); A['click_bow']=c_bow(); A['dizzy']=[P(80,head='q',tilt=(0,8,12,8,0,-8,-12,-8)[i%8],hx=(0,1,2,1,0,-1,-2,-1)[i%8],hy=(0,0,1,1,0,0,1,1)[i%8],y=1,eye=.5 if i%6 else 0,crest=('low','flat')[i//2%2],wing='loose',tail=(0,-8,-12,-8,0,8,12,8)[i%8],fx=[('spark',HX-6+(0,3,6,8,6,3)[i%6],HY+(3,1,2,4,6,5)[i%6])]) for i in range(24)]+[P(80,eye=0,crest='dip'),P(60,x=1,eye=0),P(60,x=-1,eye=0),P(60,x=1,eye=0),P(80,crest='up'),P(80)]; A['sing']=sing(False); A['sing_show']=sing(True)
     bo=bored(); q0=next(i for i,(k,*_) in enumerate(bo) if k.get('head')=='q' and k.get('flip_head')); A['bored_pebble']=bo[6:q0-2]; A['bored_tail']=bo[q0:-9]
     A['tired']=tired()
     A['droopy']=[P(90,y=1,hy=1+(i//12%2),eye=0,crest='flat',wing='loose',tail=-6) for i in range(24)]*2+[P(90,y=1,hy=1,eye=.5,crest='low',wing='loose',tail=-6)]*3+[P(90,y=1,hy=1,crest='low',wing='loose',tail=-6)]*5

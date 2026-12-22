@@ -102,10 +102,10 @@ public partial class FlockView : UserControl
             var row = new TextBlock
             {
                 Text = "•  " + line,
-                Foreground = (System.Windows.Media.Brush)FindResource("Ink"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 3, 0, 3),
             };
+            row.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
             LogPanel.Children.Add(row);
             if (IsVisible) Motion.FadeIn(row, 6, 0.25);
         }

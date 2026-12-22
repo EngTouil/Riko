@@ -340,7 +340,7 @@ public partial class BirdWindow
     private bool TryWalk()
     {
         if (DateTime.UtcNow < _nextWalkAt || _player.IsPlayingOnce) return false;
-        _nextWalkAt = DateTime.UtcNow.AddSeconds((12 + _rng.NextDouble() * 18) * (Pace == Pace.Playful ? 1 : 2.5));   // every 12–30 s, or 30–75 s when left alone
+        _nextWalkAt = DateTime.UtcNow.AddSeconds((12 + _rng.NextDouble() * 18) * (Pace switch { Pace.Playful => 1, Pace.Normal => 2.5, _ => 5 }));   // every 12–30 s; 30–75 s left alone; 1–2.5 min on Quiet
 
         var (lo, hi) = PerchSpan();
         int distance = _rng.Next(8, 31) * _scale;
@@ -436,7 +436,7 @@ public partial class BirdWindow
         MischiefDone?.Invoke();
 
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
         var from = new PixelPoint(Math.Clamp(_anchor.X, work.Left + EdgeMargin, work.Right - EdgeMargin), _anchor.Y);
         StartFlight(PerchPlanner.DropBelow(from, edges, work, EdgeMargin), flaps: false);   // keep the giggle audible
     }

@@ -2,6 +2,17 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.3.0: A new home (in progress)
+- New look: soft 90s edges, little plants in the corners, and a mood dot next to the logo (click the logo!)
+- Dark mode in cocoa colors
+- New Settings page: a menu on the left, one short line per switch, and a "?" for the details
+- Quiet, Normal or Playful: one choice for how Riko should be (it replaces the Lively switch)
+- New settings: taskbar only, night hours, how long before a nap, how often he shares a thought, a volume for the song, a sound at the end of a focus session
+- Games: add your own from a list of open programs, and remove them with one click
+- Back up your Riko in one file and restore it on a new PC
+- About: days together, what's new, and a button that opens the download page
+- Two secrets
+
 ## 1.2.2: Safer for games
 - Riko stays hidden while something is fullscreen, also when you Alt+Tab or open Windows Settings, a chat or the Start menu on top of it
 - Knows Ubisoft's new anti-cheat (Rainbow Six Siege, since September 2026) and more games by name

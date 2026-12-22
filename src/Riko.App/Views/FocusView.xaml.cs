@@ -59,7 +59,7 @@ public partial class FocusView : UserControl
         PhaseText.Text = _paused ? "Paused, take your time" : focus ? "Focusing together" : "Stretch time!";
         double fraction = session.PhaseLength.TotalSeconds > 0 ? left.TotalSeconds / session.PhaseLength.TotalSeconds : 0;
         ProgressArc.Data = Arc(fraction);
-        ProgressArc.Stroke = (Brush)FindResource(focus ? "Accent" : "EnergyColor");
+        ProgressArc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, focus ? "Accent" : "EnergyColor");
         ProgressArc.Opacity = _paused ? 0.45 : 1;
 
         StartButton.Visibility = Visibility.Collapsed;
@@ -77,7 +77,7 @@ public partial class FocusView : UserControl
         TimeText.Text = Format(TimeSpan.FromMinutes(SelectedPreset.FocusMinutes));
         PhaseText.Text = "Ready when you are";
         ProgressArc.Data = Arc(1);
-        ProgressArc.Stroke = (Brush)FindResource("Accent");
+        ProgressArc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
         ProgressArc.Opacity = 1;
         StartButton.Visibility = Visibility.Visible;
         RunningButtons.Visibility = Visibility.Collapsed;

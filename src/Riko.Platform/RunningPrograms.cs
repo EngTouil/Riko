@@ -41,19 +41,54 @@ public static class RunningPrograms
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr hObject);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    /// <summary>
+    /// The programs that have a window open right now, for "pick your game from a list" in Settings.
+    /// Windows tells which program number a window belongs to; the names come from the same list as
+    /// <see cref="Names"/>. No program is opened or touched. Only used when you press the button.
+    /// </summary>
+    public static IReadOnlyList<string> WithWindows()
+    {
+        var byId = new Dictionary<uint, string>();
+        Visit(entry => byId[entry.th32ProcessID] = entry.szExeFile);
+        var found = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        NativeMethods.EnumWindows((hWnd, _) =>
+        {
+            if (!NativeMethods.IsWindowVisible(hWnd) || NativeMethods.GetWindowTextLength(hWnd) == 0) return true;
+            if (GetWindowThreadProcessId(hWnd, out uint id) != 0 && byId.TryGetValue(id, out string? name) && !NotGames.Contains(name)) found.Add(name);
+            return true;
+        }, IntPtr.Zero);
+        return found.ToList();
+    }
+
+    // Parts of Windows, and Riko itself.
+    private static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Riko.exe", "explorer.exe", "ApplicationFrameHost.exe", "TextInputHost.exe", "SystemSettings.exe", "ShellExperienceHost.exe",
+        "StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe", "LockApp.exe", "Taskmgr.exe", "cmd.exe", "WindowsTerminal.exe", "conhost.exe",
+    };
+
     /// <summary>Program file names such as "explorer.exe". Empty if Windows can't give the list.</summary>
     public static List<string> Names()
     {
         var names = new List<string>(256);
+        Visit(entry => names.Add(entry.szExeFile));
+        return names;
+    }
+
+    private static void Visit(Action<PROCESSENTRY32W> each)
+    {
         IntPtr snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == InvalidHandle || snapshot == IntPtr.Zero) return names;
+        if (snapshot == InvalidHandle || snapshot == IntPtr.Zero) return;
         try
         {
             var entry = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
-            if (!Process32FirstW(snapshot, ref entry)) return names;
+            if (!Process32FirstW(snapshot, ref entry)) return;
             do
             {
-                if (!string.IsNullOrEmpty(entry.szExeFile)) names.Add(entry.szExeFile);
+                if (!string.IsNullOrEmpty(entry.szExeFile)) each(entry);
             }
             while (Process32NextW(snapshot, ref entry));
         }
@@ -61,6 +96,5 @@ public static class RunningPrograms
         {
             CloseHandle(snapshot);   // the snapshot itself, not another program
         }
-        return names;
     }
 }

@@ -4,14 +4,14 @@
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
         <!-- Riko live, in a soft green circle -->
         <Grid Width="220" Height="220" HorizontalAlignment="Center">
-            <Ellipse Fill="{StaticResource Badge}" />
+            <Ellipse Fill="{DynamicResource Badge}" />
             <Canvas>
                 <Image x:Name="LiveRiko" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"
                        RenderTransformOrigin="0.5,0.5" />
             </Canvas>
         </Grid>
 
-        <TextBlock x:Name="ActivityText" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+        <TextBlock x:Name="ActivityText" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                    HorizontalAlignment="Center" Margin="0,20,0,0" />
         <!-- How close you two are -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
@@ -27,14 +27,14 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Viewbox Width="16" Height="16" VerticalAlignment="Center">
-                            <Path Data="M12,21 C5,15 2,12 2,8 A5,5 0 0 1 12,6 A5,5 0 0 1 22,8 C22,12 19,15 12,21 Z" Fill="{StaticResource HappyColor}" />
+                            <Path Data="M12,21 C5,15 2,12 2,8 A5,5 0 0 1 12,6 A5,5 0 0 1 22,8 C22,12 19,15 12,21 Z" Fill="{DynamicResource HappyColor}" />
                         </Viewbox>
-                        <TextBlock Text="Happy" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="8,0,0,0"
+                        <TextBlock Text="Happy" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="8,0,0,0"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <Grid x:Name="HappyTrack" Height="10" Margin="0,12,0,0">
-                        <Border CornerRadius="5" Background="{StaticResource Soft}" />
-                        <Border x:Name="HappyBar" CornerRadius="5" Background="{StaticResource HappyColor}" HorizontalAlignment="Left" />
+                        <Border CornerRadius="5" Background="{DynamicResource Soft}" />
+                        <Border x:Name="HappyBar" CornerRadius="5" Background="{DynamicResource HappyColor}" HorizontalAlignment="Left" />
                     </Grid>
                     <TextBlock x:Name="HappyWord" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                 </StackPanel>
@@ -43,14 +43,14 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Viewbox Width="16" Height="16" VerticalAlignment="Center">
-                            <Path Data="M13,2 L4,14 L11,14 L10,22 L19,10 L12,10 Z" Fill="{StaticResource EnergyColor}" />
+                            <Path Data="M13,2 L4,14 L11,14 L10,22 L19,10 L12,10 Z" Fill="{DynamicResource EnergyColor}" />
                         </Viewbox>
-                        <TextBlock Text="Energy" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="8,0,0,0"
+                        <TextBlock Text="Energy" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="8,0,0,0"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <Grid x:Name="EnergyTrack" Height="10" Margin="0,12,0,0">
-                        <Border CornerRadius="5" Background="{StaticResource Soft}" />
-                        <Border x:Name="EnergyBar" CornerRadius="5" Background="{StaticResource EnergyColor}" HorizontalAlignment="Left" />
+                        <Border CornerRadius="5" Background="{DynamicResource Soft}" />
+                        <Border x:Name="EnergyBar" CornerRadius="5" Background="{DynamicResource EnergyColor}" HorizontalAlignment="Left" />
                     </Grid>
                     <TextBlock x:Name="EnergyWord" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                 </StackPanel>
@@ -59,14 +59,14 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Viewbox Width="16" Height="16" VerticalAlignment="Center">
-                            <Path Data="M4,3 L20,3 A2,2 0 0 1 22,5 L22,15 A2,2 0 0 1 20,17 L9,17 L4,21 L4,17 A2,2 0 0 1 2,15 L2,5 A2,2 0 0 1 4,3 Z" Fill="{StaticResource BoredColor}" />
+                            <Path Data="M4,3 L20,3 A2,2 0 0 1 22,5 L22,15 A2,2 0 0 1 20,17 L9,17 L4,21 L4,17 A2,2 0 0 1 2,15 L2,5 A2,2 0 0 1 4,3 Z" Fill="{DynamicResource BoredColor}" />
                         </Viewbox>
-                        <TextBlock Text="Bored" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="8,0,0,0"
+                        <TextBlock Text="Bored" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="8,0,0,0"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <Grid x:Name="BoredTrack" Height="10" Margin="0,12,0,0">
-                        <Border CornerRadius="5" Background="{StaticResource Soft}" />
-                        <Border x:Name="BoredBar" CornerRadius="5" Background="{StaticResource BoredColor}" HorizontalAlignment="Left" />
+                        <Border CornerRadius="5" Background="{DynamicResource Soft}" />
+                        <Border x:Name="BoredBar" CornerRadius="5" Background="{DynamicResource BoredColor}" HorizontalAlignment="Left" />
                     </Grid>
                     <TextBlock x:Name="BoredWord" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                 </StackPanel>

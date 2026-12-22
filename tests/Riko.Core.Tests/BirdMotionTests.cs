@@ -94,11 +94,12 @@ public class BirdMotionTests
     {
         var now = new DateTime(2026, 12, 22, 12, 0, 0);
         var play = new Playfulness();
-        Assert.Equal(Pace.Normal, play.PaceAt(now, lively: true));
+        Assert.Equal(Pace.Normal, play.PaceAt(now, Temper.Normal));
         play.PlayedWith(now);
-        Assert.Equal(Pace.Playful, play.PaceAt(now.AddMinutes(2), true));
-        Assert.Equal(Pace.Calm, play.PaceAt(now.AddMinutes(2), false));      // switched off: always calm
-        Assert.Equal(Pace.Normal, play.PaceAt(now.AddMinutes(4), true));
+        Assert.Equal(Pace.Playful, play.PaceAt(now.AddMinutes(2), Temper.Normal));
+        Assert.Equal(Pace.Calm, play.PaceAt(now.AddMinutes(2), Temper.Quiet));      // Quiet: always calm
+        Assert.Equal(Pace.Normal, play.PaceAt(now.AddMinutes(4), Temper.Normal));
+        Assert.Equal(Pace.Playful, play.PaceAt(now.AddMinutes(60), Temper.Playful));
     }
 
     [Fact]

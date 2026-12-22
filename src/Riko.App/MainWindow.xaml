@@ -21,7 +21,7 @@
 
         <!-- The soft shadow is its own layer, drawn once and kept as a picture (BitmapCache).
              Before, the shadow wrapped all the content, so every little change inside redrew the whole window. -->
-        <Border CornerRadius="22" Background="{StaticResource Cream}" IsHitTestVisible="False">
+        <Border CornerRadius="22" Background="{DynamicResource Cream}" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#4A3A2A" />
             </Border.Effect>
@@ -30,7 +30,7 @@
             </Border.CacheMode>
         </Border>
 
-        <Border CornerRadius="22" Background="{StaticResource Cream}">
+        <Border CornerRadius="22" Background="{DynamicResource Cream}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -45,15 +45,23 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image x:Name="Logo" Width="24" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                    <TextBlock Text="Riko" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                <StackPanel x:Name="LogoArea" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left"
+                            Background="Transparent" Cursor="Hand">
+                    <Image x:Name="Logo" Width="24" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           RenderTransformOrigin="0.5,1">
+                        <Image.RenderTransform>
+                            <TransformGroup><RotateTransform /><TranslateTransform /></TransformGroup>
+                        </Image.RenderTransform>
+                    </Image>
+                    <TextBlock Text="Riko" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                                Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <!-- How Riko feels: green happy, yellow sleepy, purple bored, pink a bit sad -->
+                    <Ellipse x:Name="MoodDot" Width="9" Height="9" Margin="8,4,0,0" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <Border Grid.Column="1" Background="{StaticResource Soft}" CornerRadius="20" Padding="4">
+                <Border Grid.Column="1" Background="{DynamicResource Soft}" CornerRadius="20" Padding="4">
                     <Grid>
-                    <Border x:Name="TabPill" Background="{StaticResource Card}" CornerRadius="16" />
+                    <Border x:Name="TabPill" Background="{DynamicResource TabPill}" CornerRadius="16" />
                     <StackPanel x:Name="TabPanel" Orientation="Horizontal">
                         <RadioButton x:Name="HomeTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Home" IsChecked="True" />
                         <RadioButton x:Name="FocusTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Focus" />
@@ -69,6 +77,12 @@
                     <Button x:Name="CloseButton" Style="{StaticResource Round}" ToolTip="Close (I'll stay on your desktop)" />
                 </StackPanel>
             </Grid>
+
+            <!-- Little pixel plants in the empty corners -->
+            <Image x:Name="PlantLeft" Grid.RowSpan="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,10"
+                   Stretch="None" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+            <Image x:Name="PlantRight" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10"
+                   Stretch="None" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="NearestNeighbor" />
 
             <!-- Pages -->
             <Grid Grid.Row="1" Margin="24,18,24,24">

@@ -38,7 +38,8 @@ public static class RikoSounds
         PlayNow(sound, pitch);
     }
 
-    private static byte[]? _clickWav;
+    private static byte[]? _clickWav, _songAtVolume;
+    private static int _songVolume = -1;
     private static DateTime _songUntil;
 
     /// <summary>
@@ -47,11 +48,17 @@ public static class RikoSounds
     /// </summary>
     public static void PlayClick()
     {
-        if (!_settings.ClickSound) return;
+        if (!HasSong) return;
+        _previewStarted = default;
         try
         {
             _clickWav ??= LoadResource("pack://application:,,,/Assets/riko_click.wav");
-            PlayBytes(_clickWav, TimeSpan.FromSeconds(7.2));
+            if (_songAtVolume is null || _songVolume != _settings.SongVolume)
+            {
+                _songVolume = _settings.SongVolume;
+                _songAtVolume = Chiptune.AtVolume(_clickWav, _songVolume);
+            }
+            PlayBytes(_songAtVolume, TimeSpan.FromSeconds(7.2));
             _songUntil = DateTime.UtcNow.AddSeconds(7);
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or TimeoutException)
@@ -60,11 +67,12 @@ public static class RikoSounds
         }
     }
 
-    public static bool HasSong => _settings.ClickSound;
+    public static bool HasSong => _settings.ClickSound && _settings.SongVolume > 0;
 
     /// <summary>Riko stopped singing halfway.</summary>
     public static void StopSong()
     {
+        _previewStarted = default;
         _player?.Stop();
         _songUntil = default;
         PlayingUntil = DateTime.UtcNow.AddMilliseconds(400);
@@ -90,6 +98,30 @@ public static class RikoSounds
         _player.Play();
         PlayingUntil = DateTime.UtcNow + length + TimeSpan.FromMilliseconds(400);
     }
+
+    /// <summary>The ta-da at the end of a focus session. It has its own switch, so it also plays when the chirps are off.</summary>
+    public static void PlaySessionEnd()
+    {
+        if (_settings.EndSound != true || _settings.Volume <= 0 || DesktopSensors.IsQuietTime()) return;
+        PlayNow(RikoSound.Fanfare, 1.0);
+    }
+
+    /// <summary>The song's volume slider: a second of the song at the new volume.</summary>
+    public static void PreviewSong()
+    {
+        PlayClick();
+        DateTime started = DateTime.UtcNow;
+        _previewStarted = started;
+        var stop = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.2) };
+        stop.Tick += (_, _) =>
+        {
+            stop.Stop();
+            if (_previewStarted == started) StopSong();
+        };
+        stop.Start();
+    }
+
+    private static DateTime _previewStarted;
 
     /// <summary>Plays a sound ignoring focus and quiet time (the volume slider's preview).</summary>
     public static void Preview(RikoSound sound)

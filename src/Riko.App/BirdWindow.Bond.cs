@@ -126,12 +126,14 @@ public partial class BirdWindow
 
         if (!_settings.Quotes) return;
         bool onDesktop = DesktopSensors.IsDesktopForeground();
-        if (onDesktop && !_wasOnDesktop && _rng.Next(2) == 0) _quoteDueUntil = DateTime.UtcNow.AddSeconds(20);   // about 1 time in 2
+        if (onDesktop && !_wasOnDesktop && _rng.NextDouble() < QuoteChance) _quoteDueUntil = DateTime.UtcNow.AddSeconds(20);
         if (!onDesktop) _quoteDueUntil = default;   // too late, you moved on
         _wasOnDesktop = onDesktop;
     }
 
     // ------------------------------------------------------------------ quotes
+
+    private double QuoteChance => _settings.QuotesHowOften switch { HowOften.Rarely => 0.2, HowOften.Often => 0.9, _ => 0.5 };
 
     private DateTime _quoteDueUntil;     // a thought is waiting for a calm moment, until then
 
@@ -180,7 +182,7 @@ public partial class BirdWindow
     private void StartBoredVisit()
     {
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
         PixelPoint cursor = DesktopSensors.CursorPosition();
         int side = cursor.X > (work.Left + work.Right) / 2 ? -1 : 1;
         PerchTarget perch = PerchPlanner.DropBelow(new PixelPoint(cursor.X + side * 25 * _scale, cursor.Y), edges, work, EdgeMargin);
@@ -309,7 +311,7 @@ public partial class BirdWindow
     {
         _ride = null;
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = PerchEdges(work);
         var from = new PixelPoint(Math.Clamp(_anchor.X, work.Left + EdgeMargin, work.Right - EdgeMargin), _anchor.Y);
         StartFlight(PerchPlanner.DropBelow(from, edges, work, EdgeMargin));
     }

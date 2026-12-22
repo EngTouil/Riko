@@ -412,7 +412,7 @@ public partial class FriendWindow : Window
                 PixelRect work = DesktopSensors.WorkArea();
                 IntPtr self = _hwnd;
                 int minWidth = EdgeMargin * 2, headroom = Headroom;
-                _edgeScan = Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
+                _edgeScan = _leader.TaskbarOnly ? Task.FromResult<IReadOnlyList<PerchEdge>>(Array.Empty<PerchEdge>()) : Task.Run(() => DesktopSensors.FindWindowEdges(self, work, minWidth, headroom));
             }
             if (_edgeScan is { IsCompleted: true } scan)
             {
@@ -526,7 +526,7 @@ public partial class FriendWindow : Window
         RecordDrag(DesktopSensors.CursorPosition());
         var (vx, vy) = ThrowVelocity();
         PixelRect work = DesktopSensors.WorkArea();
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = _leader.PerchEdges(work);
         var screen = new PixelRect(work.Left + EdgeMargin, work.Top + Headroom,
                                    Math.Max(work.Left + EdgeMargin, work.Right - EdgeMargin), work.Bottom);
         PixelPoint aim = FreeFlight.PredictCoastEnd(_anchor, vx, vy, _scale, screen);
@@ -915,7 +915,7 @@ public partial class FriendWindow : Window
         PixelRect work = DesktopSensors.WorkArea();
         PixelPoint cursor = DesktopSensors.CursorPosition();
         if (Math.Abs(cursor.X - _anchor.X) < 80 * _scale && Math.Abs(cursor.Y - _anchor.Y) < 80 * _scale) return false;
-        var edges = DesktopSensors.FindWindowEdges(_hwnd, work, EdgeMargin * 2, Headroom);
+        var edges = _leader.PerchEdges(work);
         int side = cursor.X > (work.Left + work.Right) / 2 ? -1 : 1;
         PerchTarget perch = PerchPlanner.DropBelow(new PixelPoint(cursor.X + side * 30 * _scale, cursor.Y), edges, work, EdgeMargin);
         _visitingCursor = true;
