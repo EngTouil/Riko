@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Riko.Core;
 
@@ -23,6 +24,7 @@ public partial class FocusView : UserControl
     private bool _paused;
     private bool _running;
     private Window? _window;
+    private bool _listBelow;
 
     public FocusView()
     {
@@ -38,6 +40,11 @@ public partial class FocusView : UserControl
         ShortChoice.Checked += (_, _) => ShowIdle();
         LongChoice.Checked += (_, _) => ShowIdle();
         DeepChoice.Checked += (_, _) => ShowIdle();
+        // Placed by hand: some PCs have menus set to open to the left, and then it would hang out of the window.
+        TaskPopup.CustomPopupPlacementCallback = (list, button, _) => new[]
+        {
+            new CustomPopupPlacement(new Point(0, _listBelow ? button.Height + 4 : -list.Height - 4), PopupPrimaryAxis.Vertical),
+        };
         // The list closes when you click the button again, pick something, or click anywhere else.
         TaskButton.Click += (_, _) =>
         {
@@ -108,11 +115,21 @@ public partial class FocusView : UserControl
     {
         if (_running) return;
         TaskChoices.Children.Clear();
-        AddChoice("Nothing special", null);
         foreach (TodoItem item in _todo.Open()) AddChoice(item.Text, item.Id);
+        if (TaskChoices.Children.Count == 0)
+        {
+            var hint = new TextBlock { Text = "No tasks yet. Add one in To-do!", Margin = new Thickness(12, 3, 12, 4) };
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            TaskChoices.Children.Add(hint);
+        }
+        else AddChoice("Nothing special", null, at: 0);
+        // Below the button if there is room in the window, above it otherwise.
+        var box = (FrameworkElement)TaskPopup.Child;
+        box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        _listBelow = TaskButton.TranslatePoint(new Point(0, TaskButton.ActualHeight), this).Y + 4 + box.DesiredSize.Height < ActualHeight + 18;      // the window has a 24 wide edge below the page
         TaskPopup.IsOpen = true;
 
-        void AddChoice(string text, Guid? id)
+        void AddChoice(string text, Guid? id, int? at = null)
         {
             var words = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
             words.SetResourceReference(TextBlock.ForegroundProperty, id is null ? "Muted" : "Ink");
@@ -126,7 +143,7 @@ public partial class FocusView : UserControl
                 TaskPopup.IsOpen = false;
                 ShowTask();
             };
-            TaskChoices.Children.Add(row);
+            TaskChoices.Children.Insert(at ?? TaskChoices.Children.Count, row);
         }
     }
 

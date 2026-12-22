@@ -56,7 +56,7 @@
                     <Button x:Name="NotYetButton" Style="{StaticResource SoftButton}" Content="Not yet" Width="100" Margin="10,0,0,0" />
                 </StackPanel>
             </Grid>
-            <Popup x:Name="TaskPopup" PlacementTarget="{Binding ElementName=TaskButton}" Placement="Top" VerticalOffset="-4" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
+            <Popup x:Name="TaskPopup" PlacementTarget="{Binding ElementName=TaskButton}" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
                 <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource ToggleOff}" BorderThickness="1.5,1.5,1.5,3" CornerRadius="14" Padding="6" Width="300" MaxHeight="250">
                     <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" local:SmoothScroll.IsEnabled="True">
                         <ScrollViewer.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" /></ScrollViewer.Resources>

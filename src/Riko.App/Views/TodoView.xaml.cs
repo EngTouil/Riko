@@ -49,6 +49,7 @@ public partial class TodoView : UserControl
         Notepad.Source = SpriteAssets.Picture("notepad.png");
         SetIcon(MoreButton, DotsIcon, filled: true);
         AddButton.Click += (_, _) => AddTask();
+        InputBox.MouseLeftButtonDown += (_, e) => { Input.Focus(); e.Handled = true; };      // the whole box is yours to click
         Input.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter) AddTask();
