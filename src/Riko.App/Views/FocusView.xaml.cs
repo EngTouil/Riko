@@ -6,11 +6,9 @@ using Riko.Core;
 
 namespace Riko.App;
 
-/// <summary>Focus page: the ring with Riko's desk, what you work on, Start / Pause / Stop, and the way to the garden.</summary>
+/// <summary>Focus page: Riko's desk with the time on his chalkboard, what you work on, Start / Pause / Stop, and the garden.</summary>
 public partial class FocusView : UserControl
 {
-    private const double RingSize = 430, RingRadius = 204;
-
     /// <summary>The session length, and the task you picked (or null).</summary>
     public event Action<FocusPreset, TodoItem?>? StartRequested;
     public event Action? PauseRequested;
@@ -55,7 +53,9 @@ public partial class FocusView : UserControl
         };
         YesButton.Click += (_, _) => Answer(finished: true);
         NotYetButton.Click += (_, _) => Answer(finished: false);
-        GardenButton.Click += (_, _) => ShowGarden(true);
+        Desk.GardenRequested += () => ShowGarden(true);
+        BoardText.Margin = new Thickness(DeskScene.Board.X, DeskScene.Board.Y, 0, 0);
+        BoardText.Width = DeskScene.Board.Width;
         Garden.BackRequested += () => ShowGarden(false);
         ShowIdle();
     }
@@ -146,16 +146,16 @@ public partial class FocusView : UserControl
     {
         TodoItem? ask = _garden.AskAbout is { } id ? _todo.Items.Find(i => i.Id == id && !i.Done) : null;
         bool asking = ask is not null;
-        TaskTitle.Text = asking ? "Did we finish it?" : "Working on";
-        QuestionText.Text = ask?.Text ?? "";
-        QuestionText.Visibility = AnswerButtons.Visibility = asking ? Visibility.Visible : Visibility.Collapsed;
-        TaskButton.Visibility = asking ? Visibility.Collapsed : Visibility.Visible;
+        if (asking) QuestionText.Text = $"Did we finish “{ask!.Text}”?";
+        Show(QuestionRow, asking);
+        Show(TaskRow, !asking && !_running);         // while it runs, the board says it
+        Show(TodayText, !asking && !_running);
         string text = Task?.Text ?? "Nothing special";
         TaskText.Text = text;
-        TaskButton.ToolTip = text.Length > 30 ? text : null;
-        TaskButton.IsHitTestVisible = !_running;
-        TaskArrow.Visibility = _running ? Visibility.Hidden : Visibility.Visible;
+        TaskButton.ToolTip = text.Length > 40 ? text : null;
     }
+
+    private static void Show(UIElement part, bool visible) => part.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
     // ------------------------------------------------------------------ the timer
 
@@ -168,6 +168,8 @@ public partial class FocusView : UserControl
     {
         TodayText.Text = _garden.TodayLine(now);
         ShowTask();
+        int plants = _garden.Plants.Count;
+        Desk.ShowShelf(plants > 0 ? _garden.Plants[^1] : null, plants > 1 ? _garden.Plants[^2] : null);
         double done = session.PhaseLength > TimeSpan.Zero ? session.Worked(now) / session.PhaseLength : 0;
         if (_garden.Growing is { } growing) Desk.ShowPlant(growing.Kind, growing.Size, Plants.Stage(done));
         else if (_garden.InPot is { } grown) Desk.ShowPlant(grown.Kind, grown.Size, Plants.Stages - 1);
@@ -186,16 +188,15 @@ public partial class FocusView : UserControl
         _paused = session.IsPaused;
         TimeText.Text = Format(session.Remaining(now));
         bool focus = session.Phase == FocusPhase.Focus;
-        PhaseText.Text = _paused ? "Paused, take your time" : focus ? "Focusing together" : "Tea time!";
-        ProgressArc.Data = Arc(1 - done);
-        ProgressArc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, focus ? "Accent" : "EnergyColor");
-        ProgressArc.Opacity = _paused ? 0.45 : 1;
+        PhaseText.Text = _paused ? "Paused, take your time" : !focus ? "Tea time!" : _garden.Growing?.Task ?? "Focusing together";
+        TimeBar.Width = TimeTrack.Width * Math.Clamp(1 - done, 0, 1);
+        TimeText.Opacity = TimeTrack.Opacity = _paused ? 0.55 : 1;
 
+        PresetBox.Visibility = Visibility.Collapsed;
         StartButton.Visibility = Visibility.Collapsed;
         RunningButtons.Visibility = Visibility.Visible;
         if (justStarted) Motion.FadeIn(RunningButtons, fromY: 8, seconds: 0.25);
         PauseButton.Content = _paused ? "Resume" : "Pause";
-        PresetBox.IsEnabled = false;
     }
 
     private void ShowIdle()
@@ -205,34 +206,19 @@ public partial class FocusView : UserControl
         _paused = false;
         TimeText.Text = Format(TimeSpan.FromMinutes(SelectedPreset.FocusMinutes));
         PhaseText.Text = "Ready when you are";
-        ProgressArc.Data = Arc(1);
-        ProgressArc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
-        ProgressArc.Opacity = 1;
+        TimeBar.Width = TimeTrack.Width;
+        TimeText.Opacity = TimeTrack.Opacity = 1;
+        PresetBox.Visibility = Visibility.Visible;
         StartButton.Visibility = Visibility.Visible;
         RunningButtons.Visibility = Visibility.Collapsed;
-        if (wasRunning) Motion.FadeIn(StartButton, fromY: 8, seconds: 0.25);
-        PresetBox.IsEnabled = true;
+        if (wasRunning)
+        {
+            Motion.FadeIn(StartButton, fromY: 8, seconds: 0.25);
+            Motion.FadeIn(PresetBox, fromY: 8, seconds: 0.25);
+        }
         ShowTask();
     }
 
     private static string Format(TimeSpan t) =>
         t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes:00}:{t.Seconds:00}";
-
-    /// <summary>The colored arc: the part of the time that is left, starting at the top, going clockwise.</summary>
-    private static Geometry Arc(double fraction)
-    {
-        fraction = Math.Clamp(fraction, 0, 1);
-        const double r = RingRadius, c = RingSize / 2;
-        if (fraction <= 0.0001) return Geometry.Empty;
-        if (fraction >= 0.9999) return new EllipseGeometry(new Point(c, c), r, r);
-
-        double angle = fraction * 2 * Math.PI;
-        var start = new Point(c, c - r);
-        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
-        var figure = new PathFigure { StartPoint = start, IsClosed = false };
-        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, fraction > 0.5, SweepDirection.Clockwise, true));
-        var geometry = new PathGeometry();
-        geometry.Figures.Add(figure);
-        return geometry;
-    }
 }

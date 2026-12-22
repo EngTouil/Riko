@@ -162,7 +162,7 @@ def shade(name,scene,glass,lamp,reach,floor):
 
 def shades():
     shade('room',Image.open(OUT/'room.png'),(GX,GY,GW,GH),(148,24),105,FLOOR+1)
-    shade('desk',Image.open(OUT.parent/'garden'/'desk.png'),(28,4,40,27),(18,45),78,0)
+    shade('desk',Image.open(OUT.parent/'garden'/'desk.png'),(92,9,40,27),(29,49),165,0)
 
 def glow():
     im=Image.new('RGBA',(84,70)); p=im.load()

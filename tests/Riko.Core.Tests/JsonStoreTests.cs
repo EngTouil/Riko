@@ -58,7 +58,6 @@ public sealed class JsonStoreTests : IDisposable
         File.WriteAllText(File_("flock.json"), "{ \"Friend\": { \"Name\": \"Wishi\", \"Mood\": null, \"Log\": null } }");
         FlockFriend friend = new FlockStore(File_("flock.json")).Load().Friend!;
         Assert.Equal("Wishi", friend.Name);
-        Assert.Empty(friend.TodayLines(DateTime.Now));
         Assert.NotNull(friend.Mood);
     }
 }

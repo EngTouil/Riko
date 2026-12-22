@@ -43,7 +43,7 @@ public static class Pixels
         Canvas.SetTop(image, Math.Round(y) * U);
     }
 
-    public static void Clickable(Image image, Action click)
+    public static void Clickable(FrameworkElement image, Action click)
     {
         image.Cursor = Cursors.Hand;
         image.MouseLeftButtonUp += (_, _) => click();
@@ -77,8 +77,8 @@ public static class Pixels
 }
 
 /// <summary>
-/// What you see through a window: sky, sun or moon, clouds, hills of the season, rain and snow. The same on
-/// every page. The glass is 40 x 27 small pixels.
+/// The world outside: sky, sun or moon, clouds, hills of the season, rain and snow. The same weather on every
+/// page: small behind a window (40 x 27 small pixels), or big ("big_" pictures) as the whole background.
 /// </summary>
 public sealed class OutsideView : Canvas
 {
@@ -100,18 +100,26 @@ public sealed class OutsideView : Canvas
     /// <summary>Between the hills and the falling rain: a visitor on the sill.</summary>
     public Canvas Visitors { get; } = new();
 
-    public OutsideView()
+    private readonly string _size;
+    private readonly double _sunX, _wrap, _cloudW, _low;
+    private readonly (double X, double Y) _first, _second;
+
+    public OutsideView(string size = "", int width = GlassW, int height = GlassH)
     {
-        Width = GlassW * Pixels.U;
-        Height = GlassH * Pixels.U;
+        _size = size;
+        bool big = size.Length > 0;
+        (_sunX, _low, _cloudW, _first, _second) = big ? (150.0, 30.0, 30.0, (34.0, 7.0), (104.0, 19.0)) : (28.0, 10.0, 17.0, (3.0, 3.0), (24.0, 9.0));
+        _wrap = width + _cloudW + 1;
+        Width = width * Pixels.U;
+        Height = height * Pixels.U;
         ClipToBounds = true;
-        _sky = Pixels.Put(this, "sky_day", 0, 0);
-        _sun = Pixels.Put(this, "sun", 28, 2);
-        _cloud1 = Pixels.Put(this, "cloud", 3, 3);
-        _cloud2 = Pixels.Put(this, "cloud", 24, 9);
-        _hills = Pixels.Put(this, "hills_spring", 0, 0);
+        _sky = Pixels.Put(this, size + "sky_day", 0, 0);
+        _sun = Pixels.Put(this, size + "sun", _sunX, 2);
+        _cloud1 = Pixels.Put(this, size + "cloud", _first.X, _first.Y);
+        _cloud2 = Pixels.Put(this, size + "cloud", _second.X, _second.Y);
+        _hills = Pixels.Put(this, size + "hills_spring", 0, 0);
         Children.Add(Visitors);
-        _falling = Pixels.Put(this, "rain0", 0, 0);
+        _falling = Pixels.Put(this, size + "rain0", 0, 0);
         _tick.Tick += (_, _) => Move();
     }
 
@@ -124,24 +132,24 @@ public sealed class OutsideView : Canvas
 
     public void Look()
     {
-        DateTime now = DateTime.Now;
+        DateTime now = Clock.Now;
         _nextLook = DateTime.UtcNow.AddSeconds(30);
         Weather = Outside.WeatherAt(now);
         Time = Outside.TimeOf(now);
         bool night = Time == SkyTime.Night;
-        Pixels.Show(_sky, IsGray ? (night ? "sky_graynight" : "sky_gray") : Time switch
+        Pixels.Show(_sky, _size + (IsGray ? (night ? "sky_graynight" : "sky_gray") : Time switch
         {
             SkyTime.Dawn => "sky_dawn",
             SkyTime.Sunset => "sky_sunset",
             SkyTime.Night => "sky_night",
             _ => "sky_day",
-        });
-        Pixels.Show(_hills, "hills_" + Outside.SeasonOf(now).ToString().ToLowerInvariant() + (night ? "_night" : ""));
+        }));
+        Pixels.Show(_hills, _size + "hills_" + Outside.SeasonOf(now).ToString().ToLowerInvariant() + (night ? "_night" : ""));
         _falling.Opacity = night ? 0.45 : 1;
-        Pixels.Show(_sun, night ? "moon" : "sun");
-        Pixels.Place(_sun, 28, Time switch { SkyTime.Dawn => 11, SkyTime.Sunset => 12, _ => 2 });
+        Pixels.Show(_sun, _size + (night ? "moon" : "sun"));
+        Pixels.Place(_sun, _sunX, Time switch { SkyTime.Dawn => _low + 1, SkyTime.Sunset => _low + 2, _ => _size.Length > 0 ? 7 : 2 });
         _sun.Visibility = IsGray ? Visibility.Collapsed : Visibility.Visible;
-        string cloud = IsGray ? "cloud_dark" : "cloud";
+        string cloud = _size + (IsGray ? "cloud_dark" : "cloud");
         Pixels.Show(_cloud1, cloud);
         Pixels.Show(_cloud2, cloud);
         _cloud1.Opacity = _cloud2.Opacity = night ? 0.35 : 1;
@@ -155,11 +163,11 @@ public sealed class OutsideView : Canvas
     {
         if (DateTime.UtcNow >= _nextLook) Look();
         _frame++;
-        _cloudX = (_cloudX + 0.12) % 58;
-        Pixels.Place(_cloud1, (3 + _cloudX + 17) % 58 - 17, 3);
-        Pixels.Place(_cloud2, (24 + _cloudX * 0.999 + 17) % 58 - 17, 9);
-        if (Weather == Weather.Rain) Pixels.Show(_falling, $"rain{_frame % 4}");
-        else if (Weather == Weather.Snow && _frame % 2 == 0) Pixels.Show(_falling, $"snow{_frame / 2 % 8}");
+        _cloudX = (_cloudX + 0.12) % _wrap;
+        Pixels.Place(_cloud1, (_first.X + _cloudX + _cloudW) % _wrap - _cloudW, _first.Y);
+        Pixels.Place(_cloud2, (_second.X + _cloudX + _cloudW) % _wrap - _cloudW, _second.Y);
+        if (Weather == Weather.Rain) Pixels.Show(_falling, _size + $"rain{_frame % 4}");
+        else if (Weather == Weather.Snow && _frame % 2 == 0) Pixels.Show(_falling, _size + $"snow{_frame / 2 % 8}");
     }
 }
 
@@ -172,6 +180,11 @@ public sealed class RoomLight : Canvas
 {
     private readonly List<System.Windows.Shapes.Rectangle> _off = new(), _on = new();
     private readonly Image _moon, _glow;
+
+    /// <summary>How dark the night is without a lamp. Outside, under the moon, less than in a room.</summary>
+    public double NightDarkness { get; init; } = 0.72;
+    /// <summary>At least this dark in dark mode, also by day, so it fits the window around it.</summary>
+    public double DarkModeDarkness { get; init; } = 0.36;
 
     /// <param name="name">The pictures: name_open, name_glass, name_lit and name_moon (make_room.py).</param>
     /// <param name="things">Everything that can stand in front of the window. As big as the scene.</param>
@@ -208,8 +221,8 @@ public sealed class RoomLight : Canvas
     public void Set(OutsideView outside, bool lampOn)
     {
         bool night = outside.Time == SkyTime.Night, low = outside.Time is SkyTime.Dawn or SkyTime.Sunset;
-        double dark = night ? 0.72 : low ? 0.22 : outside.IsGray ? 0.12 : 0;
-        if (Theme.IsDark) dark = Math.Max(dark, 0.36);
+        double dark = night ? NightDarkness : low ? 0.22 : outside.IsGray ? 0.12 : 0;
+        if (Theme.IsDark) dark = Math.Max(dark, DarkModeDarkness);
         var color = new SolidColorBrush(night ? Theme.IsDark ? Color.FromRgb(0x17, 0x12, 0x18) : Color.FromRgb(0x14, 0x12, 0x2A)
             : Theme.IsDark ? Color.FromRgb(0x20, 0x16, 0x14) : low ? Color.FromRgb(0x4A, 0x26, 0x38) : Color.FromRgb(0x16, 0x13, 0x2C));
         color.Freeze();
@@ -223,5 +236,34 @@ public sealed class RoomLight : Canvas
     private static void Fade(UIElement part, double to)
     {
         if (Math.Abs(part.Opacity - to) > 0.001) part.BeginAnimation(OpacityProperty, Motion.To(to, 0.25));
+    }
+}
+
+/// <summary>The time in the scenes.</summary>
+public static class Clock
+{
+    public static DateTime Now => DateTime.Now;
+}
+
+/// <summary>A speech bubble in a scene of the app window (the one on the desktop is <see cref="SpeechBubble"/>).</summary>
+public static class SceneBubble
+{
+    /// <param name="x">The middle of the speaker, on screen units.</param>
+    /// <param name="top">Just above its head.</param>
+    public static FrameworkElement Show(Canvas on, string text, double x, double top, double width)
+    {
+        var words = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 210, FontSize = 13, TextAlignment = TextAlignment.Center };
+        words.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
+        var box = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 7, 12, 8), BorderThickness = new Thickness(1.5, 1.5, 1.5, 3), Child = words, IsHitTestVisible = false };
+        box.SetResourceReference(Border.BackgroundProperty, "Card");
+        box.SetResourceReference(Border.BorderBrushProperty, "ToggleOff");
+        on.Children.Add(box);
+        box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double w = box.DesiredSize.Width, y = top - box.DesiredSize.Height;
+        bool beside = y < 6;                         // no room above: next to its head
+        Canvas.SetLeft(box, Math.Clamp(beside ? (x < width / 2 ? x + 46 : x - 46 - w) : x - w / 2, 8, Math.Max(8, width - w - 8)));
+        Canvas.SetTop(box, beside ? Math.Max(8, top + 3 * Pixels.U) : y);
+        Motion.FadeIn(box, 6, 0.25);
+        return box;
     }
 }

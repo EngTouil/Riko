@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private readonly FocusSession _focus;
     private readonly Func<BirdWindow?> _bird;
     private readonly RikoMood _mood;
-    private readonly Func<FlockFriend?> _friend;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MainPage _page = MainPage.Home;
     private bool _hiding;
@@ -38,17 +37,15 @@ public partial class MainWindow : Window
     public event Action<System.Collections.Generic.IReadOnlyDictionary<string, string>>? RestoreRequested;
     /// <summary>A to-do was checked off.</summary>
     public event Action? TaskCompleted;
-    public event Action<string>? AdoptRequested;
     public event Action<string>? RenameFriendRequested;
-    public event Action? GoodbyeRequested;
-    public event Action? CallBackRequested;
+    public event Action<PixelPoint?>? FriendToDesktopRequested;
+    public event Action? FriendToBranchRequested;
 
     public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, HomeData home, Action saveHome, GardenData garden, Action saveGarden, Func<BirdWindow?> bird,
-                      Func<FlockFriend?> friend)
+                      FlockFriend friend, Action<FlockMoment> together)
     {
         InitializeComponent();
         _focus = focus;
-        _friend = friend;
         _bird = bird;
 
         _mood = mood;
@@ -88,10 +85,10 @@ public partial class MainWindow : Window
         TodoTab.Checked += (_, _) => ShowPage(MainPage.Todo);
         FlockTab.Checked += (_, _) => ShowPage(MainPage.Flock);
 
-        FlockPage.AdoptRequested += name => AdoptRequested?.Invoke(name);
+        FlockPage.Attach(friend, together);
         FlockPage.RenameRequested += name => RenameFriendRequested?.Invoke(name);
-        FlockPage.GoodbyeRequested += () => GoodbyeRequested?.Invoke();
-        FlockPage.CallBackRequested += () => CallBackRequested?.Invoke();
+        FlockPage.DesktopRequested += from => FriendToDesktopRequested?.Invoke(from);
+        FlockPage.BranchRequested += () => FriendToBranchRequested?.Invoke();
         SettingsTab.Checked += (_, _) => ShowPage(MainPage.Settings);
 
         FocusPage.StartRequested += (preset, task) => StartFocusRequested?.Invoke(preset, task);
@@ -129,6 +126,7 @@ public partial class MainWindow : Window
         bool seen = IsVisible && WindowState != WindowState.Minimized;
         HomePage.SetRunning(seen && _page == MainPage.Home);
         FocusPage.SetRunning(seen && _page == MainPage.Focus);
+        FlockPage.SetRunning(seen && _page == MainPage.Flock);
         if (seen) { RefreshNow(); _refresh.Start(); }
         else _refresh.Stop();
     }
@@ -211,8 +209,8 @@ public partial class MainWindow : Window
         TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
         FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
-        PlantRight.Visibility = page is MainPage.Settings or MainPage.Home or MainPage.Focus ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
-        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus ? Visibility.Collapsed : Visibility.Visible;
+        PlantRight.Visibility = page is not MainPage.Todo ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
+        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock ? Visibility.Collapsed : Visibility.Visible;
         if (page == MainPage.Focus) FocusPage.Opened();
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
         UpdateRunning();
@@ -274,6 +272,6 @@ public partial class MainWindow : Window
         var riko = new RoomMood(bird?.IsAsleep == true, bird?.IsFocusing == true, bird?.IsDancing == true, bird?.IsNight == true);
         if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko, now);   // only the page you see is refreshed
-        else if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
+        else if (_page == MainPage.Flock) FlockPage.Refresh(riko);
     }
 }

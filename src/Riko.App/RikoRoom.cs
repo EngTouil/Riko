@@ -561,7 +561,7 @@ public sealed class RikoRoom : Grid
 
     // ------------------------------------------------------------------ talking
 
-    private Border? _bubble;
+    private FrameworkElement? _bubble;
     private DateTime _bubbleUntil;
     private string? _waiting;            // a story for the next calm moment
     private DateTime _waitingUntil;
@@ -596,21 +596,8 @@ public sealed class RikoRoom : Grid
     private void Say(string text, double seconds)
     {
         HideBubble();
-        var words = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 210, FontSize = 13, TextAlignment = TextAlignment.Center };
-        words.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
-        var box = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 7, 12, 8), BorderThickness = new Thickness(1.5, 1.5, 1.5, 3), Child = words, IsHitTestVisible = false };
-        box.SetResourceReference(Border.BackgroundProperty, "Card");
-        box.SetResourceReference(Border.BorderBrushProperty, "ToggleOff");
-        _top.Children.Add(box);
-        box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double w = box.DesiredSize.Width, high = box.DesiredSize.Height;
-        double top = (_y - 25) * U - high;
-        bool beside = top < 6;                       // no room above: next to his head
-        Canvas.SetLeft(box, Math.Clamp(beside ? (_x < RoomW / 2.0 ? _x * U + 46 : _x * U - 46 - w) : _x * U - w / 2, 8, Width - w - 8));
-        Canvas.SetTop(box, beside ? Math.Max(8, (_y - 22) * U) : top);
-        _bubble = box;
+        _bubble = SceneBubble.Show(_top, text, _x * U, (_y - 25) * U, Width);
         _bubbleUntil = DateTime.UtcNow.AddSeconds(seconds);
-        Motion.FadeIn(box, 6, 0.25);
     }
 
     private void HideBubble()

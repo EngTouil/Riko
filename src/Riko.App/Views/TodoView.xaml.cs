@@ -20,7 +20,7 @@ public partial class TodoView : UserControl
 {
     private const string StarIcon = "M7,0.5 L9,4.9 L13.7,5.4 L10.2,8.6 L11.2,13.3 L7,10.9 L2.8,13.3 L3.8,8.6 L0.3,5.4 L5,4.9 Z";
     private const string FocusIcon = "M6.5,0.5 A6,6 0 1 1 6.49,0.5 Z M6.5,3.4 L6.5,6.7 L8.9,8.2";
-    private const string DotsIcon = "M0,1 A1,1 0 1 1 2,1 A1,1 0 1 1 0,1 Z M5,1 A1,1 0 1 1 7,1 A1,1 0 1 1 5,1 Z M10,1 A1,1 0 1 1 12,1 A1,1 0 1 1 10,1 Z";
+    internal const string DotsIcon = "M0,1 A1,1 0 1 1 2,1 A1,1 0 1 1 0,1 Z M5,1 A1,1 0 1 1 7,1 A1,1 0 1 1 5,1 Z M10,1 A1,1 0 1 1 12,1 A1,1 0 1 1 10,1 Z";
 
     private TodoList? _list;
     private Action? _save;
@@ -171,7 +171,7 @@ public partial class TodoView : UserControl
         Motion.AnimateWidth(ProgressBar, width, animate);
     }
 
-    private static void SetIcon(Button button, string icon, bool filled = false, string color = "Muted")
+    internal static void SetIcon(Button button, string icon, bool filled = false, string color = "Muted")
     {
         button.Tag = icon;
         button.SetResourceReference(ForegroundProperty, color);

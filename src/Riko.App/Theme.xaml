@@ -12,12 +12,6 @@
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
-    <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="26" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-    </Style>
-
     <Style x:Key="Primary" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource OnColor}" />
         <Setter Property="FontSize" Value="15" />
@@ -92,6 +86,26 @@
                     <Trigger Property="IsEnabled" Value="False">
                         <Setter Property="Opacity" Value="0.45" />
                     </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Just words you can click -->
+    <Style x:Key="TextButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" Background="Transparent" CornerRadius="12" Padding="10,7">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Soft}" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -381,12 +395,6 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         <Setter Property="BorderThickness" Value="1.5,1.5,1.5,3.5" />
         <Setter Property="Padding" Value="20" />
-    </Style>
-
-    <Style x:Key="CardTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource Ink}" />
     </Style>
 
     <!-- Soft volume slider: green fill, white round thumb -->

@@ -30,6 +30,7 @@
     <Resource Include="..\..\assets\birds\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\birds\birds.json" Link="Assets\birds.json" />
     <Resource Include="..\..\assets\room\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\branch\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\garden\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\ui\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\CHANGELOG.md" Link="Assets\CHANGELOG.md" />

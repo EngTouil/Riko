@@ -11,14 +11,19 @@ All of Riko was built in December 2026, one small, tested step at a time.
 - In the room: pet him, click him, wiggle the plant, switch the lamp on and off, and fill the bowl (3 treats a day)
 - The closer you two are, the more he gets for his room: a cushion, a swing, a mirror
 - While you focus, he puts on his glasses and reads
-- Focus: Riko sits at his desk inside the ring. He types, reads, stretches and takes a tea break with you
+- Focus: Riko sits at his desk, with the time on his chalkboard. He types, reads, stretches and takes a tea break with you
+- While a session runs there is only the desk, Pause and Stop
 - Every focus session grows a plant: 13 kinds (some are rare), and longer sessions grow bigger ones
-- Your garden: up to 100 plants, each with its own little story. The newest one stands on the shelf in Riko's room
+- Your garden: up to 100 plants, each with its own little story. The newest ones stand on the shelf by his desk (click it to see them all) and in his room
 - Pick a task before you start; at the end Riko asks if you finished it. Stop asks once, and stopped minutes still count
 - To-do: clean cards with a star, "Focus on this", and a menu to edit, move or delete (also with a right-click)
 - Dragging a task is smooth: the card squeezes, the others slide out of its way, and the list scrolls along
 - Paste a whole list and every line becomes a task. Tasks show how long you focused on them
 - Finished tasks fold away and tidy themselves up after 7 days. Anything you delete can be undone for 5 seconds
+- Flock: Riko and his friend live on a branch outside, in every season, by day and by night
+- Everybody has a friend now (called Rika, click the name to change it). It only comes to your desktop if you want
+- The better friends they are, the more they do together: preen, share a berry, play chase, cuddle up, swing the branch
+- A new friend starts calm. One day its real nature comes out...
 - New Settings page: a menu on the left, one short line per switch, and a "?" for the details
 - Quiet, Normal or Playful: one choice for how Riko should be (it replaces the Lively switch)
 - New settings: taskbar only, night hours, how long before a nap, how often he shares a thought, a volume for the song, a sound at the end of a focus session

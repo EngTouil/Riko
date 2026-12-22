@@ -85,11 +85,14 @@ public partial class FriendWindow : Window
     private DateTime _nextChaseAt, _nextMomentAt, _nextCursorVisitAt, _shyHopAllowedAt;
     private int _ticks;
 
-    /// <summary>The friend has flown off-screen after "Say goodbye".</summary>
+    private PixelPoint? _from;              // comes out of the app window here, instead of the edge of the screen
+
+    /// <summary>The friend has flown off-screen, back to its branch.</summary>
     public event Action? FlewAway;
 
-    public FriendWindow(BirdWindow leader, FlockFriend friend, Action<FlockMoment> counted)
+    public FriendWindow(BirdWindow leader, FlockFriend friend, Action<FlockMoment> counted, PixelPoint? from = null)
     {
+        _from = from;
         InitializeComponent();
         _leader = leader;
         _friend = friend;
@@ -154,15 +157,16 @@ public partial class FriendWindow : Window
 
     // ------------------------------------------------------------------ arriving and leaving
 
-    /// <summary>Flies in from the right edge of the screen and lands next to Riko.</summary>
+    /// <summary>Flies in from the right edge of the screen (or out of the app window) and lands next to Riko.</summary>
     private void FlyIn()
     {
         PixelRect work = DesktopSensors.WorkArea();
-        MoveTo(new PixelPoint(work.Right + 30 * _scale, Math.Max(work.Top + 40 * _scale, _leader.Anchor.Y - 80 * _scale)));
+        MoveTo(_from ?? new PixelPoint(work.Right + 30 * _scale, Math.Max(work.Top + 40 * _scale, _leader.Anchor.Y - 80 * _scale)));
+        _from = null;
         StartFlight(SpotBesideLeader(), beside: true);
     }
 
-    /// <summary>"Say goodbye": flies off the right edge of the screen, then raises <see cref="FlewAway"/>.</summary>
+    /// <summary>"Send back to the branch": flies off the right edge of the screen, then raises <see cref="FlewAway"/>.</summary>
     public void FlyAway()
     {
         if (_state == State.Dragging) Release();
@@ -248,13 +252,15 @@ public partial class FriendWindow : Window
             double seconds = (DateTime.UtcNow - _pettingSince).TotalSeconds;
             return seconds < 1.5 ? "pet" : seconds < 4 ? "pet2" : "pet3";
         }
-        if (_napping || _leader.IsAsleep) return "sleep";
+        if (_napping || _leader.IsAsleep || DateTime.UtcNow < _dozeUntil) return "sleep";
         if (DateTime.UtcNow < _celebrateUntil || _leader.IsDancing) return "dance";
         if (_friend.Mood.IsExhausted) return "tired";
         return _body.IdleAnimation;
     }
 
-    private bool IsFree => _state == State.Perched && !_player.IsPlayingOnce && !_worried && !_napping && !_petting &&
+    private DateTime _dozeUntil;            // sleepy: a little nap in the middle of things
+
+    private bool IsFree => _state == State.Perched && DateTime.UtcNow >= _dozeUntil && !_player.IsPlayingOnce && !_worried && !_napping && !_petting &&
                            !_leader.IsAsleep && !_leader.IsDancing && !_hiddenWithLeader;
 
     // ------------------------------------------------------------------ where to sit
@@ -717,8 +723,20 @@ public partial class FriendWindow : Window
         if (TryChase()) return;
 
         _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);      // sometimes, after a click
-        // Little acts. Shy ones hide behind a wing; clingy ones ask for attention or cuddle up to Riko.
-        string own = _friend.Personality == Personality.Shy ? "shy_hide" : _rng.Next(2) == 0 ? "beg" : "cuddle";
+        if (_friend.Personality == Personality.Sleepy && _bubble is null && !_player.IsPlayingOnce && _rng.Next(500) == 0)
+        {
+            _dozeUntil = DateTime.UtcNow.AddSeconds(12 + _rng.Next(20));
+            PlayOnce("fall_asleep");
+            return;
+        }
+        // Little acts. Shy ones hide behind a wing, sleepy ones yawn, clingy ones ask for attention or cuddle up to Riko.
+        string own = _friend.Personality switch
+        {
+            Personality.Shy => "shy_hide",
+            Personality.Sleepy => "yawn",
+            Personality.Calm => "preen_self",
+            _ => _rng.Next(2) == 0 ? "beg" : "cuddle",
+        };
         if (own == "cuddle" && (!_beside || _body.FacingRight != _leader.Anchor.X > _anchor.X)) own = "beg";
         if (_bubble is null) _body.TryIdleAct(_leader.Pace, _friend.Mood.IsBored, own, own);
     }
@@ -790,7 +808,7 @@ public partial class FriendWindow : Window
     private void UpdateMood()
     {
         MoodActivity doing =
-            _napping || _leader.IsAsleep ? MoodActivity.Sleeping :
+            _napping || DateTime.UtcNow < _dozeUntil || _leader.IsAsleep ? MoodActivity.Sleeping :
             _leader.IsDancing || DateTime.UtcNow < _celebrateUntil ? MoodActivity.Dancing :
             MoodActivity.Awake;
         _friend.Mood.Update(TimeSpan.FromSeconds(1), doing);

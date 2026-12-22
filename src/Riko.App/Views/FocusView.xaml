@@ -3,100 +3,68 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Riko.App">
     <Grid>
-        <Grid x:Name="TimerPage" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="440" />
-                <ColumnDefinition Width="324" />
-            </Grid.ColumnDefinitions>
-
-            <!-- The ring, with Riko's desk in it and the time below -->
-            <Grid Width="430" Height="430" HorizontalAlignment="Left">
-                <Ellipse Fill="{DynamicResource Card}" Margin="6" />
-                <Grid Width="384" Height="384">
-                    <Grid.Clip><EllipseGeometry Center="192,192" RadiusX="192" RadiusY="192" /></Grid.Clip>
-                    <local:DeskScene x:Name="Desk" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                    <StackPanel VerticalAlignment="Top" Margin="0,246,0,0" HorizontalAlignment="Center">
-                        <TextBlock x:Name="TimeText" Text="25:00" FontSize="56" FontWeight="SemiBold" LineHeight="62" LineStackingStrategy="BlockLineHeight"
-                                   Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="PhaseText" Style="{StaticResource Hint}" FontSize="14" Margin="0" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Grid>
-                <Ellipse Stroke="{DynamicResource Soft}" StrokeThickness="16" Margin="3" />
-                <Path x:Name="ProgressArc" Stroke="{DynamicResource Accent}" StrokeThickness="16"
-                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <StackPanel x:Name="TimerPage" Width="784" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <!-- Riko's desk, with the time on his chalkboard -->
+            <Grid Height="272">
+                <local:DeskScene x:Name="Desk" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <StackPanel x:Name="BoardText" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+                    <TextBlock x:Name="TimeText" Text="25:00" FontSize="50" FontWeight="SemiBold" LineHeight="56" LineStackingStrategy="BlockLineHeight"
+                               Foreground="#F4F1E1" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                    <TextBlock x:Name="PhaseText" FontSize="13" Foreground="#C4D3C3" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="196" Margin="0,2,0,0" />
+                    <Grid x:Name="TimeTrack" Width="160" Height="4" Margin="0,9,0,0">
+                        <Border CornerRadius="2" Background="#5B7765" />
+                        <Border x:Name="TimeBar" CornerRadius="2" Background="#F4F1E1" HorizontalAlignment="Left" />
+                    </Grid>
+                </StackPanel>
             </Grid>
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0">
-                <!-- What you're working on; after a session: did we finish it? -->
-                <Border Style="{StaticResource CardBox}" Padding="18,14,18,16">
-                    <StackPanel>
-                        <TextBlock x:Name="TaskTitle" Style="{StaticResource Hint}" Margin="0" Text="Working on" />
-                        <Button x:Name="TaskButton" Style="{StaticResource SoftButton}" Margin="0,8,0,0" HorizontalContentAlignment="Stretch">
-                            <Grid Width="240">
-                                <TextBlock x:Name="TaskText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,22,0" HorizontalAlignment="Left" />
-                                <Path x:Name="TaskArrow" Data="M0,0 L5,5 L10,0" Stroke="{DynamicResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
-                        <TextBlock x:Name="QuestionText" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"
-                                   Margin="0,3,0,10" Visibility="Collapsed" />
-                        <UniformGrid x:Name="AnswerButtons" Columns="2" Visibility="Collapsed">
-                            <Button x:Name="YesButton" Style="{StaticResource Primary}" Content="Yes!" Margin="0,0,5,0" />
-                            <Button x:Name="NotYetButton" Style="{StaticResource SoftButton}" Content="Not yet" Margin="5,0,0,0" />
-                        </UniformGrid>
-                    </StackPanel>
-                </Border>
-                <Popup x:Name="TaskPopup" PlacementTarget="{Binding ElementName=TaskButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
-                    <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource ToggleOff}" BorderThickness="1.5,1.5,1.5,3" CornerRadius="14" Padding="6" Width="284" MaxHeight="250">
-                        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" local:SmoothScroll.IsEnabled="True">
-                            <ScrollViewer.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" /></ScrollViewer.Resources>
-                            <StackPanel x:Name="TaskChoices" />
-                        </ScrollViewer>
-                    </Border>
-                </Popup>
-
-                <!-- Short / Long / Deep, with a sliding pill -->
-                <Border x:Name="PresetBox" Background="{DynamicResource Soft}" CornerRadius="24" Padding="4" Margin="0,16,0,0">
+            <!-- How long, and go. While it runs: only Pause and Stop -->
+            <Grid Height="46" Margin="0,30,0,0">
+                <Border x:Name="PresetBox" Background="{DynamicResource Soft}" CornerRadius="23" Padding="4" Width="330" HorizontalAlignment="Left">
                     <Grid>
-                        <Border x:Name="PresetPill" Background="{DynamicResource TabPill}" CornerRadius="20" />
+                        <Border x:Name="PresetPill" Background="{DynamicResource TabPill}" CornerRadius="19" />
                         <UniformGrid x:Name="PresetPanel" Rows="1">
-                            <RadioButton x:Name="ShortChoice" GroupName="Preset" Style="{StaticResource Tab}" IsChecked="True">
-                                <StackPanel>
-                                    <TextBlock Text="Short" HorizontalAlignment="Center" />
-                                    <TextBlock Text="25 + 5 min" FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Center" Opacity="0.75" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="LongChoice" GroupName="Preset" Style="{StaticResource Tab}">
-                                <StackPanel>
-                                    <TextBlock Text="Long" HorizontalAlignment="Center" />
-                                    <TextBlock Text="50 + 10 min" FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Center" Opacity="0.75" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="DeepChoice" GroupName="Preset" Style="{StaticResource Tab}">
-                                <StackPanel>
-                                    <TextBlock Text="Deep" HorizontalAlignment="Center" />
-                                    <TextBlock Text="90 + 15 min" FontSize="11.5" FontWeight="Normal" HorizontalAlignment="Center" Opacity="0.75" />
-                                </StackPanel>
-                            </RadioButton>
+                            <RadioButton x:Name="ShortChoice" GroupName="Preset" Style="{StaticResource Tab}" IsChecked="True" Content="25 min" ToolTip="25 minutes, then a 5-minute break" />
+                            <RadioButton x:Name="LongChoice" GroupName="Preset" Style="{StaticResource Tab}" Content="50 min" ToolTip="50 minutes, then a 10-minute break" />
+                            <RadioButton x:Name="DeepChoice" GroupName="Preset" Style="{StaticResource Tab}" Content="90 min" ToolTip="90 minutes, then a 15-minute break" />
                         </UniformGrid>
                     </Grid>
                 </Border>
+                <Button x:Name="StartButton" Style="{StaticResource Primary}" Content="Let's focus!" Width="300" HorizontalAlignment="Right" />
+                <StackPanel x:Name="RunningButtons" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
+                    <Button x:Name="PauseButton" Style="{StaticResource SoftButton}" Content="Pause" Width="150" />
+                    <Button x:Name="StopButton" Style="{StaticResource SoftButton}" Content="Stop" Width="150" Margin="20,0,0,0" />
+                </StackPanel>
+            </Grid>
 
-                <Grid Margin="0,16,0,0">
-                    <Button x:Name="StartButton" Style="{StaticResource Primary}" Content="Let's focus!" />
-                    <UniformGrid x:Name="RunningButtons" Columns="2" Visibility="Collapsed">
-                        <Button x:Name="PauseButton" Style="{StaticResource SoftButton}" Content="Pause" Margin="0,0,6,0" MinHeight="44" />
-                        <Button x:Name="StopButton" Style="{StaticResource SoftButton}" Content="Stop" Margin="6,0,0,0" MinHeight="44" />
-                    </UniformGrid>
-                </Grid>
-
-                <Rectangle Style="{StaticResource Divider}" Margin="0,20,0,14" />
-                <Grid>
-                    <TextBlock x:Name="TodayText" Style="{StaticResource Hint}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="170" HorizontalAlignment="Left" />
-                    <Button x:Name="GardenButton" Style="{StaticResource SoftButton}" Content="My garden" HorizontalAlignment="Right" MinWidth="124" />
-                </Grid>
-            </StackPanel>
-        </Grid>
+            <!-- What you're working on; after a session: did we finish it? -->
+            <Grid Height="44" Margin="0,26,0,0">
+                <StackPanel x:Name="TaskRow" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Hint}" FontSize="14.5" Margin="4,0,0,0" Text="Working on" VerticalAlignment="Center" />
+                    <Button x:Name="TaskButton" Style="{StaticResource TextButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="TaskText" TextTrimming="CharacterEllipsis" MaxWidth="330" />
+                            <Path Data="M0,0 L4.5,4.5 L9,0" Stroke="{DynamicResource Muted}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  VerticalAlignment="Center" Margin="10,2,0,0" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock x:Name="TodayText" Style="{StaticResource Hint}" FontSize="13.5" Margin="0,0,4,0" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <StackPanel x:Name="QuestionRow" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="QuestionText" FontSize="14.5" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" MaxWidth="420" VerticalAlignment="Center" />
+                    <Button x:Name="YesButton" Style="{StaticResource Primary}" Content="Yes!" Width="90" Margin="20,0,0,0" />
+                    <Button x:Name="NotYetButton" Style="{StaticResource SoftButton}" Content="Not yet" Width="100" Margin="10,0,0,0" />
+                </StackPanel>
+            </Grid>
+            <Popup x:Name="TaskPopup" PlacementTarget="{Binding ElementName=TaskButton}" Placement="Top" VerticalOffset="-4" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource ToggleOff}" BorderThickness="1.5,1.5,1.5,3" CornerRadius="14" Padding="6" Width="300" MaxHeight="250">
+                    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" local:SmoothScroll.IsEnabled="True">
+                        <ScrollViewer.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" /></ScrollViewer.Resources>
+                        <StackPanel x:Name="TaskChoices" />
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </StackPanel>
 
         <local:GardenView x:Name="Garden" Visibility="Collapsed" />
     </Grid>

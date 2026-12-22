@@ -14,17 +14,22 @@ namespace Riko.App;
 public enum DeskWork { Free, Focusing, Paused, Break }
 
 /// <summary>
-/// Riko's desk inside the ring of the Focus page: he types, reads, stretches and has a cup of tea,
-/// and a plant grows in the pot. The art is 96 x 61 small pixels; positions here are in small pixels.
+/// Riko's desk on the Focus page: he types, reads, stretches and has a cup of tea, and a plant grows in the
+/// pot. The page writes the time on his chalkboard, and the shelf holds the newest plants from the garden.
+/// The art is 196 x 68 small pixels; positions here are in small pixels.
 /// </summary>
 public sealed class DeskScene : Canvas
 {
-    public const int ArtW = 96, ArtH = 61;
-    private const double BirdX = 50, DeskY = 56, PotX = 66, MugX = 27;
+    public const int ArtW = 196, ArtH = 68;
+    /// <summary>The green part of the chalkboard.</summary>
+    public static readonly Rect Board = new(20 * U, 8 * U, 55 * U, 28 * U);
+    private const double BirdX = 112, DeskY = 60, PotX = 142, MugX = 62, LampX = 20;
 
     private readonly OutsideView _outside = new();
     private readonly Image _lamp, _mug, _steam, _soil, _plant, _bird;
     private readonly RoomLight _light;
+    private readonly Image[] _shelf = new Image[2];
+    private const double ShelfX = 154, ShelfY = 36;
     private readonly Canvas _things = new() { Width = ArtW * U, Height = ArtH * U };
     private readonly BirdAnimator _body;
     private readonly Random _rng = new();
@@ -41,32 +46,50 @@ public sealed class DeskScene : Canvas
     private int _frame;
     private (PlantKind Kind, int Size, int Stage)? _shown;
 
+    /// <summary>You clicked the shelf with your plants.</summary>
+    public event Action? GardenRequested;
+
     private bool LampOn => _lampByHand ?? _outside.Time is SkyTime.Night or SkyTime.Sunset;
 
     public DeskScene()
     {
         Width = ArtW * U;
         Height = ArtH * U;
-        ClipToBounds = true;
-        SetLeft(_outside, 28 * U);
-        SetTop(_outside, 4 * U);
+        Clip = new RectangleGeometry(new Rect(0, 0, Width, Height), 18, 18);
+        SetLeft(_outside, 92 * U);
+        SetTop(_outside, 9 * U);
         Children.Add(_outside);
         Put(this, "desk", 0, 0).IsHitTestVisible = false;
         Children.Add(_things);
-        _lamp = Put(_things, "desklamp_off", 9, 37);
-        _soil = Put(_things, "soil", PotX + 1, 49);
+        _lamp = Put(_things, "desklamp_off", LampX, DeskY - 19);
+        _soil = Put(_things, "soil", PotX + 1, DeskY - 7);
         _plant = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform(), Visibility = Visibility.Hidden };
         RenderOptions.SetBitmapScalingMode(_plant, BitmapScalingMode.NearestNeighbor);
-        Place(_plant, PotX - 4, 50 - PlantH);
+        Place(_plant, PotX - 4, DeskY - 6 - PlantH);
         _things.Children.Add(_plant);
-        Put(_things, "pot", PotX, 50).IsHitTestVisible = false;
+        Put(_things, "pot", PotX, DeskY - 6).IsHitTestVisible = false;
         _mug = Put(_things, "mug", MugX, DeskY - 4);
         _steam = Put(_things, "steam0", MugX, DeskY - 9);
         _steam.IsHitTestVisible = false;
+        // The shelf: click it for the whole garden.
+        for (int i = 0; i < _shelf.Length; i++)
+        {
+            double x = ShelfX + i * 17;
+            Image plant = _shelf[i] = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform() };
+            RenderOptions.SetBitmapScalingMode(plant, BitmapScalingMode.NearestNeighbor);
+            Place(plant, x - 4, ShelfY - 6 - PlantH);
+            _things.Children.Add(plant);
+            Put(_things, "pot", x, ShelfY - 7);
+        }
+        var shelf = new System.Windows.Shapes.Rectangle { Width = 40 * U, Height = 36 * U, Fill = Brushes.Transparent, ToolTip = "My garden" };
+        Place(shelf, 149, 4);
+        _things.Children.Add(shelf);
+        Clickable(shelf, () => GardenRequested?.Invoke());
+        shelf.MouseEnter += (_, _) => { foreach (Image plant in _shelf) if (plant.Source is not null) Wiggle(plant); };
         _bird = new Image { Stretch = Stretch.Fill, Cursor = Cursors.Hand };
         RenderOptions.SetBitmapScalingMode(_bird, BitmapScalingMode.NearestNeighbor);
         _things.Children.Add(_bird);
-        _light = new RoomLight("desk", ArtW, ArtH, _things, "deskglow", -4, 26);
+        _light = new RoomLight("desk", ArtW, ArtH, _things, "deskglow", LampX - 13, DeskY - 30);
         Children.Add(_light);
 
         _body = new BirdAnimator(_bird, ForNow, LayoutBird, Rest, _rng);
@@ -224,6 +247,17 @@ public sealed class DeskScene : Canvas
         _plant.RenderTransform = grow;
         up.Completed += (_, _) => { if (ReferenceEquals(_plant.RenderTransform, grow)) _plant.RenderTransform = new RotateTransform(); };
         grow.BeginAnimation(ScaleTransform.ScaleYProperty, up);
+    }
+
+    private GardenPlant? _shelfFirst, _shelfSecond;
+
+    /// <summary>The two newest plants (or empty pots).</summary>
+    public void ShowShelf(GardenPlant? first, GardenPlant? second)
+    {
+        if (first == _shelfFirst && second == _shelfSecond) return;
+        (_shelfFirst, _shelfSecond) = (first, second);
+        _shelf[0].Source = first is null ? null : Plant(first.Kind, first.Size);
+        _shelf[1].Source = second is null ? null : Plant(second.Kind, second.Size);
     }
 
     private void DrawLight()

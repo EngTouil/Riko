@@ -59,7 +59,9 @@ public partial class App : Application
         _home = _homeStore.Load();
         _garden = _gardenStore.Load();
         _flock = _flockStore.Load();
-        _flock.Friend?.Mood.CatchUp(DateTime.Now);
+        FlockFriend friend = _flock.Ensure(_rng, DateTime.Now);      // everybody has a friend from the start
+        friend.OpenUp(DateTime.Now, _rng);
+        friend.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
         RikoSounds.Apply(_settings.Effective());
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
@@ -67,6 +69,12 @@ public partial class App : Application
         {
             // A day you're at the PC together brings you closer (counted once a day).
             if (DesktopSensors.IdleTime() < TimeSpan.FromMinutes(1)) _mood.Visit(DateTime.Now);
+            if (friend.Away)
+            {
+                friend.LiveOnBranch(_moodSaver.Interval, _bird?.IsAsleep == true || _focus.Phase == FocusPhase.Focus);
+                friend.Mood.LastUpdate = DateTime.Now;
+            }
+            friend.OpenUp(DateTime.Now, _rng);
             SaveMood();
             SaveFlock();
         };
@@ -86,7 +94,7 @@ public partial class App : Application
         bird.Show();
         SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && name.EndsWith("_night") == bird.IsNight);
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, () => _flock.Friend);
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together);
         _main = main;
         main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
         main.StartFocusRequested += StartFocus;
@@ -103,16 +111,14 @@ public partial class App : Application
             _bird?.NoticeMe();
             RikoSounds.Play(RikoSound.Pop);
         };
-        main.AdoptRequested += Adopt;
         main.RenameFriendRequested += name =>
         {
-            if (_flock.Friend is null) return;
-            _flock.Friend.Name = name;
+            friend.Name = name;
             SaveFlock();
             main.RefreshNow();
         };
-        main.GoodbyeRequested += SayGoodbye;
-        main.CallBackRequested += CallBack;
+        main.FriendToDesktopRequested += from => { if (!main.AllowClose) FriendToDesktop(from); };     // not while Riko is quitting
+        main.FriendToBranchRequested += FriendToBranch;
         main.WelcomeDone += () =>
         {
             _settings.FirstRunDone = true;
@@ -332,48 +338,41 @@ public partial class App : Application
 
     // ------------------------------------------------------------------ flock
 
-    private void Adopt(string name)
+    /// <summary>The two birds did something together, on the desktop or on the branch.</summary>
+    private void Together(FlockMoment moment)
     {
-        if (_flock.Friend is not null) return;   // max 2 birds
-        _flock.Adopt(name, _rng, DateTime.Now);
+        _flock.Friend?.Together(moment, DateTime.Now);
         SaveFlock();
-        ShowFriend();
-        _main?.RefreshNow();
     }
 
-    private void SayGoodbye()
+    /// <summary>It flew out of the window: from there it comes to Riko.</summary>
+    private void FriendToDesktop(PixelPoint? from)
+    {
+        if (_flock.Friend is not { Away: true } friend) return;
+        friend.Away = false;
+        SaveFlock();
+        ShowFriend(from);
+    }
+
+    private void FriendToBranch()
     {
         if (_flock.Friend is not { Away: false } friend) return;
         friend.Away = true;
         SaveFlock();
         if (_friendWindow is { } window) window.FlyAway();
-        _main?.RefreshNow();
     }
 
-    private void CallBack()
-    {
-        if (_flock.Friend is not { Away: true } friend) return;
-        friend.Away = false;
-        SaveFlock();
-        ShowFriend();
-        _main?.RefreshNow();
-    }
-
-    /// <summary>Opens the friend's window; it flies in from the edge of the screen.</summary>
-    private void ShowFriend()
+    /// <summary>Opens the friend's window; it flies in from the edge of the screen, or from where it left the app window.</summary>
+    private void ShowFriend(PixelPoint? from = null)
     {
         if (_bird is null || _flock.Friend is not { } friend) return;
         if (_friendWindow is { } old)
         {
-            // Still flying off from an earlier goodbye: let it go and send a fresh one in.
+            // Still flying off from before: let it go and send a fresh one in.
             old.FlewAway -= OnFriendLeft;
             old.Close();
         }
-        var window = new FriendWindow(_bird, friend, moment =>
-        {
-            friend.Count(moment, DateTime.Now);
-            SaveFlock();
-        });
+        var window = new FriendWindow(_bird, friend, Together, from);
         window.FlewAway += OnFriendLeft;
         _friendWindow = window;
         window.Show();

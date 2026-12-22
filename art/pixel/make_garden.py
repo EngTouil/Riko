@@ -136,20 +136,29 @@ def art(name,rows,pal):
             if ch in pal: im.putpixel((x,y),h(pal[ch]))
     im.save(OUT/(name+'.png')); return im
 def desk():
-    W=96; GX,GY,GW,GH=28,4,40,27; im=Image.new('RGBA',(W,61)); d=ImageDraw.Draw(im)
-    d.rectangle((0,0,W,60),fill=h('F7E9D2'))
-    for x in range(0,W,12): d.rectangle((x,0,x+5,60),fill=h('F4E2C6'))
-    for y in range(8,54,13):
+    """Riko's desk, 196 x 68: a chalkboard for the time, the window (a hole), a shelf for the newest plants."""
+    W,H,DY=196,68,60; GX,GY,GW,GH=92,9,40,27; im=Image.new('RGBA',(W,H)); d=ImageDraw.Draw(im)
+    d.rectangle((0,0,W,H),fill=h('F7E9D2'))
+    for x in range(0,W,12): d.rectangle((x,0,x+5,H),fill=h('F4E2C6'))
+    for y in range(6,DY-3,13):
         for i,x in enumerate(range(2,W-3,12)):
             yy=y+(6 if i%2 else 0)
-            for a,b in ((0,0),(1,1),(2,0)): im.putpixel((x+a,min(60,yy+b)),h('EBCFAE'))
+            if yy+1<DY:
+                for a,b in ((0,0),(1,1),(2,0)): im.putpixel((x+a,yy+b),h('EBCFAE'))
+    # the chalkboard
+    d.rectangle((17,5,77,39),fill=h('A8734A')); d.rectangle((18,6,76,38),fill=h('C98F60')); d.rectangle((20,8,74,36),fill=h('3F5B4A')); d.rectangle((20,8,74,8),fill=h('34503F')); d.rectangle((20,8,20,36),fill=h('34503F'))
+    d.rectangle((15,39,79,40),fill=h('DDAA7A')); d.line((15,41,79,41),fill=h('A8734A')); d.line((24,38,30,38),fill=h('FFFFFF')); d.line((33,38,36,38),fill=h('F5C6CF')); d.rectangle((64,37,71,38),fill=h('E9DCC8'))
+    # the window
     d.rectangle((GX-3,GY-3,GX+GW+2,GY+GH+2),fill=h('C98F60'),outline=h('A8734A'))
     d.rectangle((GX-5,GY+GH+2,GX+GW+4,GY+GH+3),fill=h('DDAA7A')); d.line((GX-5,GY+GH+4,GX+GW+4,GY+GH+4),fill=h('A8734A'))
     d.rectangle((GX,GY,GX+GW-1,GY+GH-1),fill=(0,0,0,0))
     d.line((GX+GW//2,GY,GX+GW//2,GY+GH-1),fill=h('C98F60')); d.line((GX,GY+12,GX+GW-1,GY+12),fill=h('C98F60'))
+    # the shelf
+    d.rectangle((150,36,187,37),fill=h('C98F60')); d.line((150,36,187,36),fill=h('DDAA7A')); d.line((150,38,187,38),fill=h('98643A'))
+    for x in (154,182): d.rectangle((x,39,x+1,41),fill=h('98643A'))
     # the desk
-    d.rectangle((0,56,W,60),fill=h('CF9A66')); d.line((0,56,W,56),fill=h('E2B583')); d.line((0,59,W,59),fill=h('B67F4E')); d.line((0,60,W,60),fill=h('98643A'))
-    for x in (13,37,60,83): d.line((x,58,x+6,58),fill=h('B98A5B'))
+    d.rectangle((0,DY,W,H),fill=h('CF9A66')); d.line((0,DY,W,DY),fill=h('E2B583')); d.line((0,DY+3,W,DY+3),fill=h('B67F4E')); d.rectangle((0,DY+4,W,H),fill=h('98643A')); d.line((0,DY+4,W,DY+4),fill=h('8A5C3A'))
+    for x in range(9,W-8,23): d.line((x,DY+2,x+6,DY+2),fill=h('B98A5B'))
     im.save(OUT/'desk.png')
     for on in (0,1):
         im=Image.new('RGBA',(15,20)); d=ImageDraw.Draw(im); a,b=('86AE74','6A925A')

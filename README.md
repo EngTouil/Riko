@@ -26,7 +26,7 @@ To uninstall: Windows Settings → Apps → Riko. It asks if you also want to de
 - Focus timer: Riko puts on its glasses and types next to you
 - To-do list with progress, reordering and two-step clearing
 - Mood (happy, energy, bored) and a bond that grows over about a week
-- A friend: adopt a white budgie with its own hidden personality
+- A friend: a white budgie with its own hidden personality. It lives with Riko on a branch, and visits your desktop if you want
 - Mischief: borrows your cursor when you step away from your desktop, plays peekaboo, stares, taps your screen
 - Little thoughts in a speech bubble when you go back to your desktop
 
