@@ -9,6 +9,10 @@ All of Riko was built in December 2026, one small, tested step at a time.
 - In the room: pet him, click him, wiggle the plant, switch the lamp on and off, and fill the bowl (3 treats a day)
 - The closer you two are, the more he gets for his room: a cushion, a swing, a mirror
 - While you focus, he puts on his glasses and reads
+- Focus: Riko sits at his desk inside the ring. He types, reads, stretches and takes a tea break with you
+- Every focus session grows a plant: 13 kinds (some are rare), and longer sessions grow bigger ones
+- Your garden: up to 100 plants, each with its own little story. The newest one stands on the shelf in Riko's room
+- Pick a task before you start; at the end Riko asks if you finished it. Stop asks once, and stopped minutes still count
 - New Settings page: a menu on the left, one short line per switch, and a "?" for the details
 - Quiet, Normal or Playful: one choice for how Riko should be (it replaces the Lively switch)
 - New settings: taskbar only, night hours, how long before a nap, how often he shares a thought, a volume for the song, a sound at the end of a focus session

@@ -9,6 +9,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Riko.Core;
+using static Riko.App.Pixels;
 
 namespace Riko.App;
 
@@ -21,8 +22,8 @@ public readonly record struct RoomMood(bool Asleep, bool Focusing, bool Dancing,
 /// </summary>
 public sealed class RikoRoom : Grid
 {
-    private const int U = 4, RoomW = 196, RoomH = 74;
-    private const int GlassX = 26, GlassY = 10, GlassW = 40, GlassH = 27;
+    private const int RoomW = 196, RoomH = 74;
+    private const int GlassX = 26, GlassY = 10, GlassW = OutsideView.GlassW, GlassH = OutsideView.GlassH;
     private const double FloorY = 68, WalkSpeed = 12.5, HopSpeed = 17, FlySpeed = 62;
 
     private sealed record Spot(string Name, double X, double Y, RoomGift? Needs = null);
@@ -34,13 +35,13 @@ public sealed class RikoRoom : Grid
     };
     private static readonly Spot BowlSpot = new("bowl", 141, FloorY);
 
-    private readonly Canvas _stage = new(), _glass = new(), _top = new();
-    private readonly Image _sky, _sun, _hills, _cloud1, _cloud2, _falling, _pigeon, _lamp, _plant, _bowl, _treat, _cushion, _swing, _mirror, _bird, _glow;
+    private readonly Canvas _stage = new(), _top = new();
+    private readonly OutsideView _outside = new();
+    private readonly Image _pigeon, _lamp, _plant, _grown, _grownPot, _bowl, _treat, _cushion, _swing, _mirror, _bird, _glow;
     private readonly System.Windows.Shapes.Rectangle _dark = new() { IsHitTestVisible = false };
     private readonly BirdAnimator _body;
     private readonly Random _rng = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    private readonly DispatcherTimer _weatherTick = new() { Interval = TimeSpan.FromMilliseconds(130) };
     private readonly DispatcherTimer _petTick = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
     private readonly FrameTimer _frames = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -48,6 +49,7 @@ public sealed class RikoRoom : Grid
 
     private RikoMood _mood = new();
     private HomeData _home = new();
+    private GardenData _garden = new();
     private Action _save = () => { };
     private RoomMood _now;
 
@@ -68,23 +70,20 @@ public sealed class RikoRoom : Grid
         Height = RoomH * U;
         Clip = new RectangleGeometry(new Rect(0, 0, Width, Height), 16, 16);
 
-        _glass.Width = GlassW * U;
-        _glass.Height = GlassH * U;
-        _glass.ClipToBounds = true;
-        Canvas.SetLeft(_glass, GlassX * U);
-        Canvas.SetTop(_glass, GlassY * U);
-        _stage.Children.Add(_glass);
-        _sky = Put(_glass, "sky_day", 0, 0);
-        _sun = Put(_glass, "sun", 28, 2);
-        _cloud1 = Put(_glass, "cloud", 3, 3);
-        _cloud2 = Put(_glass, "cloud", 24, 9);
-        _hills = Put(_glass, "hills_spring", 0, 0);
-        _pigeon = Put(_glass, "pigeon_sit", 25, 19);
+        Canvas.SetLeft(_outside, GlassX * U);
+        Canvas.SetTop(_outside, GlassY * U);
+        _stage.Children.Add(_outside);
+        _pigeon = Put(_outside.Visitors, "pigeon_sit", 25, 19);
         _pigeon.Visibility = Visibility.Collapsed;
-        _falling = Put(_glass, "rain0", 0, 0);
         Image room = Put(_stage, "room", 0, 0);
         _mirror = Put(_stage, "mirror", 68, 41);
         _plant = Put(_stage, "plant", 3, 46);
+        _grown = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform() };
+        RenderOptions.SetBitmapScalingMode(_grown, BitmapScalingMode.NearestNeighbor);
+        Place(_grown, 169, 25 - PlantH);
+        _stage.Children.Add(_grown);
+        _grownPot = Put(_stage, "pot", 173, 24);
+        Clickable(_grown, () => { Wiggle(_grown); RikoSounds.Play(RikoSound.Tick); });
         Put(_stage, "perch", 86, 36);
         _lamp = Put(_stage, "lamp_off", 138, 13);
         _swing = Put(_stage, "swing", 116, 0);
@@ -113,7 +112,7 @@ public sealed class RikoRoom : Grid
         Rest();
 
         _tick.Tick += (_, _) => Live();
-        _weatherTick.Tick += (_, _) => MoveWeather();
+        _outside.Looked += DrawLight;
         _petTick.Tick += (_, _) => WatchPetting();
         _frames.Tick += (_, _) => OnFrame();
 
@@ -132,18 +131,19 @@ public sealed class RikoRoom : Grid
             Point p = e.GetPosition(_stage);
             if (p.X is > (GlassX - 6) * U and < (GlassX + GlassW + 6) * U && p.Y < (GlassY + GlassH + 6) * U) ClickWindow();
         };
-        _glass.MouseLeftButtonUp += (_, _) => ClickWindow();
-        _glass.Cursor = Cursors.Hand;
+        _outside.MouseLeftButtonUp += (_, _) => ClickWindow();
+        _outside.Cursor = Cursors.Hand;
         Theme.Changed += DrawLight;
     }
 
-    public void Attach(RikoMood mood, HomeData home, Action save)
+    public void Attach(RikoMood mood, HomeData home, GardenData garden, Action save)
     {
         _mood = mood;
         _home = home;
+        _garden = garden;
         _save = save;
         ShowGifts();
-        LookOutside();
+        _outside.Look();
     }
 
     /// <summary>Everything stands still while you can't see it.</summary>
@@ -152,10 +152,9 @@ public sealed class RikoRoom : Grid
         if (running == _tick.IsEnabled) return;
         if (running)
         {
-            LookOutside();
+            _outside.SetRunning(true);
             ShowGifts();
             _tick.Start();
-            _weatherTick.Start();
             if (_flight is not null || _walkTo is not null || _spot.Name == "swing") _frames.Start();
             _body.Player.Resume();
             if (!_body.Player.IsPlayingOnce) Rest();
@@ -163,7 +162,7 @@ public sealed class RikoRoom : Grid
         else
         {
             _tick.Stop();
-            _weatherTick.Stop();
+            _outside.SetRunning(false);
             _petTick.Stop();
             _pet.Reset();
             EndPetting();       // the page was left in the middle of it
@@ -173,38 +172,6 @@ public sealed class RikoRoom : Grid
     }
 
     // ------------------------------------------------------------------ pictures
-
-    private static Image Put(Canvas on, string name, double x, double y)
-    {
-        var image = new Image { Stretch = Stretch.Fill };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
-        Show(image, name);
-        Place(image, x, y);
-        on.Children.Add(image);
-        return image;
-    }
-
-    private static void Show(Image image, string name)
-    {
-        if (image.Tag as string == name) return;
-        image.Tag = name;
-        BitmapSource picture = SpriteAssets.Picture(name + ".png");
-        image.Source = picture;
-        image.Width = picture.PixelWidth * U;
-        image.Height = picture.PixelHeight * U;
-    }
-
-    private static void Place(UIElement image, double x, double y)
-    {
-        Canvas.SetLeft(image, Math.Round(x) * U);
-        Canvas.SetTop(image, Math.Round(y) * U);
-    }
-
-    private static void Clickable(Image image, Action click)
-    {
-        image.Cursor = Cursors.Hand;
-        image.MouseLeftButtonUp += (_, _) => click();
-    }
 
     private void LayoutBird()
     {
@@ -225,67 +192,25 @@ public sealed class RikoRoom : Grid
 
     // ------------------------------------------------------------------ outside, light, gifts
 
-    private DateTime _nextLookOutside;
-    private Weather _weather;
-    private SkyTime _sky24;
     private bool? _lampByHand;      // you switched it; otherwise it comes on by itself in the evening
-    private double _cloudX;
-    private int _frame;
 
-    private bool LampOn => _lampByHand ?? _sky24 is SkyTime.Night or SkyTime.Sunset;
-
-    private void LookOutside()
-    {
-        DateTime now = DateTime.Now;
-        _nextLookOutside = DateTime.UtcNow.AddSeconds(30);
-        _weather = Outside.WeatherAt(now);
-        _sky24 = Outside.TimeOf(now);
-        bool night = _sky24 == SkyTime.Night, gray = _weather is Weather.Rain or Weather.Snow;
-        Show(_sky, gray ? (night ? "sky_graynight" : "sky_gray") : _sky24 switch
-        {
-            SkyTime.Dawn => "sky_dawn",
-            SkyTime.Sunset => "sky_sunset",
-            SkyTime.Night => "sky_night",
-            _ => "sky_day",
-        });
-        Show(_hills, "hills_" + Outside.SeasonOf(now).ToString().ToLowerInvariant());
-        Show(_sun, night ? "moon" : "sun");
-        Place(_sun, night ? 28 : 28, _sky24 switch { SkyTime.Dawn => 11, SkyTime.Sunset => 12, _ => 2 });
-        _sun.Visibility = gray ? Visibility.Collapsed : Visibility.Visible;
-        string cloud = gray ? "cloud_dark" : "cloud";
-        Show(_cloud1, cloud);
-        Show(_cloud2, cloud);
-        _cloud1.Opacity = _cloud2.Opacity = night ? 0.35 : 1;
-        _cloud1.Visibility = _weather == Weather.Clear && night ? Visibility.Collapsed : Visibility.Visible;
-        _cloud2.Visibility = _weather == Weather.Clear ? Visibility.Collapsed : Visibility.Visible;
-        _falling.Visibility = gray ? Visibility.Visible : Visibility.Collapsed;
-        DrawLight();
-    }
-
-    private void MoveWeather()
-    {
-        _frame++;
-        _cloudX = (_cloudX + 0.12) % 58;
-        Place(_cloud1, (3 + _cloudX + 17) % 58 - 17, 3);
-        Place(_cloud2, (24 + _cloudX * 0.999 + 17) % 58 - 17, 9);
-        if (_weather == Weather.Rain) Show(_falling, $"rain{_frame % 4}");
-        else if (_weather == Weather.Snow && _frame % 2 == 0) Show(_falling, $"snow{_frame / 2 % 8}");
-    }
+    private bool LampOn => _lampByHand ?? _outside.Time is SkyTime.Night or SkyTime.Sunset;
 
     private void DrawLight()
     {
-        bool night = _sky24 == SkyTime.Night, low = _sky24 is SkyTime.Dawn or SkyTime.Sunset;
-        double dark = night ? (LampOn ? 0.24 : 0.46) : low ? 0.12 : _weather is Weather.Rain or Weather.Snow ? 0.08 : 0;
-        if (Theme.IsDark) dark = Math.Max(dark, 0.14);
-        _dark.Fill = new SolidColorBrush(low ? Color.FromRgb(0x5A, 0x2E, 0x4C) : Color.FromRgb(0x14, 0x16, 0x38));
+        var (color, dark) = _outside.Shade(LampOn);
+        _dark.Fill = new SolidColorBrush(color);
         _dark.Opacity = dark;
         Show(_lamp, LampOn ? "lamp_on" : "lamp_off");
         _glow.Visibility = LampOn ? Visibility.Visible : Visibility.Collapsed;
-        _glow.Opacity = night ? 1 : 0.6;
+        _glow.Opacity = _outside.Time == SkyTime.Night ? 1 : 0.6;
     }
 
     private void ShowGifts()
     {
+        // The newest plant from your garden stands on the shelf.
+        _grown.Visibility = _grownPot.Visibility = _garden.Latest is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_garden.Latest is { } latest) _grown.Source = Plant(latest.Kind, latest.Size);
         _cushion.Visibility = Has(RoomGift.Cushion);
         _swing.Visibility = Has(RoomGift.Swing);
         _mirror.Visibility = Has(RoomGift.Mirror);
@@ -334,7 +259,6 @@ public sealed class RikoRoom : Grid
     /// <summary>Four times a second: small acts, looking at your cursor, and going somewhere else now and then.</summary>
     private void Live()
     {
-        if (DateTime.UtcNow >= _nextLookOutside) LookOutside();
         MindTheBubble();
         if (!Sitting) return;
         if (!_body.Player.IsPlayingOnce) Rest();
@@ -364,7 +288,7 @@ public sealed class RikoRoom : Grid
     {
         var open = new List<Spot>();
         foreach (Spot s in Spots)
-            if (s != _spot && Math.Abs(s.X - _x) > 8 && (s.Needs is not { } gift || RoomGifts.Has(gift, _mood.Bond))) open.Add(s);
+            if (s != _spot && Math.Abs(s.X - _x) > 8 && !(s.Name == "shelf" && _garden.Latest is not null) && (s.Needs is not { } gift || RoomGifts.Has(gift, _mood.Bond))) open.Add(s);
         return open[_rng.Next(open.Count)];
     }
 
@@ -478,13 +402,6 @@ public sealed class RikoRoom : Grid
         }
     }
 
-    private static void After(double seconds, Action what)
-    {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
-        timer.Tick += (_, _) => { timer.Stop(); what(); };
-        timer.Start();
-    }
-
     // ------------------------------------------------------------------ you: clicks, petting, treats
 
     private readonly List<DateTime> _clicks = new(), _windowClicks = new();
@@ -547,10 +464,7 @@ public sealed class RikoRoom : Grid
 
     private void ClickPlant()
     {
-        var wiggle = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        double[] angles = { 7, -6, 4, -3, 1, 0 };
-        for (int i = 0; i < angles.Length; i++) wiggle.KeyFrames.Add(new EasingDoubleKeyFrame(angles[i], KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.11 * (i + 1)))));
-        _plant.RenderTransform.BeginAnimation(RotateTransform.AngleProperty, wiggle);
+        Wiggle(_plant);
         RikoSounds.Play(RikoSound.Tick);
     }
 

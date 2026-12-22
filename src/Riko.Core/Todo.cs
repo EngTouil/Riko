@@ -8,6 +8,8 @@ public sealed class TodoItem
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     /// <summary>When it was checked off (null while open).</summary>
     public DateTime? DoneAt { get; set; }
+    /// <summary>How long you focused on it.</summary>
+    public int FocusMinutes { get; set; }
 }
 
 /// <summary>

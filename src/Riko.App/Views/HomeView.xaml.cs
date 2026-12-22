@@ -23,10 +23,10 @@ public partial class HomeView : UserControl
         BoredTrack.SizeChanged += (_, _) => DrawBars(animate: false);
     }
 
-    public void Attach(RikoMood mood, HomeData home, Action save)
+    public void Attach(RikoMood mood, HomeData home, GardenData garden, Action save)
     {
         _mood = mood;
-        Room.Attach(mood, home, save);
+        Room.Attach(mood, home, garden, save);
         BondTrack.SizeChanged += (_, _) => DrawBars(animate: false);
     }
 

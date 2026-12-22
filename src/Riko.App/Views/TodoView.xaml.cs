@@ -45,52 +45,18 @@ public partial class TodoView : UserControl
             Placeholder.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ProgressTrack.SizeChanged += (_, _) => DrawProgress(animate: false);
 
-        TwoStep(ClearDoneButton, "Clear finished", () =>
+        TwoStep.Attach(ClearDoneButton, "Clear finished", () =>
         {
             if (_list is null) return;
             _list.ClearDone();
             AfterChange();
         });
-        TwoStep(ClearAllButton, "Clear all", () =>
+        TwoStep.Attach(ClearAllButton, "Clear all", () =>
         {
             if (_list is null) return;
             _list.ClearAll();
             AfterChange();
         });
-    }
-
-    /// <summary>
-    /// First click: the button turns red and asks "Sure? Click again". A second click within
-    /// 3 seconds runs <paramref name="action"/>; otherwise the button calms down again.
-    /// </summary>
-    private void TwoStep(Button button, string label, Action action)
-    {
-        var normal = (Style)FindResource("SoftButton");
-        var danger = (Style)FindResource("DangerButton");
-        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-
-        void Calm()
-        {
-            timeout.Stop();
-            button.Style = normal;
-            button.Content = label;
-        }
-
-        timeout.Tick += (_, _) => Calm();
-        button.Click += (_, _) =>
-        {
-            if (button.Style == danger)
-            {
-                Calm();
-                action();
-                return;
-            }
-            button.Style = danger;
-            button.Content = "Sure? Click again";
-            Motion.FadeIn(button, fromY: 0, seconds: 0.2);
-            timeout.Start();
-        };
-        button.IsVisibleChanged += (_, _) => Calm();   // leaving the page cancels the question
     }
 
     public void Attach(TodoList list, Action save)

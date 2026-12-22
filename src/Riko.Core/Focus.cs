@@ -63,6 +63,9 @@ public sealed class FocusSession
         return _phaseEndsAt > now ? _phaseEndsAt - now : TimeSpan.Zero;
     }
 
+    /// <summary>How long this phase has been running, without the pauses.</summary>
+    public TimeSpan Worked(DateTime now) => Phase == FocusPhase.Off ? TimeSpan.Zero : PhaseLength - Remaining(now);
+
     /// <summary>Call regularly (every second). Reports when the focus or the break ends.</summary>
     public FocusEvent Update(DateTime now)
     {

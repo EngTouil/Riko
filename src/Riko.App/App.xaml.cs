@@ -25,6 +25,8 @@ public partial class App : Application
     private RikoMood _mood = new();
     private readonly HomeStore _homeStore = new(HomeStore.DefaultPath);
     private HomeData _home = new();
+    private readonly GardenStore _gardenStore = new(GardenStore.DefaultPath);
+    private GardenData _garden = new();
     private readonly DispatcherTimer _moodSaver = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly FocusSession _focus = new();
     private readonly FlockStore _flockStore = new(FlockStore.DefaultPath);
@@ -55,6 +57,7 @@ public partial class App : Application
         _mood = _moodStore.Load();
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
         _home = _homeStore.Load();
+        _garden = _gardenStore.Load();
         _flock = _flockStore.Load();
         _flock.Friend?.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
@@ -83,7 +86,7 @@ public partial class App : Application
         bird.Show();
         SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && name.EndsWith("_night") == bird.IsNight);
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, () => _bird, () => _flock.Friend);
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, () => _flock.Friend);
         _main = main;
         main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
         main.StartFocusRequested += StartFocus;
@@ -165,6 +168,7 @@ public partial class App : Application
             SaveMood();
             SaveFlock();
             SaveHome();
+            SaveGarden();
             File.WriteAllText(path, Backup.Create(MemoryFolder, DateTime.Now));
             _bird?.Nod();
         }
@@ -255,14 +259,26 @@ public partial class App : Application
 
     // ------------------------------------------------------------------ focus
 
-    private void StartFocus(FocusPreset preset)
+    private void StartFocus(FocusPreset preset, TodoItem? task)
     {
         _focusPausedForGame = false;
+        _focusTask = task;
+        _garden.Begin(preset, DateTime.Now, _rng, task);
         _focus.Start(preset, DateTime.Now);
         _bird?.NoticeMe();
         _bird?.StartFocus();
         _focusTimer.Start();
         FocusChanged();
+    }
+
+    private TodoItem? _focusTask;
+
+    /// <summary>The task remembers how long you focused on it.</summary>
+    private void WorkedOnTask(int minutes)
+    {
+        if (_focusTask is not { } task || minutes <= 0) return;
+        task.FocusMinutes += minutes;
+        SaveTodo();
     }
 
     private void PauseFocus()
@@ -279,6 +295,8 @@ public partial class App : Application
 
     private void StopFocus()
     {
+        WorkedOnTask(_garden.StopEarly(_focus.Worked(DateTime.Now), DateTime.Now));
+        SaveGarden();
         _focus.Stop();
         _focusTimer.Stop();
         _bird?.EndFocus(completed: false);
@@ -291,6 +309,8 @@ public partial class App : Application
         if (happened == FocusEvent.FocusEnded)
         {
             _bird?.EndFocus(completed: true);
+            if (_garden.Finish(DateTime.Now) is { } plant) WorkedOnTask(plant.Minutes);
+            SaveGarden();
             _mood.FocusCompleted();
             SaveMood();
             RikoSounds.PlaySessionEnd();
@@ -388,6 +408,18 @@ public partial class App : Application
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not worth a popup: Riko just forgets a little of its mood.
+        }
+    }
+
+    private void SaveGarden()
+    {
+        try
+        {
+            _gardenStore.Save(_garden);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a popup: the next session saves it again.
         }
     }
 

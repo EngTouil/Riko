@@ -97,6 +97,12 @@ def clips():
     A['focus']=foc
     def book(i,turning=False,**o): return P(o.pop('ms',90),glasses=1,fx=[('book2' if turning else 'book',CX-10,GROUND-4)],**{**dict(crest='rest',hy=1),**o})
     A['read']=[book(i,hx=-(i//8%2),crest='dip' if i%20>17 else 'rest',eye=0 if i in(13,14,31) else 1,y=0 if i%24<12 else 1) for i in range(40)]+[book(0,True),book(0,True,hy=0)]+[book(i,hx=-(i//8%2)) for i in range(22)]+[book(0,head='up',crest='up',hy=0)]*8+[book(0,eye=0)]+[book(0)]*4
+    # a warm cup of tea: it stands in front of him, he picks it up, sips with his eyes closed, sighs happily
+    def cup(i,up=0,steam=True,**o):
+        x,y=(CX-11,GROUND-3) if up==0 else (CX-12,GROUND-10) if up==1 else (CX-11,HY+11)
+        return P(o.pop('ms',100),fx=[('cupup' if up==2 else 'cup',x,y)]+([('steam' if i//3%2 else 'steam2',x+1,y-4)] if steam and up<2 else []),**{**dict(crest='rest'),**o})
+    sip=[cup(0,0,hy=1,crest='dip')]+[cup(1,1,wing='small',wa=-20)]+[cup(i,2,hy=-1 if i%4<2 else 0,eye=0,crest='low',wing='small',wa=-20) for i in range(10)]+[cup(2,1,wing='small',wa=-20,eye=0,crest='dip')]
+    A['tea']=[cup(i,y=0 if i<9 else 1) for i in range(18)]+sip+[cup(i,eye=0,crest='low',puff=1) for i in range(9)]+[cup(i,eye=0 if i==12 else 1,y=0 if i%18<9 else 1) for i in range(20)]+sip+[cup(i,head='up' if i<12 else 'L',crest='rest') for i in range(18)]
     lean=lambda t,**o:P(80,tilt=-t,**o)
     A['preen']=[P(80)]*2+[lean(8,crest='dip')]+([lean(16,head='L',hx=-1,eye=0,crest='low'),lean(16,hx=-2,hy=1,eye=0,crest='low'),lean(16,hx=-1,eye=0,crest='dip'),lean(18,hx=-2,hy=1,eye=0,crest='low')]*4)+[lean(8,eye=0,crest='dip',fx=[('heart',CX-11,HY+4-i//3)]) for i in range(9)]+[P(80,crest='dip'),P(80)]
     A['bump']=[P(80)]*2+[P(70,tilt=6,crest='dip'),P(60,tilt=-10,crest='low')]+[P(80,tilt=-20,hx=-1,eye=0,crest='flat',fx=[('spark',CX-15,HY+7)])]*4+[lean(10,eye=0,crest='dip'),lean(12,eye=0,crest='low'),lean(10,eye=0,crest='dip'),lean(4,crest='rest'),P(80)]
@@ -107,7 +113,7 @@ def clips():
     A['cuddle']=[lean(4,crest='dip'),lean(8,crest='dip',eye=.5)]+[lean(14,hx=-1,eye=0,crest='low',puff=1,hy=(i//6%2),fx=[('heart',CX-10+(i//4%2),HY+6-(i-12)//3)] if 12<=i<28 else None) for i in range(36)]+[lean(8,eye=.5,crest='dip',puff=1),P(80,crest='rest')]
     return A
 FRIEND_ONLY={'shy_hide','beg','cuddle'}
-RIKO_ONLY={'carry','focus','read','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','sing','sing_show'}
+RIKO_ONLY={'carry','focus','read','tea','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','sing','sing_show'}
 CALM={'idle','idle_up','idle_down','idle_q','idle_qb','idle_back','sleep','walk','cruise','glide'}
 ANCHOR_X={'carry':CX+6}
 
