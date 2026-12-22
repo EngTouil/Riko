@@ -2,13 +2,25 @@
 
 ![Riko idling, flying and being held](art/pixel/riko_anim_preview.gif)
 
-A tiny pixel-art cockatiel that lives on your Windows desktop. It sits on your windows and taskbar, flies around, naps, dances to your music, keeps you company while you focus, and gets up to a little mischief. Free, open source, and fully offline.
+A tiny pixel-art cockatiel that lives on your Windows desktop. Riko sits on your windows, naps, sings, dances to your music, keeps you company while you focus, and gets up to a little mischief. Free, open source, and fully offline.
+
+**[Download the newest version](../../releases/latest)** for Windows
+
+| Home: Riko's own room | At night, with the lamp on |
+|:---:|:---:|
+| ![Riko on his swing in his room](docs/home.png) | ![The same room on a snowy night](docs/home-night.png) |
+| **Focus: he works next to you** | **Garden: every session grows a plant** |
+| ![Riko typing at his desk under a chalkboard with the time](docs/focus.png) | ![Shelves full of pixel-art plants](docs/garden.png) |
+| **To-do** | **Flock: Riko and his friend Rika** |
+| ![A to-do list with stars and progress](docs/todo.png) | ![The two birds on a snowy branch with a lantern](docs/flock-night.png) |
 
 ## Install
 
-1. Download **RikoSetup-1.3.0.exe** from the [Releases](../../releases) page and run it.
+1. Download the newest **RikoSetup** file from the [Releases](../../releases/latest) page and run it.
 2. Windows may say **"Windows protected your PC"** because Riko is a new app that isn't code-signed yet. Click **More info**, then **Run anyway**.
 3. Riko installs just for you (no admin rights) and starts. Find it later in the Start menu.
+
+Updating? Quit Riko first (right-click its icon near the clock → Quit), then run the new installer over the old one. Your tasks and Riko's memories stay.
 
 To uninstall: Windows Settings → Apps → Riko. It asks if you also want to delete Riko's memories.
 
@@ -20,15 +32,21 @@ To uninstall: Windows Settings → Apps → Riko. It asks if you also want to de
 
 ## What Riko does
 
+On your desktop:
+
 - Wanders between your windows, waddles along them, and follows them when you move them
+- Sings when you click it, dances to any sound playing on your PC
 - Naps when you're away, wears a nightcap at night, reminds you to take breaks
-- Dances to any sound playing on your PC
-- Focus timer: Riko puts on its glasses and types next to you
-- To-do list with progress, reordering and two-step clearing
-- Mood (happy, energy, bored) and a bond that grows over about a week
-- A friend: a white budgie with its own hidden personality. It lives with Riko on a branch, and visits your desktop if you want
-- Mischief: borrows your cursor when you step away from your desktop, plays peekaboo, stares, taps your screen
 - Little thoughts in a speech bubble when you go back to your desktop
+- Mischief: borrows your cursor when you step away, plays peekaboo, taps your screen
+
+In its window:
+
+- **Home:** a room to live in. Pet Riko, fill the bowl, switch the lamp on and off. Outside the window are the real season and time of day, with its own little weather. The closer you two are, the more Riko gets for its room
+- **Focus:** a timer of 25, 50 or 90 minutes on Riko's chalkboard. Every session grows a plant for your garden: 13 kinds, some of them rare
+- **To-do:** stars, smooth dragging, "Focus on this", undo, and a whole list pasted at once
+- **Flock:** Riko and its friend live on a branch outside. The better friends they are, the more they do together, and the friend visits your desktop if you want
+- **Settings:** quiet, normal or playful, light or dark mode, and a backup of your Riko in one file
 
 Every feature has an off switch in Settings.
 
