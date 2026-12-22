@@ -23,6 +23,8 @@ public partial class App : Application
     private TodoList _todo = new();
     private readonly MoodStore _moodStore = new(MoodStore.DefaultPath);
     private RikoMood _mood = new();
+    private readonly HomeStore _homeStore = new(HomeStore.DefaultPath);
+    private HomeData _home = new();
     private readonly DispatcherTimer _moodSaver = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly FocusSession _focus = new();
     private readonly FlockStore _flockStore = new(FlockStore.DefaultPath);
@@ -52,6 +54,7 @@ public partial class App : Application
         _todo = _todoStore.Load();
         _mood = _moodStore.Load();
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
+        _home = _homeStore.Load();
         _flock = _flockStore.Load();
         _flock.Friend?.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
@@ -80,7 +83,7 @@ public partial class App : Application
         bird.Show();
         SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && name.EndsWith("_night") == bird.IsNight);
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, () => _bird, () => _flock.Friend);
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, () => _bird, () => _flock.Friend);
         _main = main;
         main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
         main.StartFocusRequested += StartFocus;
@@ -161,6 +164,7 @@ public partial class App : Application
             SaveTodo();
             SaveMood();
             SaveFlock();
+            SaveHome();
             File.WriteAllText(path, Backup.Create(MemoryFolder, DateTime.Now));
             _bird?.Nod();
         }
@@ -384,6 +388,18 @@ public partial class App : Application
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not worth a popup: Riko just forgets a little of its mood.
+        }
+    }
+
+    private void SaveHome()
+    {
+        try
+        {
+            _homeStore.Save(_home);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a popup: Riko just forgets which stories he told.
         }
     }
 

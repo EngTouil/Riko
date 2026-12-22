@@ -95,6 +95,8 @@ def clips():
     for i in range(36): foc.append(desk(i,pat[i%12],(i//5)%3==1,hy=1 if i%12 in(0,4,7) else 0,crest='dip' if i%12 in(1,8) else 'rest',eye=0 if i in(20,21) else 1))
     foc+=[desk(i,0,0,head='L',hy=0) for i in range(3)]+[desk(0,0,1,eye=0)]+[desk(0,0,0)]*6+[desk(0,0,0,crest='up')]*3
     A['focus']=foc
+    def book(i,turning=False,**o): return P(o.pop('ms',90),glasses=1,fx=[('book2' if turning else 'book',CX-10,GROUND-4)],**{**dict(crest='rest',hy=1),**o})
+    A['read']=[book(i,hx=-(i//8%2),crest='dip' if i%20>17 else 'rest',eye=0 if i in(13,14,31) else 1,y=0 if i%24<12 else 1) for i in range(40)]+[book(0,True),book(0,True,hy=0)]+[book(i,hx=-(i//8%2)) for i in range(22)]+[book(0,head='up',crest='up',hy=0)]*8+[book(0,eye=0)]+[book(0)]*4
     lean=lambda t,**o:P(80,tilt=-t,**o)
     A['preen']=[P(80)]*2+[lean(8,crest='dip')]+([lean(16,head='L',hx=-1,eye=0,crest='low'),lean(16,hx=-2,hy=1,eye=0,crest='low'),lean(16,hx=-1,eye=0,crest='dip'),lean(18,hx=-2,hy=1,eye=0,crest='low')]*4)+[lean(8,eye=0,crest='dip',fx=[('heart',CX-11,HY+4-i//3)]) for i in range(9)]+[P(80,crest='dip'),P(80)]
     A['bump']=[P(80)]*2+[P(70,tilt=6,crest='dip'),P(60,tilt=-10,crest='low')]+[P(80,tilt=-20,hx=-1,eye=0,crest='flat',fx=[('spark',CX-15,HY+7)])]*4+[lean(10,eye=0,crest='dip'),lean(12,eye=0,crest='low'),lean(10,eye=0,crest='dip'),lean(4,crest='rest'),P(80)]
@@ -105,7 +107,7 @@ def clips():
     A['cuddle']=[lean(4,crest='dip'),lean(8,crest='dip',eye=.5)]+[lean(14,hx=-1,eye=0,crest='low',puff=1,hy=(i//6%2),fx=[('heart',CX-10+(i//4%2),HY+6-(i-12)//3)] if 12<=i<28 else None) for i in range(36)]+[lean(8,eye=.5,crest='dip',puff=1),P(80,crest='rest')]
     return A
 FRIEND_ONLY={'shy_hide','beg','cuddle'}
-RIKO_ONLY={'carry','focus','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','sing','sing_show'}
+RIKO_ONLY={'carry','focus','read','huff','sulk','stare','tap','droopy','bored_pebble','bored_tail','sing','sing_show'}
 CALM={'idle','idle_up','idle_down','idle_q','idle_qb','idle_back','sleep','walk','cruise','glide'}
 ANCHOR_X={'carry':CX+6}
 

@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     public event Action? GoodbyeRequested;
     public event Action? CallBackRequested;
 
-    public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, Func<BirdWindow?> bird,
+    public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, HomeData home, Action saveHome, Func<BirdWindow?> bird,
                       Func<FlockFriend?> friend)
     {
         InitializeComponent();
@@ -56,12 +56,13 @@ public partial class MainWindow : Window
         PlantLeft.Source = SpriteAssets.Picture("plant_fern.png");
         PlantRight.Source = SpriteAssets.Picture("plant_flowers.png");
         LogoArea.MouseLeftButtonUp += (_, _) => LogoGiggle();
-        HomePage.Attach(mood);
+        HomePage.Attach(mood, home, saveHome);
         SettingsPage.FirstMet = mood.FirstMet;
         Theme.Changed += () => { if (_page == MainPage.Todo) TodoPage.Render(); };
         TodoPage.Attach(todo, saveTodo);
         TodoPage.TaskCompleted += () => TaskCompleted?.Invoke();
         SlidingTabs.Attach(TabPill, TabPanel);
+        ShowPage(MainPage.Home);
 
         HomeTab.Checked += (_, _) => ShowPage(MainPage.Home);
         FocusTab.Checked += (_, _) => ShowPage(MainPage.Focus);
@@ -135,7 +136,9 @@ public partial class MainWindow : Window
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        if (wasHidden) PopIn();
+        if (!wasHidden) return;
+        PopIn();
+        HomePage.Welcome();
     }
 
     /// <summary>The window fades in and grows a little, with a soft bounce.</summary>
@@ -188,7 +191,8 @@ public partial class MainWindow : Window
         TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
         FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
-        PlantRight.Visibility = page == MainPage.Settings ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
+        PlantRight.Visibility = page is MainPage.Settings or MainPage.Home ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
+        PlantLeft.Visibility = page == MainPage.Home ? Visibility.Collapsed : Visibility.Visible;
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
         UpdateRunning();
 
@@ -227,7 +231,7 @@ public partial class MainWindow : Window
             _mood.IsBored ? ("BoredColor", "Riko is bored") :
             _mood.Happiness < 30 ? ("HappyColor", "Riko is a bit sad") : ("Accent", "Riko is happy");
         MoodDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color);
-        LogoArea.ToolTip = words;
+        LogoArea.ToolTip = _bird() is { } bird ? $"{words}\n{bird.Activity}" : words;
     }
 
     /// <summary>A cute line about the focus session for the Home page, or null when there is none.</summary>
@@ -247,7 +251,7 @@ public partial class MainWindow : Window
         BirdWindow? bird = _bird();
         ShowMoodDot();
         if (_page == MainPage.Home)
-            HomePage.Refresh(bird?.Activity ?? "Just chilling", bird?.CurrentAnimation ?? "idle", bird?.FacingRight ?? false, FocusLine(now));
+            HomePage.Refresh(new RoomMood(bird?.IsAsleep == true, bird?.IsFocusing == true, bird?.IsDancing == true, bird?.IsNight == true), FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, now);   // only the page you see is refreshed
         else if (_page == MainPage.Flock) FlockPage.Refresh(_friend(), now);
     }

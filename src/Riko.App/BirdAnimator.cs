@@ -8,7 +8,7 @@ namespace Riko.App;
 
 /// <summary>
 /// Moves a bird's body: which way it faces, real turns (head first, then the body), taking off,
-/// wings in the air, swinging in your hand, the head that follows your cursor, and little idle acts.
+/// wings in the air, swinging in your hand, the head, and little idle acts.
 /// Riko and the friend both use it; each window decides what its bird is doing.
 /// </summary>
 public sealed class BirdAnimator
@@ -31,8 +31,6 @@ public sealed class BirdAnimator
     private bool? _turningTo;
     private Look _look, _lookGoal;
     private DateTime? _behindSince;
-    private PixelPoint _lastCursor;
-    private DateTime _cursorMovedAt;
 
     public bool FacingRight { get; private set; }
     public SpritePlayer Player => _player;
@@ -64,6 +62,9 @@ public sealed class BirdAnimator
         _player.Play(fullName, then, keepPlace: SameLoop(fullName, "idle") || SameLoop(fullName, "held"));
         _layout();
     }
+
+    /// <summary>Loops until something else comes.</summary>
+    public void PlayLoop(string name) => Play(_name(name));
 
     /// <summary>Breathing or hanging in another position: carry on where the loop was, don't start over.</summary>
     private bool SameLoop(string next, string kind) => next.Contains(kind) && _player.CurrentName?.Contains(kind) == true;
@@ -202,19 +203,20 @@ public sealed class BirdAnimator
     private bool IsIdle => !_player.IsPlayingOnce && _player.CurrentName == _name(IdleAnimation);
 
     /// <summary>
-    /// Points the head at the cursor (a few times a second is enough; the head moves in small steps by itself).
+    /// Only after you clicked the bird, and not every time: it gets curious and watches the cursor for a few
+    /// seconds, then goes back to its own life. (Call it a few times a second; the head moves in small steps.)
     /// If the cursor stays behind the bird for a while, the bird turns around.
     /// </summary>
     public void LookAt(PixelPoint cursor, PixelPoint feet, int scale)
     {
-        if (cursor != _lastCursor)
+        if (_curious && !_player.IsPlayingOnce)       // its reaction to the click is over: now it looks up at you
         {
-            _lastCursor = cursor;
-            _cursorMovedAt = DateTime.UtcNow;
+            _curious = false;
+            _watchUntil = DateTime.UtcNow.AddSeconds(3 + _rng.NextDouble() * 3);
         }
-        else if (DateTime.UtcNow - _cursorMovedAt > TimeSpan.FromSeconds(4))
+        if (DateTime.UtcNow > _watchUntil)
         {
-            LookAhead();      // nothing happening there: back to its own life
+            LookAhead();
             return;
         }
 
@@ -273,7 +275,16 @@ public sealed class BirdAnimator
     public bool IsSinging => _player.IsPlayingOnce && _player.CurrentName?.StartsWith("sing") == true;
 
     /// <summary>Sings the click song: every note has its own picture. Start the sound right after this.</summary>
-    public void Sing() => PlayOnce(_rng.Next(2) == 0 ? "sing" : "sing_show");
+    public void Sing()
+    {
+        MaybeWatch();
+        PlayOnce(_rng.Next(2) == 0 ? "sing" : "sing_show");
+    }
+
+    private bool _curious;
+    private DateTime _watchUntil;
+
+    private void MaybeWatch() => _curious = _rng.Next(2) == 0;
 
     /// <summary>You clicked the bird: a different reaction each time.</summary>
     public void ReactToClick()
@@ -281,6 +292,7 @@ public sealed class BirdAnimator
         int pick = _rng.Next(Clicks.Length - (_lastClick < 0 ? 0 : 1));
         if (_lastClick >= 0 && pick >= _lastClick) pick++;
         _lastClick = pick;
+        MaybeWatch();
         PlayOnce(Clicks[pick]);
     }
 }

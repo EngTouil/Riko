@@ -716,7 +716,7 @@ public partial class FriendWindow : Window
         if (TryMoment()) return;
         if (TryChase()) return;
 
-        _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);      // the head follows your cursor
+        _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);      // sometimes, after a click
         // Little acts. Shy ones hide behind a wing; clingy ones ask for attention or cuddle up to Riko.
         string own = _friend.Personality == Personality.Shy ? "shy_hide" : _rng.Next(2) == 0 ? "beg" : "cuddle";
         if (own == "cuddle" && (!_beside || _body.FacingRight != _leader.Anchor.X > _anchor.X)) own = "beg";

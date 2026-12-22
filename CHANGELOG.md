@@ -5,13 +5,18 @@ All of Riko was built in December 2026, one small, tested step at a time.
 ## 1.3.0: A new home (in progress)
 - New look: soft 90s edges, little plants in the corners, and a mood dot next to the logo (click the logo!)
 - Dark mode in cocoa colors
+- Home is Riko's own room: he hops, flies and sits around in it, and the window shows the season, the weather and the time of day
+- In the room: pet him, click him, wiggle the plant, switch the lamp on and off, and fill the bowl (3 treats a day)
+- The closer you two are, the more he gets for his room: a cushion, a swing, a mirror
+- While you focus, he puts on his glasses and reads
 - New Settings page: a menu on the left, one short line per switch, and a "?" for the details
 - Quiet, Normal or Playful: one choice for how Riko should be (it replaces the Lively switch)
 - New settings: taskbar only, night hours, how long before a nap, how often he shares a thought, a volume for the song, a sound at the end of a focus session
 - Games: add your own from a list of open programs, and remove them with one click
 - Back up your Riko in one file and restore it on a new PC
 - About: days together, what's new, and a button that opens the download page
-- Two secrets
+- Birds no longer follow your mouse all the time: only sometimes, for a few seconds after you click them
+- A few secrets
 
 ## 1.2.2: Safer for games
 - Riko stays hidden while something is fullscreen, also when you Alt+Tab or open Windows Settings, a chat or the Start menu on top of it

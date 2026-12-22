@@ -94,14 +94,6 @@ public partial class BirdWindow
         return false;
     }
 
-    /// <summary>While staring, keep looking at the cursor.</summary>
-    private void KeepStaring()
-    {
-        if (!IsStaring) return;
-        PixelPoint cursor = DesktopSensors.CursorPosition();
-        if (Math.Abs(cursor.X - _anchor.X) > 6 * _scale) _body.TurnTo(cursor.X > _anchor.X);
-    }
-
     // ------------------------------------------------------------------ cursor thief
 
     private void StartCursorTheft()

@@ -211,9 +211,6 @@ public partial class BirdWindow : Window
         Mood?.IsBored == true ? "Bored... play with me?" :
         "Just chilling on my spot";
 
-    /// <summary>The animation Riko is playing right now, so the Home page can show the same.</summary>
-    public string CurrentAnimation => _player.CurrentName ?? "idle";
-    public bool FacingRight => _body.FacingRight;
 
     // ------------------------------------------------------------------ focus sessions
 
@@ -867,7 +864,6 @@ public partial class BirdWindow : Window
         // Being petted, huffy, talking, or your cursor is resting on Riko: stay put.
         if (_petting || IsAnnoyed || IsTalking || CursorOnMe()) return;
 
-        KeepStaring();
         if (TryMischief()) return;
         if (TryRide()) return;
 
@@ -876,7 +872,7 @@ public partial class BirdWindow : Window
 
         if (!_settings.Wandering) return;
         if (!IsStaring && !IsSulking && TryWalk()) return;   // sulking: no happy little walks
-        if (!IsStaring && !IsSulking) _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);   // the head follows your cursor
+        if (!IsStaring && !IsSulking) _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);   // sometimes, after a click
         if (!_player.IsPlayingOnce && DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
     }
 

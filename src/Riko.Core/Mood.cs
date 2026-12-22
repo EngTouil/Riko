@@ -108,6 +108,15 @@ public sealed class RikoMood
         Clamp();
     }
 
+    /// <summary>A treat from you: a small joy.</summary>
+    public void Ate()
+    {
+        Happiness += 5;
+        Energy += 3;
+        Boredom -= 5;
+        Clamp();
+    }
+
     /// <summary>You checked off a task.</summary>
     public void TaskDone()
     {

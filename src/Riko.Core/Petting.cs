@@ -17,7 +17,7 @@ public sealed class PetDetector
     public static readonly TimeSpan LeaveGrace = TimeSpan.FromSeconds(1.3);
 
     private readonly double _minStroke;
-    private readonly TimeSpan _tooMuchAfter;
+    private readonly TimeSpan _tooMuchAfter, _hoverFirst;
 
     private Phase _phase = Phase.Away;
     private TimeSpan _hoverStart, _petStart, _lastReversal;
@@ -59,8 +59,10 @@ public sealed class PetDetector
 
     /// <param name="minStroke">How far (pixels) one stroke must go before it counts.</param>
     /// <param name="tooMuchAfter">Continuous petting longer than this is too much.</param>
-    public PetDetector(double minStroke, TimeSpan tooMuchAfter)
+    /// <param name="hoverFirst">How long to rest on the bird first; <see cref="HoverBeforePetting"/> if not given.</param>
+    public PetDetector(double minStroke, TimeSpan tooMuchAfter, TimeSpan? hoverFirst = null)
     {
+        _hoverFirst = hoverFirst ?? HoverBeforePetting;
         _minStroke = minStroke;
         _tooMuchAfter = tooMuchAfter;
     }
@@ -114,7 +116,7 @@ public sealed class PetDetector
                 return PetEvent.None;
 
             case Phase.Hovering:
-                if (now - _hoverStart >= HoverBeforePetting)
+                if (now - _hoverStart >= _hoverFirst)
                 {
                     _phase = Phase.Ready;
                     StartStrokes(x, y);
