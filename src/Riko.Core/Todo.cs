@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Riko.Core;
 
 public sealed class TodoItem
@@ -76,37 +74,15 @@ public sealed class TodoList
         Items.Where(i => !i.Done).Concat(Items.Where(i => i.Done));
 }
 
-public sealed class TodoStore
+/// <summary>%AppData%\Riko\todo.json</summary>
+public sealed class TodoStore : JsonStore<TodoList>
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    public TodoStore(string path) : base(path) { }
+    public static string DefaultPath => InAppData("todo.json");
 
-    public string Path { get; }
-
-    public TodoStore(string path) => Path = path;
-
-    /// <summary>%AppData%\Riko\todo.json</summary>
-    public static string DefaultPath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Riko", "todo.json");
-
-    public TodoList Load()
+    protected override void Repair(TodoList list)
     {
-        try
-        {
-            if (!File.Exists(Path)) return new TodoList();
-            return JsonSerializer.Deserialize<TodoList>(File.ReadAllText(Path), Options) ?? new TodoList();
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new TodoList();
-        }
-    }
-
-    public void Save(TodoList list)
-    {
-        string? folder = System.IO.Path.GetDirectoryName(Path);
-        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-        string temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(list, Options));
-        File.Move(temp, Path, overwrite: true);
+        list.Items ??= new();
+        list.Items.RemoveAll(i => i is null || string.IsNullOrWhiteSpace(i.Text));
     }
 }

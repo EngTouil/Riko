@@ -83,12 +83,17 @@ public partial class MainWindow : Window
         };
 
         _refresh.Tick += (_, _) => RefreshNow();
-        IsVisibleChanged += (_, _) =>
-        {
-            // Only refresh (and animate Riko on the Home page) while the window is visible.
-            if (IsVisible) { RefreshNow(); _refresh.Start(); HomePage.SetRunning(true); }
-            else { _refresh.Stop(); HomePage.SetRunning(false); }
-        };
+        IsVisibleChanged += (_, _) => UpdateRunning();
+        StateChanged += (_, _) => UpdateRunning();
+    }
+
+    /// <summary>Only refresh while you can see the window, and only animate Riko while you see Home.</summary>
+    private void UpdateRunning()
+    {
+        bool seen = IsVisible && WindowState != WindowState.Minimized;
+        HomePage.SetRunning(seen && _page == MainPage.Home);
+        if (seen) { RefreshNow(); _refresh.Start(); }
+        else _refresh.Stop();
     }
 
     public void LoadSettings(RikoSettings settings, bool firstRun) => SettingsPage.Load(settings, firstRun);
@@ -167,7 +172,7 @@ public partial class MainWindow : Window
         FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
-        RefreshNow();
+        UpdateRunning();
 
         // The new page slides up softly.
         UIElement shown = page switch

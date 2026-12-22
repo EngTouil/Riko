@@ -13,6 +13,8 @@ public static class DesktopSensors
     {
         "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
         "Windows.UI.Core.CoreWindow", "NotifyIconOverflowWindow",
+        // Alt+Tab and Task View cover the whole screen for a moment; they aren't fullscreen apps.
+        "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging",
     };
 
     /// <summary>The window you are using right now.</summary>
@@ -39,7 +41,6 @@ public static class DesktopSensors
         return new PixelRect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
     }
 
-    /// <summary>True while a fullscreen app, game or presentation is in front.</summary>
     /// <summary>
     /// The birds' own windows. A bird's tail hanging over an edge doesn't hide that edge from the other bird.
     /// </summary>
@@ -76,6 +77,7 @@ public static class DesktopSensors
         return cls is "Progman" or "WorkerW";
     }
 
+    /// <summary>True while a fullscreen app, game or presentation is in front.</summary>
     public static bool IsFullscreenActive(IntPtr self)
     {
         if (SHQueryUserNotificationState(out int state) == 0 &&
@@ -118,12 +120,12 @@ public static class DesktopSensors
     {
         edge = default;
         if (!IsPerchableWindow(hWnd) || !TryGetFrame(hWnd, out var frame)) return false;
+        if (!PerchPlanner.CanStandOn(new PixelRect(frame.Left, frame.Top, frame.Right, frame.Bottom), workArea, minWidth, headroom))
+            return false;
 
         int left = Math.Max(frame.Left, workArea.Left);
         int right = Math.Min(frame.Right, workArea.Right);
         int y = frame.Top;
-        if (right - left < minWidth) return false;
-        if (y - headroom < workArea.Top || y >= workArea.Bottom - 4) return false;
 
         // Sample points along the edge and keep the longest run that isn't covered by another window.
         const int samples = 9;
@@ -166,6 +168,10 @@ public static class DesktopSensors
         frame = new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
         return true;
     }
+
+    /// <summary>Is another window covering this spot on the window's top edge (both sides of the bird)?</summary>
+    public static bool IsSpotCovered(IntPtr hWnd, IntPtr self, int x, int y, int reach) =>
+        !IsTopEdgeVisibleAt(hWnd, self, x - reach, y) && !IsTopEdgeVisibleAt(hWnd, self, x + reach, y);
 
     private static bool IsTopEdgeVisibleAt(IntPtr hWnd, IntPtr self, int x, int y)
     {

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Riko.Core;
@@ -199,37 +198,17 @@ public sealed class ChasePath
     }
 }
 
-public sealed class FlockStore
+/// <summary>%AppData%\Riko\flock.json</summary>
+public sealed class FlockStore : JsonStore<FlockData>
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    public FlockStore(string path) : base(path) { }
+    public static string DefaultPath => InAppData("flock.json");
 
-    public string Path { get; }
-
-    public FlockStore(string path) => Path = path;
-
-    /// <summary>%AppData%\Riko\flock.json</summary>
-    public static string DefaultPath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Riko", "flock.json");
-
-    public FlockData Load()
+    protected override void Repair(FlockData data)
     {
-        try
-        {
-            if (!File.Exists(Path)) return new FlockData();
-            return JsonSerializer.Deserialize<FlockData>(File.ReadAllText(Path), Options) ?? new FlockData();
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new FlockData();
-        }
-    }
-
-    public void Save(FlockData data)
-    {
-        string? folder = System.IO.Path.GetDirectoryName(Path);
-        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-        string temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(data, Options));
-        File.Move(temp, Path, overwrite: true);
+        if (data.Friend is not { } friend) return;
+        friend.Mood ??= new();
+        friend.Log ??= new();
+        if (string.IsNullOrWhiteSpace(friend.Name)) friend.Name = "Mochi";
     }
 }

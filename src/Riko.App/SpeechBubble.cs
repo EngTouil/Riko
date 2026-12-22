@@ -18,7 +18,7 @@ namespace Riko.App;
 public sealed class SpeechBubble : Window
 {
     private readonly Border _box;
-    private readonly PixelPoint _tip;          // where the bubble's tail points (just above the bird's head)
+    private PixelPoint _tip;                   // where the bubble's tail points (just above the bird's head)
     private IntPtr _hwnd;
     private bool _closing;
 
@@ -107,6 +107,13 @@ public sealed class SpeechBubble : Window
         int x = Math.Clamp(_tip.X - w / 2, work.Left + 4, Math.Max(work.Left + 4, work.Right - w - 4));
         int y = Math.Max(work.Top + 4, _tip.Y - h);
         WindowTools.Place(_hwnd, x, y, w, h);
+    }
+
+    /// <summary>The bird's window is being moved: the bubble comes along.</summary>
+    public void MoveBy(PixelPoint delta)
+    {
+        _tip = new PixelPoint(_tip.X + delta.X, _tip.Y + delta.Y);
+        if (IsLoaded && !_closing) Place();
     }
 
     public void FadeAway()

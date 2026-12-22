@@ -65,13 +65,13 @@ public partial class App : Application
 
         GameGuard.Start(() => _settings.MyGames);   // before Riko appears, so it never pops up over a game
         var bird = new BirdWindow(_settings.Clone()) { Mood = _mood };
-        bird.QuietChanged += OnQuietChanged;
+        GameGuard.Changed += OnGameChanged;
         _bird = bird;
         // The friend comes along once Riko has landed for the first time.
         void FirstLanding()
         {
             bird.Landed -= FirstLanding;
-            if (_flock.Friend is { Away: false }) ShowFriend();
+            if (_flock.Friend is { Away: false } && _friendWindow is null) ShowFriend();
         }
         bird.Landed += FirstLanding;
         bird.Show();
@@ -144,15 +144,19 @@ public partial class App : Application
 
     private bool _focusPausedForGame;
 
-    /// <summary>Riko hid for a game: everything pauses, including a running focus session.</summary>
-    private void OnQuietChanged(bool quiet)
+    /// <summary>
+    /// A game started or closed: a running focus session waits for it. Only for games: working in a
+    /// maximized or fullscreen app must not stop your focus timer.
+    /// </summary>
+    private void OnGameChanged()
     {
-        if (quiet && _focus.Phase != FocusPhase.Off && !_focus.IsPaused)
+        if (GameGuard.IsGameRunning)
         {
+            if (_focus.Phase == FocusPhase.Off || _focus.IsPaused) return;
             PauseFocus();
             _focusPausedForGame = true;
         }
-        else if (!quiet && _focusPausedForGame)
+        else if (_focusPausedForGame)
         {
             _focusPausedForGame = false;
             if (_focus.Phase != FocusPhase.Off && _focus.IsPaused) ResumeFocus();
@@ -197,6 +201,7 @@ public partial class App : Application
 
     private void StartFocus(FocusPreset preset)
     {
+        _focusPausedForGame = false;
         _focus.Start(preset, DateTime.Now);
         _bird?.NoticeMe();
         _bird?.StartFocus();

@@ -52,6 +52,11 @@ public sealed class PerchPlanner
             : OnTaskbar(drop.X, workArea, margin);
     }
 
+    /// <summary>Is a window's top edge somewhere a bird can stand: wide enough, on screen, with room above?</summary>
+    public static bool CanStandOn(PixelRect frame, PixelRect workArea, int minWidth, int headroom) =>
+        Math.Min(frame.Right, workArea.Right) - Math.Max(frame.Left, workArea.Left) >= minWidth &&
+        frame.Top - headroom >= workArea.Top && frame.Top < workArea.Bottom - 4;
+
     /// <summary>A spot on the bottom of the work area (the top of the taskbar).</summary>
     public static PerchTarget OnTaskbar(int x, PixelRect workArea, int margin)
     {

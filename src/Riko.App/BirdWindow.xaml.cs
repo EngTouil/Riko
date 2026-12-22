@@ -190,7 +190,7 @@ public partial class BirdWindow : Window
     {
         _focusing = false;
         _breaks.Reset();
-        if (_state != State.Perched) return;
+        if (_state != State.Perched || _quiet) return;
         if (completed)
             Play(Anim("stretch"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         else
@@ -319,7 +319,10 @@ public partial class BirdWindow : Window
         LayoutSprite();
     }
 
-    private void PlayRestingAnimation() => Play(Anim(RestingAnimation()));
+    private void PlayRestingAnimation()
+    {
+        if (!_quiet) Play(Anim(RestingAnimation()));   // hidden: nothing moves, so nothing uses the CPU
+    }
 
     /// <summary>What Riko does while perched, most important first.</summary>
     private string RestingAnimation()
@@ -420,6 +423,7 @@ public partial class BirdWindow : Window
     private void StartFlight(PerchTarget target, bool flaps = true)
     {
         if (flaps) RikoSounds.Play(RikoSound.WingFlaps);
+        DropCurrentMove();
         _freeFlight = null;
         _state = State.Flying;
         _flightTarget = target;
@@ -429,6 +433,20 @@ public partial class BirdWindow : Window
         Face(_flight.GoesRight);
         _flightClock.Restart();
         _motionTimer.Start();
+    }
+
+    /// <summary>
+    /// Forgets a walk, dance, chase, trick or ride in progress. Without this, a flight that starts in the
+    /// middle of one (you press "Let's focus!" while Riko walks) would be swallowed by it.
+    /// </summary>
+    private void DropCurrentMove()
+    {
+        if (_trick?.Kind == MischiefKind.CursorThief) _thief.Stole(DateTime.Now);   // no second try right after
+        StopWalking();
+        _trick = null;
+        _ride = null;
+        _danceMotion = null;
+        _chase = null;
     }
 
     /// <summary>A wandering flight with random curves that ends on the perch (used after a drop).</summary>
@@ -479,7 +497,7 @@ public partial class BirdWindow : Window
         }
         else if (_helloOnLanding)
         {
-            // Back after a game: a happy giggle and a hello.
+            // Back after a game: a happy giggle.
             _helloOnLanding = false;
             Play(Anim("giggle"), () => { if (_state == State.Perched) PlayRestingAnimation(); });
         }
@@ -615,23 +633,20 @@ public partial class BirdWindow : Window
     private void OnGrab(object sender, MouseButtonEventArgs e)
     {
         if (_quiet) return;
+        bool onFoot = IsOnFoot;
         _motionTimer.Stop();
+        DropCurrentMove();
         _flight = null;
         _freeFlight = null;
-        _danceMotion = null;
-        _chase = null;
-        _trick = null;
-        _walk = null;
-        _ride = null;
         _stareOnLanding = false;
         _petting = false;
         PetSensor.Reset();
         _attention.Noticed();
         _giggleOnLanding = false;
         _remindOnLanding = false;
-        // Sitting Riko: wait to see if this is a click (sound) or the start of a drag.
+        // Sitting or walking Riko: wait to see if this is a click (sound) or the start of a drag.
         // Flying Riko: it's a catch, pick it up right away.
-        _grabPending = _state == State.Perched;
+        _grabPending = onFoot;
         _state = State.Dragging;
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
@@ -650,6 +665,7 @@ public partial class BirdWindow : Window
     private void CommitGrab()
     {
         _grabPending = false;
+        _bubble?.FadeAway();
         Play(Anim("held"));                      // nervous flapping
         Grabbed?.Invoke();
         Mood?.Played();
@@ -956,9 +972,10 @@ public partial class BirdWindow : Window
 
         // Cheap every tick: is the window still there, and where is it? The expensive check
         // (is another window covering Riko's spot?) runs every 2 seconds.
-        bool gone = !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame);
+        bool gone = !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame) || !CanStandOn(frame, work);
         if (!gone && ++_coverCheckTicks % 8 == 0)
-            gone = !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out _);
+            gone = !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out _) ||
+                   DesktopSensors.IsSpotCovered(_perchWindow, _hwnd, _anchor.X, frame.Top, 10 * _scale);
         if (gone)
         {
             StartFlight(ChooseNewPerch());
@@ -974,6 +991,10 @@ public partial class BirdWindow : Window
         }
     }
 
+    /// <summary>False when the window got maximized, or dragged so high that Riko wouldn't fit above it.</summary>
+    private bool CanStandOn(PixelRect frame, PixelRect work) =>
+        PerchPlanner.CanStandOn(frame, work, EdgeMargin * 2, Headroom);
+
     /// <summary>Puts Riko back on its spot on the window. True if it had to move.</summary>
     private bool StickToFrame(PixelRect frame, PixelRect work)
     {
@@ -984,6 +1005,7 @@ public partial class BirdWindow : Window
         var delta = new PixelPoint(point.X - _anchor.X, point.Y - _anchor.Y);
         MoveTo(point);
         _perchOffsetX = x - left;
+        _bubble?.MoveBy(delta);
         PerchMoved?.Invoke(delta);
         return true;
     }
@@ -1000,8 +1022,9 @@ public partial class BirdWindow : Window
             _followTimer.Stop();
             return;
         }
-        if (_motionTimer.IsEnabled) return;
-        if (StickToFrame(frame, DesktopSensors.WorkArea())) _followUntil = DateTime.UtcNow.AddSeconds(1);
+        PixelRect work = DesktopSensors.WorkArea();
+        if (_motionTimer.IsEnabled || !CanStandOn(frame, work)) return;   // no room: the next behavior tick flies off
+        if (StickToFrame(frame, work)) _followUntil = DateTime.UtcNow.AddSeconds(1);
     }
 
     /// <summary>Riko's window moved and Riko moved with it (the friend sitting beside moves along).</summary>
@@ -1023,9 +1046,6 @@ public partial class BirdWindow : Window
     }
 
     // ------------------------------------------------------------------ quiet for games
-
-    /// <summary>Riko went quiet (true) or came back (false). The friend and the focus timer follow.</summary>
-    public event Action<bool>? QuietChanged;
 
     private bool _helloOnLanding;   // back from a game: giggle when landing
     private bool _quietForGame;     // quiet because of a game (not just a fullscreen video or window)
@@ -1052,18 +1072,15 @@ public partial class BirdWindow : Window
     private void GoQuiet()
     {
         _quiet = true;
-        _quietMidAir = _state != State.Perched || _trick is not null || _ride is not null;   // not sitting on its perch
-        // Drop whatever Riko was doing, right where it is.
-        _trick = null;
-        _ride = null;
+        _quietMidAir = !IsOnFoot;
+        DropCurrentMove();
         _flight = null;
         _freeFlight = null;
-        _danceMotion = null;
-        _walk = null;
-        _chase = null;
         _edgeScan = null;
         _remindOnLanding = false;
         _giggleOnLanding = false;
+        _helloOnLanding = false;
+        _stareOnLanding = false;
         _motionTimer.Stop();
         _followTimer.Stop();
         _state = State.Perched;
@@ -1073,7 +1090,6 @@ public partial class BirdWindow : Window
         _bubble?.FadeAway();
         _player.Pause();
         Hide();
-        QuietChanged?.Invoke(true);
     }
 
     /// <summary>
@@ -1091,7 +1107,6 @@ public partial class BirdWindow : Window
             _player.Resume();
             if (_quietMidAir) StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());   // finish landing somewhere
             else PlayRestingAnimation();
-            QuietChanged?.Invoke(false);
             return;
         }
 
@@ -1103,8 +1118,5 @@ public partial class BirdWindow : Window
         _player.Resume();
         _helloOnLanding = true;
         StartFlight(_focusing ? FocusPerch() : ChooseNewPerch());
-        QuietChanged?.Invoke(false);
     }
-
-
 }

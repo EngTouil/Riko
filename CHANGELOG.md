@@ -2,6 +2,17 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.1.1: Fixes
+- The focus timer no longer pauses when you work in a maximized or fullscreen app, only during games
+- Pressing "Let's focus!" while Riko is walking or playing a trick now works every time
+- Clicking Riko or its friend while they walk is a click again, not a pick-up
+- Maximizing the window Riko sits on no longer leaves it off the top of the screen for a moment, and it moves away when another window covers its spot
+- Speech bubbles move with a dragged window, and always close when a game or a fullscreen app opens
+- Riko no longer blinks away while you hold Alt+Tab or open Task View
+- Your to-do list, mood and friend are safer: a file that can't be read is kept as a copy (".broken") instead of being overwritten
+- Running Riko from its source code no longer changes which Riko starts with Windows
+- Less work in the background when Riko's window is minimized or on another page
+
 ## 1.1.0: Safe for games
 - Riko hides and does nothing at all while you play: fullscreen, BattlEye or Easy Anti-Cheat running, Rainbow Six Siege or Valorant, or a game from your own list (Settings → Games)
 - Spots games only by the names of running programs, never by touching them

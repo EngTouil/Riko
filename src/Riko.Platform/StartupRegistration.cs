@@ -12,9 +12,15 @@ public static class StartupRegistration
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "Riko";
 
+    private static bool IsDevBuild(string? exePath) =>
+        exePath is not null && (exePath.Contains(@"\bin\Release\", StringComparison.OrdinalIgnoreCase) ||
+                                exePath.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Adds or removes Riko from the startup list. Returns false if Windows refused.</summary>
     public static bool Apply(bool enabled, string? exePath)
     {
+        // Started from the source code (run.bat): leave the installed Riko's startup entry alone.
+        if (enabled && IsDevBuild(exePath)) return true;
         try
         {
             using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);

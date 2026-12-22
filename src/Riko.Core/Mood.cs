@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Riko.Core;
 
 /// <summary>What Riko is busy with, for the mood clock.</summary>
@@ -174,37 +172,9 @@ public sealed class RikoMood
     }
 }
 
-public sealed class MoodStore
+/// <summary>%AppData%\Riko\mood.json</summary>
+public sealed class MoodStore : JsonStore<RikoMood>
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
-    public string Path { get; }
-
-    public MoodStore(string path) => Path = path;
-
-    /// <summary>%AppData%\Riko\mood.json</summary>
-    public static string DefaultPath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Riko", "mood.json");
-
-    public RikoMood Load()
-    {
-        try
-        {
-            if (!File.Exists(Path)) return new RikoMood();
-            return JsonSerializer.Deserialize<RikoMood>(File.ReadAllText(Path), Options) ?? new RikoMood();
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return new RikoMood();
-        }
-    }
-
-    public void Save(RikoMood mood)
-    {
-        string? folder = System.IO.Path.GetDirectoryName(Path);
-        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-        string temp = Path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(mood, Options));
-        File.Move(temp, Path, overwrite: true);
-    }
+    public MoodStore(string path) : base(path) { }
+    public static string DefaultPath => InAppData("mood.json");
 }

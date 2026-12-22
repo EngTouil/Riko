@@ -2,7 +2,7 @@
 ; Built by publish.bat. Installs just for the current user: no admin rights needed.
 
 #define AppName "Riko"
-#define AppVersion "1.1.0"
+#define AppVersion "1.1.1"
 #define AppPublisher "Mohammed Touil"
 #define AppUrl "https://github.com/EngTouil/Riko"
 

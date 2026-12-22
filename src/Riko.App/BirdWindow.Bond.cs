@@ -141,9 +141,10 @@ public partial class BirdWindow
     public void Say(string text, double seconds)
     {
         _bubble?.FadeAway();
-        _bubble = new SpeechBubble(text, new PixelPoint(_anchor.X, _anchor.Y - 25 * _scale), seconds);
-        _bubble.Closed += (_, _) => _bubble = null;
-        _bubble.Show();
+        var bubble = new SpeechBubble(text, new PixelPoint(_anchor.X, _anchor.Y - 25 * _scale), seconds);
+        bubble.Closed += (_, _) => { if (_bubble == bubble) _bubble = null; };   // an older bubble closing must not forget a newer one
+        _bubble = bubble;
+        bubble.Show();
         _talkingUntil = DateTime.UtcNow.AddSeconds(seconds + 0.5);   // stay put while talking
     }
 

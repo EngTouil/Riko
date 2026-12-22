@@ -133,6 +133,8 @@ public partial class FriendWindow : Window
             _leader.MischiefDone -= OnLeaderMischiefDone;
             _leader.QuoteSaid -= OnLeaderQuote;
             _leader.PerchMoved -= OnLeaderPerchMoved;
+            PetSensor.Reset();
+            _player.Pause();                    // or its timer would keep running after goodbye
             _bubble?.Close();
             DesktopSensors.OwnWindows.Remove(_hwnd);
         };
@@ -455,7 +457,8 @@ public partial class FriendWindow : Window
         _followAt = null;
         _petting = false;
         PetSensor.Reset();
-        _grabPending = _state == State.Perched;   // (stays "beside Riko" unless it turns into a real pick-up)   // sitting: maybe just a click
+        // Sitting or walking: maybe just a click (it stays "beside Riko" unless it turns into a real pick-up).
+        _grabPending = _state is State.Perched or State.Walking;
         _state = State.Dragging;
 
         PixelPoint cursor = DesktopSensors.CursorPosition();
@@ -610,9 +613,10 @@ public partial class FriendWindow : Window
             if (_state != State.Perched || _hiddenWithLeader) return;
             Face(_leader.Anchor.X > _anchor.X);
             _bubble?.FadeAway();
-            _bubble = new SpeechBubble(reply, new PixelPoint(_anchor.X, _anchor.Y - 24 * _scale), 2.5, small: true);
-            _bubble.Closed += (_, _) => _bubble = null;
-            _bubble.Show();
+            var bubble = new SpeechBubble(reply, new PixelPoint(_anchor.X, _anchor.Y - 24 * _scale), 2.5, small: true);
+            bubble.Closed += (_, _) => { if (_bubble == bubble) _bubble = null; };
+            _bubble = bubble;
+            bubble.Show();
         };
         later.Start();
     }
@@ -627,7 +631,7 @@ public partial class FriendWindow : Window
         later.Tick += (_, _) =>
         {
             later.Stop();
-            RikoSounds.Play(RikoSound.Giggle, RikoSounds.FriendPitch);
+            if (!_hiddenWithLeader) RikoSounds.Play(RikoSound.Giggle, RikoSounds.FriendPitch);
         };
         later.Start();
     }
@@ -703,6 +707,7 @@ public partial class FriendWindow : Window
                 _offset = new PixelPoint(_anchor.X - _leader.Anchor.X, 0);
             }
             PetSensor.Reset();
+            _bubble?.FadeAway();
             _player.Pause();
             Hide();
         }
@@ -740,6 +745,7 @@ public partial class FriendWindow : Window
     {
         if (!_beside || _state != State.Perched) return;
         MoveTo(new PixelPoint(_leader.Anchor.X + _offset.X, _leader.Anchor.Y + _offset.Y));
+        _bubble?.MoveBy(delta);
     }
 
     private int _coverCheckTicks;

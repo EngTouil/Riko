@@ -36,7 +36,6 @@ public partial class BirdWindow
     private MischiefPlanner? _mischiefPlanner;
     private readonly AwayThief _thief = new(new Random());
     private Trick? _trick;
-    private PixelPoint _trickHome;
     private DateTime _stareUntil;
     private bool _giggleOnLanding;
 
@@ -137,7 +136,6 @@ public partial class BirdWindow
         trick.NextLook = 0;
         trick.DecideAt = t + 0.8 + _rng.NextDouble() * 0.8;   // the final stare
 
-        _trickHome = _anchor;
         _trick = trick;
         _flight = null;
         _freeFlight = null;
@@ -360,6 +358,17 @@ public partial class BirdWindow
         return true;
     }
 
+    /// <summary>Standing on its perch: sitting, waddling along it, or still thinking about stealing the cursor.</summary>
+    private bool IsOnFoot => _state == State.Perched || _walk is not null || _trick is { Phase: TrickPhase.Hesitate };
+
+    /// <summary>Stops a walk halfway and remembers the new spot on the window.</summary>
+    private void StopWalking()
+    {
+        if (_walk is null) return;
+        _perchOffsetX += _anchor.X - _walk.PositionAt(0).X;
+        _walk = null;
+    }
+
     private void StepWalk()
     {
         DanceMotion walk = _walk!;
@@ -380,7 +389,6 @@ public partial class BirdWindow
 
     private void BeginTrick(Trick trick, PixelPoint flyTo)
     {
-        if (trick.Phase != TrickPhase.Hesitate) _trickHome = _anchor;
         trick.Phase = TrickPhase.FlyIn;
         _trick = trick;
         _flight = null;
@@ -428,15 +436,4 @@ public partial class BirdWindow
     /// The only time Riko moves your cursor: your desktop is the active window and no game is running.
     /// </summary>
     private static bool MayMoveCursor() => DesktopSensors.IsDesktopForeground() && !GameGuard.IsGameRunning;
-
-    /// <summary>A fullscreen app started mid-trick: drop everything and go back home.</summary>
-    private void CancelTrick()
-    {
-        if (_trick is null) return;
-        if (_trick.Kind == MischiefKind.CursorThief) _thief.Stole(DateTime.Now);
-        _trick = null;
-        _motionTimer.Stop();
-        _state = State.Perched;
-        MoveTo(_trickHome);
-    }
 }
