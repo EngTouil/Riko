@@ -9,10 +9,10 @@ All of Riko was built in December 2026, one small, tested step at a time.
 - Holidays: fireworks for New Year, lanterns for Ramadan, lanterns and sweets for Eid. Choose yours in Settings → You, and move Ramadan and Eid by a day if the moon is seen earlier or later
 - The menu of the icon near the clock is new: how Riko feels, start or pause a focus session, and add a task without opening the window
 - New Games page: a toy shelf with four games to play with Riko or his friend. Whoever doesn't play sits at the table and watches
-  - Rock paper scissors, first to win twice. On Extreme he learns your habits; he always picks before you do, so no cheating
-  - Four in a row, your berries against his seeds. A coin decides who starts
-  - Which cup? Find the berry, then hide it for him. Harder levels have more and faster cups
-  - Memory, against a bird that really remembers what it saw, or on your own for the fewest tries
+- Rock paper scissors, first to win twice. On Extreme he learns your habits; he always picks before you do, so no cheating
+- Four in a row, your berries against his seeds. A coin decides who starts
+- Which cup? Find the berry, then hide it for him. Harder levels have more and faster cups
+- Memory, against a bird that really remembers what it saw, or on your own for the fewest tries
 - Easy, Normal, Hard and Extreme. Riko remembers the scores, and a game you leave waits for you, even after a restart
 - Playing together makes you a little better friends. No games while he sleeps or while you focus
 - When Riko is bored he may ask for a game, once a day at most (Settings → Fun)
