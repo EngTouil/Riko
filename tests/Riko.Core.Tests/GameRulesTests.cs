@@ -92,6 +92,16 @@ public class GameRulesTests
     }
 
     [Fact]
+    public void ScreenCover_MaximizedWindowFillsTheWorkArea()
+    {
+        var work = new PixelRect(0, 0, 1920, 1032);
+        Assert.True(ScreenCover.Fills(new PixelRect(-8, -8, 1928, 1040), work));
+        Assert.True(ScreenCover.Fills(work, work));
+        Assert.False(ScreenCover.Fills(new PixelRect(0, 0, 960, 1032), work));          // half of the screen
+        Assert.False(ScreenCover.Fills(new PixelRect(1912, -8, 3848, 1040), work));     // maximized on the second screen
+    }
+
+    [Fact]
     public void ParseList_Empty()
     {
         Assert.Empty(GameRules.ParseList(""));

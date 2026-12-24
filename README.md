@@ -58,7 +58,8 @@ Riko never connects to the internet and needs no permissions. It only reads wher
 
 While you play, Riko hides and does **nothing at all**: no cursor reading, no sound meter, no tricks, no moving anything. It goes quiet when:
 
-- anything runs fullscreen (games, videos, presentations), also while you Alt+Tab or open a small window over it
+- a window fills the screen (maximized, or a fullscreen app or video), also while you Alt+Tab or open a small window over it. You can switch this one off in Settings; the ones below always count
+- a fullscreen game or a presentation is running
 - an anti-cheat is running: **BattlEye**, **Easy Anti-Cheat** or **Ubisoft Anti-Cheat** (they only run while their game runs, windowed games included)
 - a game it knows is running: **Rainbow Six Siege**, **Valorant**, Fortnite, Counter-Strike 2, Apex Legends, League of Legends and more
 - a game from your own list is running (Settings → Games)

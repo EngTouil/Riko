@@ -123,6 +123,8 @@ public partial class SettingsView : UserControl
                s => s.Wandering, (s, on) => s.Wandering = on);
         Choice(card, "Where he can go", "Your windows too, or only the taskbar", "On \"Taskbar only\" he never sits on your windows. The friend follows him.",
                new[] { ("Everywhere", false), ("Taskbar only", true) }, s => s.TaskbarOnly, (s, v) => s.TaskbarOnly = v);
+        Switch(card, "Hide in fullscreen", "When a window fills your screen", "Off: he also sits on top of your big windows and fullscreen videos. For the games he knows he always hides; add your own under Games.",
+               s => s.HideInFullscreen, (s, on) => s.HideInFullscreen = on);
         Switch(card, "Nap when you're away", "Falls asleep when you don't use the PC", "He only knows how long the mouse and keyboard were not used, never what you typed.",
                s => s.IdleSleep, (s, on) => s.IdleSleep = on);
         Choice(card, "Nap after", "Quiet minutes before he sleeps", null,
@@ -259,7 +261,7 @@ public partial class SettingsView : UserControl
             tags.Visibility = tags.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         });
 
-        StackPanel known = Card(page, "Already known", "He also hides for anything fullscreen and any game with these anti-cheats.");
+        StackPanel known = Card(page, "Already known", "He always hides for these, and for any game with these anti-cheats.");
         var names = new WrapPanel { Margin = new Thickness(14, 4, 14, 8) };
         foreach (string name in GameRules.KnownGames.Values.Concat(GameRules.AntiCheats.Values).Distinct())
         {

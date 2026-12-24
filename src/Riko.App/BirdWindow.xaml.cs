@@ -210,7 +210,7 @@ public partial class BirdWindow : Window
         _petting ? "Mmm... that's the spot" :
         IsAnnoyed ? "Hmph! That's enough petting" :
         _state == State.Flying ? "Flap flap flap!" :
-        _quiet ? (GameGuard.IsGameRunning ? "Hiding while you play. Good luck!" : "Shh, hiding while you watch") :
+        _quiet ? (GameGuard.IsGameRunning ? "Hiding while you play. Good luck!" : "Shh, hiding behind your big window") :
         Asleep ? "Zzz... sweet dreams" :
         _focusing ? "Typing away with you" :
         _music.IsPlaying ? "Dancing to your music!" :
@@ -282,7 +282,7 @@ public partial class BirdWindow : Window
         GameGuard.Changed += CheckQuiet;
         Closed += (_, _) => GameGuard.Changed -= CheckQuiet;
         _behaviorTimer.Start();
-        if (GameGuard.IsGameRunning || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd), DateTime.UtcNow))
+        if (GameGuard.IsGameRunning || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd, _settings.HideInFullscreen), DateTime.UtcNow))
         {
             // A game is already running: stay hidden until it closes, then fly in.
             PixelRect off = DesktopSensors.WorkArea();
@@ -844,7 +844,12 @@ public partial class BirdWindow : Window
     {
         _ticks++;
         if (_ticks % 4 == 0) CheckQuiet();           // every 1 s
-        if (_quiet) return;                          // a game is on: do nothing at all
+        if (_quiet)
+        {
+            // A game is on: do nothing at all. Behind a big window: only count the time until your next break.
+            if (_ticks % 4 == 0 && !_quietForGame) CountBreak(DesktopSensors.IdleTime());
+            return;
+        }
         BondTick();                                  // petting watch
         if (_ticks % 4 == 0) EverySecond();
         if (_ticks % 8 == 0) CheckPcHealth();        // every 2 s
@@ -920,6 +925,12 @@ public partial class BirdWindow : Window
                 _body.PlayOnce("wake");
         }
 
+        CountBreak(idle);
+    }
+
+    /// <summary>Once a second: is it time for a break?</summary>
+    private void CountBreak(TimeSpan idle)
+    {
         if (_focusing)
         {
             _breaks.Reset();
@@ -1148,15 +1159,15 @@ public partial class BirdWindow : Window
     private readonly QuietHold _fullscreen = new(TimeSpan.FromSeconds(3));
 
     /// <summary>
-    /// Quiet while a game runs (any anti-cheat, a known game, one from your list) or anything is
-    /// fullscreen. Quiet means hidden and doing nothing: no cursor reading, no sound meter, no tricks.
+    /// Quiet while a game runs (any anti-cheat, a known game, one from your list) or anything
+    /// fills the screen. Quiet means hidden and doing nothing: no cursor reading, no sound meter, no tricks.
     /// </summary>
     private void CheckQuiet()
     {
         if (_hwnd == IntPtr.Zero || _state == State.Dragging) return;
         bool game = GameGuard.IsGameRunning;
         // While a game runs, don't even look at the screen: the game's name was enough.
-        bool quiet = game || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd), DateTime.UtcNow, DesktopSensors.IsSwitchingWindows());
+        bool quiet = game || _fullscreen.Update(DesktopSensors.IsFullscreenOnScreen(_hwnd, _settings.HideInFullscreen), DateTime.UtcNow, DesktopSensors.IsSwitchingWindows());
         if (game) _quietForGame = true;   // a game during a fullscreen moment still counts as a game
         if (quiet && !_quiet) GoQuiet();
         else if (!quiet && _quiet) ComeBack();

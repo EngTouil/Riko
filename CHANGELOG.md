@@ -2,6 +2,12 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.3.1: Fixes
+- The birds now hide when you maximize a window, also when your taskbar is always visible (before, only when the taskbar hides itself)
+- New in Settings → Riko: "Hide in fullscreen" (on). Turn it off and the birds stay on top of big windows and fullscreen videos. Games always hide them
+- The friend no longer ends up half off the screen when Riko walks to the edge: it hops to his other side
+- Time behind a big window counts toward your next break reminder
+
 ## 1.3.0: A new home
 - New look: soft 90s edges, little plants in the corners, and a mood dot next to the logo (click the logo!)
 - Dark mode in cocoa colors, with softer greens, pinks and yellows that match

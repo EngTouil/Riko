@@ -49,4 +49,8 @@ public static class ScreenCover
     /// <summary>The window covers the whole screen, taskbar included.</summary>
     public static bool Covers(PixelRect window, int width, int height) =>
         window.Left <= 0 && window.Top <= 0 && window.Right >= width && window.Bottom >= height;
+
+    /// <summary>A maximized window that fills the screen next to a taskbar that is always there.</summary>
+    public static bool Fills(PixelRect window, PixelRect workArea) =>
+        window.Left <= workArea.Left && window.Top <= workArea.Top && window.Right >= workArea.Right && window.Bottom >= workArea.Bottom;
 }

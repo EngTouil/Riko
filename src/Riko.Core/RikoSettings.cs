@@ -26,6 +26,8 @@ public sealed class RikoSettings
     public bool? Lively { get; set; }
     /// <summary>Stays on the taskbar instead of visiting windows.</summary>
     public bool TaskbarOnly { get; set; }
+    /// <summary>Hides while a window fills the screen: maximized, or a fullscreen app or video. (Games always hide it.)</summary>
+    public bool HideInFullscreen { get; set; } = true;
     /// <summary>Falls asleep when the user is away from the PC.</summary>
     public bool IdleSleep { get; set; } = true;
     /// <summary>Minutes away before Riko naps.</summary>

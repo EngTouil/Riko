@@ -274,8 +274,8 @@ public partial class FriendWindow : Window
         if (_leader.PerchWindow != 0 &&
             DesktopSensors.TryGetTopEdge(_leader.PerchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
         {
-            lo = edge.Left + EdgeMargin / 2;
-            hi = edge.Right - EdgeMargin / 2;
+            lo = Math.Max(lo, edge.Left + EdgeMargin / 2);      // never half off the screen
+            hi = Math.Min(hi, edge.Right - EdgeMargin / 2);
         }
         int gap = BesideUnits * _scale;
         int x = l.X + _side * gap;
@@ -843,6 +843,12 @@ public partial class FriendWindow : Window
         if (!_leader.IsPerched) return;   // Riko is flying or being carried: wait for it to land
 
         var want = new PixelPoint(_leader.Anchor.X + _offset.X, _leader.Anchor.Y + _offset.Y);
+        PixelRect work = DesktopSensors.WorkArea();
+        if ((want.X < work.Left + EdgeMargin || want.X > work.Right - EdgeMargin) && !_player.IsPlayingOnce)
+        {
+            StartFlight(SpotBesideLeader(), beside: true);      // Riko came close to the edge of the screen: hop to its other side
+            return;
+        }
         if (want == _anchor) return;
         int far = 60 * _scale;
         if (Math.Abs(want.X - _anchor.X) > far || Math.Abs(want.Y - _anchor.Y) > far)
