@@ -120,6 +120,7 @@ public partial class FriendWindow : Window
         _leader.MischiefDone += OnLeaderMischiefDone;
         _leader.QuoteSaid += OnLeaderQuote;
         _leader.PerchMoved += OnLeaderPerchMoved;
+        SpecialDay.Changed += ChangeHat;
 
         SourceInitialized += (_, _) =>
         {
@@ -142,6 +143,7 @@ public partial class FriendWindow : Window
             _leader.MischiefDone -= OnLeaderMischiefDone;
             _leader.QuoteSaid -= OnLeaderQuote;
             _leader.PerchMoved -= OnLeaderPerchMoved;
+            SpecialDay.Changed -= ChangeHat;
             PetSensor.Reset();
             _body.Stop();                       // or its timer would keep running after goodbye
             _bubble?.Close();
@@ -151,8 +153,12 @@ public partial class FriendWindow : Window
 
     private string Anim(string name)
     {
-        string full = "friend_" + name;
-        return _leader.IsNight && _player.Has(full + "_night") ? full + "_night" : full;
+        return SpecialDay.Dress("friend_" + name, _leader.IsNight);
+    }
+
+    private void ChangeHat()
+    {
+        if (_state == State.Perched && !_player.IsPlayingOnce) PlayResting();
     }
 
     // ------------------------------------------------------------------ arriving and leaving

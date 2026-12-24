@@ -29,13 +29,13 @@ public static class SoftMenu
     }
 
     /// <param name="atMouse">At the cursor (right-click), or below the target.</param>
-    public static void Show(FrameworkElement target, bool atMouse, IEnumerable<MenuChoice> choices)
+    public static void Show(FrameworkElement target, bool atMouse, IEnumerable<MenuChoice> choices, int columns = 1)
     {
         Close();
         if (Window.GetWindow(target) is not { } window) return;
         Watch(window);
 
-        var lines = new StackPanel();
+        Panel lines = columns > 1 ? new UniformGrid { Columns = columns } : new StackPanel();
         foreach (MenuChoice choice in choices) lines.Children.Add(Line(choice));
         var box = new Border
         {

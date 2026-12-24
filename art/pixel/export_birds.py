@@ -1,4 +1,4 @@
-"""Writes assets/birds: one picture per bird (day and night) with every frame, and birds.json for the app.
+"""Writes assets/birds: one picture per bird (day, night and with a party hat) with every frame, and birds.json for the app.
 Run:  python export_birds.py      (needs Pillow)"""
 import json
 from pathlib import Path
@@ -117,8 +117,8 @@ RIKO_ONLY={'carry','focus','read','tea','huff','sulk','stare','tap','droopy','bo
 CALM={'idle','idle_up','idle_down','idle_q','idle_qb','idle_back','sleep','walk','cruise','glide'}
 ANCHOR_X={'carry':CX+6}
 
-def render(bird,night):
-    rig.NIGHT=night; bc.BIRD=bird; out={}
+def render(bird,night,party=False):
+    rig.NIGHT=night; rig.PARTY=party; bc.BIRD=bird; out={}
     for n,clip in clips().items():
         if n in (FRIEND_ONLY if bird=='riko' else RIKO_ONLY): continue
         frames=[];x=y=0
@@ -142,9 +142,9 @@ def render(bird,night):
 def main():
     OUT.mkdir(parents=True,exist_ok=True); meta={'fps':12,'animations':{}}; ext=[0,0,0,0]; total=0; raw={}
     for bird in ('riko','friend'):
-        for night in (False,True):
-            an=render(bird,night); name=bird+('_night' if night else ''); rows=[]; yy=0; MAXW=1600
-            pre='' if bird=='riko' else 'friend_'; post='_night' if night else ''
+        for look in ('','_night','_party'):
+            an=render(bird,look=='_night',look=='_party'); name=bird+look; rows=[]; yy=0; MAXW=1600
+            pre='' if bird=='riko' else 'friend_'; post=look
             for n,fr in an.items():
                 uniq=[];order=[];seen={}
                 for im,ms in fr:

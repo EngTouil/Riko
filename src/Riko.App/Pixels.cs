@@ -97,6 +97,49 @@ public sealed class OutsideView : Canvas
     /// <summary>The light outside may have changed.</summary>
     public event Action? Looked;
 
+    private sealed class Firework
+    {
+        public required Image Picture;
+        public int Color, Frame;
+    }
+
+    private readonly Canvas _sparks = new();
+    private readonly List<Firework> _fireworks = new();
+    private readonly Random _rng = new();
+    private int _nextFirework;
+
+    /// <summary>New Year's night: fireworks behind the hills.</summary>
+    private void Celebrate()
+    {
+        for (int i = _fireworks.Count - 1; i >= 0; i--)
+        {
+            Firework f = _fireworks[i];
+            if (++f.Frame < FireworkFrames) { f.Picture.Source = Spark(f); continue; }
+            _sparks.Children.Remove(f.Picture);
+            _fireworks.RemoveAt(i);
+        }
+        if (SpecialDay.Holiday != Holiday.NewYear || Time != SkyTime.Night || --_nextFirework > 0) return;
+        bool big = _size.Length > 0;
+        _nextFirework = _rng.Next(big ? 2 : 3, big ? 8 : 12);
+        int w = (int)(Width / Pixels.U), size = big ? 35 : 17;
+        var firework = new Firework { Color = _rng.Next(4), Picture = new Image { Width = size * Pixels.U, Height = size * Pixels.U, Stretch = Stretch.Fill } };
+        RenderOptions.SetBitmapScalingMode(firework.Picture, BitmapScalingMode.NearestNeighbor);
+        firework.Picture.Source = Spark(firework);
+        Pixels.Place(firework.Picture, big ? _rng.Next(18, 150) : _rng.Next(-4, w - 12), _rng.Next(-size / 5, big ? 24 : 7));
+        _sparks.Children.Add(firework.Picture);
+        _fireworks.Add(firework);
+    }
+
+    private const int FireworkFrames = 6;
+
+    /// <summary>Its picture right now, from the sheet: a row per color, a column per frame.</summary>
+    private BitmapSource Spark(Firework f)
+    {
+        BitmapSource sheet = SpriteAssets.Picture(_size + "fireworks.png");
+        int size = sheet.PixelWidth / FireworkFrames;
+        return new CroppedBitmap(sheet, new Int32Rect(f.Frame * size, f.Color * size, size, size));
+    }
+
     /// <summary>Between the hills and the falling rain: a visitor on the sill.</summary>
     public Canvas Visitors { get; } = new();
 
@@ -115,6 +158,7 @@ public sealed class OutsideView : Canvas
         ClipToBounds = true;
         _sky = Pixels.Put(this, size + "sky_day", 0, 0);
         _sun = Pixels.Put(this, size + "sun", _sunX, 2);
+        Children.Add(_sparks);
         _cloud1 = Pixels.Put(this, size + "cloud", _first.X, _first.Y);
         _cloud2 = Pixels.Put(this, size + "cloud", _second.X, _second.Y);
         _hills = Pixels.Put(this, size + "hills_spring", 0, 0);
@@ -163,6 +207,7 @@ public sealed class OutsideView : Canvas
     {
         if (DateTime.UtcNow >= _nextLook) Look();
         _frame++;
+        if (_fireworks.Count > 0 || SpecialDay.Holiday == Holiday.NewYear) Celebrate();
         _cloudX = (_cloudX + 0.12) % _wrap;
         Pixels.Place(_cloud1, (_first.X + _cloudX + _cloudW) % _wrap - _cloudW, _first.Y);
         Pixels.Place(_cloud2, (_second.X + _cloudX + _cloudW) % _wrap - _cloudW, _second.Y);

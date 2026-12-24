@@ -57,10 +57,13 @@ public sealed class GardenPlant
     /// <summary>What you worked on, if you picked a task.</summary>
     public string? Task { get; set; }
 
+    /// <summary>From Riko, on your first day. It didn't need a focus session.</summary>
+    public bool Gift { get; set; }
+
     [JsonIgnore] public Guid? TaskId { get; set; }
 
     /// <summary>"Grew on 22 Dec 2026 at 15:04, in 25 minutes"</summary>
-    public string Story => FormattableString.Invariant($"Grew on {PlantedAt:d MMM yyyy} at {PlantedAt:HH:mm}, in {Minutes} minutes");
+    public string Story => Gift ? FormattableString.Invariant($"A gift from Riko, {PlantedAt:d MMM yyyy}") : FormattableString.Invariant($"Grew on {PlantedAt:d MMM yyyy} at {PlantedAt:HH:mm}, in {Minutes} minutes");
 }
 
 /// <summary>The plants from your focus sessions, the one in the pot, and how much you focused today.</summary>
@@ -86,6 +89,14 @@ public sealed class GardenData
 
     [JsonIgnore] public bool IsFull => Plants.Count >= Room;
     [JsonIgnore] public GardenPlant? Latest => Plants.Count > 0 ? Plants[^1] : null;
+
+    /// <summary>A first plant to start with. Only once, and only for an empty garden.</summary>
+    public bool GiveFirstPlant(DateTime now)
+    {
+        if (Plants.Count > 0 || Waiting.Count > 0) return false;
+        Plants.Add(new GardenPlant { Kind = PlantKind.Daisy, PlantedAt = now, Gift = true });
+        return true;
+    }
 
     public void Begin(FocusPreset preset, DateTime now, Random rng, TodoItem? task = null)
     {

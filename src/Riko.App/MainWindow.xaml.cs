@@ -32,7 +32,8 @@ public partial class MainWindow : Window
     public event Action? ResumeFocusRequested;
     public event Action? StopFocusRequested;
     public event Action<RikoSettings>? SettingsChanged;
-    public event Action? WelcomeDone;
+    /// <summary>The tour is over. True: went through to the end.</summary>
+    public event Action<bool>? TourDone;
     /// <summary>You changed a setting.</summary>
     public event Action? SettingTouched;
     public event Action<string>? BackupRequested;
@@ -99,7 +100,17 @@ public partial class MainWindow : Window
         FocusPage.StopRequested += () => StopFocusRequested?.Invoke();
 
         SettingsPage.SettingsChanged += s => SettingsChanged?.Invoke(s);
-        SettingsPage.WelcomeDone += () => WelcomeDone?.Invoke();
+        SettingsPage.TourRequested += () => TourRequested?.Invoke();
+        Tour.SettingsChanged += s => SettingsChanged?.Invoke(s);
+        Tour.Finished += toTheEnd =>
+        {
+            TabBar.Visibility = LogoArea.Visibility = Visibility.Visible;
+            Tour.Visibility = Visibility.Collapsed;
+            TourDone?.Invoke(toTheEnd);
+        };
+        _home = home;
+        _saveHome = saveHome;
+        HomePage.CandleBlown += () => Confetti.Throw(Party);
         SettingsPage.Touched += () => SettingTouched?.Invoke();
         SettingsPage.BackupRequested += path => BackupRequested?.Invoke(path);
         SettingsPage.RestoreRequested += files => RestoreRequested?.Invoke(files);
@@ -132,7 +143,7 @@ public partial class MainWindow : Window
     private void UpdateRunning()
     {
         bool seen = IsVisible && WindowState != WindowState.Minimized;
-        HomePage.SetRunning(seen && _page == MainPage.Home);
+        HomePage.SetRunning(seen && _page == MainPage.Home && !IsTouring);
         FocusPage.SetRunning(seen && _page == MainPage.Focus);
         FlockPage.SetRunning(seen && _page == MainPage.Flock);
         if (seen) { RefreshNow(); _refresh.Start(); }
@@ -159,12 +170,54 @@ public partial class MainWindow : Window
         if (Top < top && top <= lowest) Top = top;
     }
 
-    public void LoadSettings(RikoSettings settings, bool firstRun) => SettingsPage.Load(settings, firstRun);
+    public void LoadSettings(RikoSettings settings) => SettingsPage.Load(settings);
+
+    private readonly HomeData _home;
+    private readonly Action _saveHome;
+
+    /// <summary>"Show the tour again" in Settings.</summary>
+    public event Action? TourRequested;
+
+    private bool IsTouring => Tour.Visibility == Visibility.Visible;
+
+    /// <summary>The 3 steps. Until they are done (or skipped) there are no pages.</summary>
+    public void StartTour(RikoSettings settings)
+    {
+        TabBar.Visibility = Visibility.Hidden;
+        LogoArea.Visibility = Visibility.Hidden;
+        ShowPage(MainPage.Home);
+        HomePage.Visibility = PlantLeft.Visibility = PlantRight.Visibility = Visibility.Collapsed;
+        Tour.Visibility = Visibility.Visible;
+        Tour.Start(settings);
+        UpdateRunning();
+    }
+
+    /// <summary>After the tour: Home, as if the window just opened.</summary>
+    public void ShowHome()
+    {
+        HomeTab.IsChecked = true;
+        ShowPage(MainPage.Home);
+        Greet();
+    }
+
+    private void Greet()
+    {
+        HomePage.Welcome();
+        if (!SpecialDay.WantsConfetti(_home)) return;
+        _saveHome();
+        Pixels.After(0.6, () => Confetti.Throw(Party));
+    }
+
+    /// <summary>A task came from the tray menu.</summary>
+    public void TasksChanged()
+    {
+        if (_page == MainPage.Todo && IsVisible) TodoPage.Render();
+    }
 
     /// <summary>Opens the window (or brings it to the front) on a page.</summary>
     public void Open(MainPage? page = null)
     {
-        if (page is { } p)
+        if (page is { } p && !IsTouring)
         {
             RadioButton tab = p switch
             {
@@ -177,14 +230,14 @@ public partial class MainWindow : Window
             tab.IsChecked = true;
         }
         bool wasHidden = !IsVisible || _hiding;
-        if (wasHidden && page is null) HomeTab.IsChecked = true;   // it always opens on Home
+        if (wasHidden && page is null && !IsTouring) HomeTab.IsChecked = true;   // it always opens on Home
         _hiding = false;
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (!wasHidden) return;
         PopIn();
-        HomePage.Welcome();
+        if (!IsTouring) Greet();
     }
 
     /// <summary>The window fades in and grows a little, with a soft bounce.</summary>
@@ -271,18 +324,23 @@ public partial class MainWindow : Window
         RikoSounds.Play(RikoSound.Giggle);
     }
 
+    private (string Color, string Words) MoodNow =>
+        _mood.IsExhausted ? ("EnergyColor", "Riko is sleepy") :
+        _mood.IsBored ? ("BoredColor", "Riko is bored") :
+        _mood.Happiness < 30 ? ("HappyColor", "Riko is a bit sad") : ("Accent", "Riko is happy");
+
+    /// <summary>"Riko is happy", for the tray menu.</summary>
+    public string MoodWords => MoodNow.Words;
+
     private void ShowMoodDot()
     {
-        var (color, words) =
-            _mood.IsExhausted ? ("EnergyColor", "Riko is sleepy") :
-            _mood.IsBored ? ("BoredColor", "Riko is bored") :
-            _mood.Happiness < 30 ? ("HappyColor", "Riko is a bit sad") : ("Accent", "Riko is happy");
+        var (color, words) = MoodNow;
         MoodDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color);
         LogoArea.ToolTip = _bird() is { } bird ? $"{words}\n{bird.Activity}" : words;
     }
 
     /// <summary>A cute line about the focus session for the Home page, or null when there is none.</summary>
-    private string? FocusLine(DateTime now)
+    public string? FocusLine(DateTime now)
     {
         if (_focus.Phase == FocusPhase.Off) return null;
         int minutes = (int)Math.Ceiling(_focus.Remaining(now).TotalMinutes);

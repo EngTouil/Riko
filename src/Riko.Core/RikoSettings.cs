@@ -74,6 +74,17 @@ public sealed class RikoSettings
     /// <summary>Extra safe: Riko closes completely when a game starts (instead of hiding).</summary>
     public bool CloseForGames { get; set; }
 
+    /// <summary>What Riko calls you. Empty: you didn't say.</summary>
+    public string UserName { get; set; } = "";
+    /// <summary>Your birthday, without the year. 0: you didn't say.</summary>
+    public int BirthMonth { get; set; }
+    public int BirthDay { get; set; }
+    public bool NewYear { get; set; } = true;
+    public bool Ramadan { get; set; }
+    public bool Eid { get; set; }
+    /// <summary>Ramadan and Eid: this many days later (or earlier) than calculated.</summary>
+    public int MoonShift { get; set; }
+
     /// <summary>
     /// What really applies. On Quiet, tricks, sounds and talking are off, whatever their own switches say;
     /// the switches keep their positions for when you go back to Normal.
@@ -85,6 +96,18 @@ public sealed class RikoSettings
         s.CursorThief = s.Playful = s.RideCursor = s.Quotes = s.Sounds = s.ClickSound = false;
         s.EndSound = false;
         return s;
+    }
+
+    /// <summary>Every switch as it was at the start, but not who you are, your games and the tour.</summary>
+    public RikoSettings Reset()
+    {
+        var fresh = new RikoSettings
+        {
+            FirstRunDone = FirstRunDone, MyGames = MyGames, UserName = UserName, BirthMonth = BirthMonth, BirthDay = BirthDay,
+            Ramadan = Ramadan, Eid = Eid, MoonShift = MoonShift,
+        };
+        fresh.Normalize();
+        return fresh;
     }
 
     public RikoSettings Clone() => (RikoSettings)MemberwiseClone();
@@ -104,6 +127,9 @@ public sealed class RikoSettings
         Lively = null;
         EndSound ??= Sounds;
         MyGames ??= "";
+        UserName = Hello.CleanName(UserName);
+        if (BirthMonth is < 1 or > 12 || BirthDay < 1 || BirthDay > Birthdays.DaysIn(BirthMonth)) BirthMonth = BirthDay = 0;
+        MoonShift = Math.Clamp(MoonShift, -Holidays.MaxShift, Holidays.MaxShift);
         if (MyGames.Length > 2000) MyGames = MyGames[..2000];
     }
 }

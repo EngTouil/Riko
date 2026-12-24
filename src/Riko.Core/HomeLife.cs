@@ -98,6 +98,18 @@ public sealed class HomeData
     public List<int> Told { get; set; } = new();
     /// <summary>Gifts Riko already said thank you for.</summary>
     public List<string> Thanked { get; set; } = new();
+    /// <summary>Special days already greeted ("birthday-2027"), and the last candle blown out.</summary>
+    public List<string> Greeted { get; set; } = new();
+    public DateTime CandleOut { get; set; }
+
+    /// <summary>True only the first time for this day.</summary>
+    public bool Greet(string day)
+    {
+        if (Greeted.Contains(day)) return false;
+        Greeted.Add(day);
+        if (Greeted.Count > 12) Greeted.RemoveAt(0);
+        return true;
+    }
 
     public int TreatsLeft(DateTime now) => TreatDay.Date == now.Date ? Math.Max(0, TreatsPerDay - TreatsToday) : TreatsPerDay;
 
@@ -181,6 +193,7 @@ public sealed class HomeStore : JsonStore<HomeData>
     {
         data.Told ??= new();
         data.Thanked ??= new();
+        data.Greeted ??= new();
         data.LastTreat ??= "";
     }
 }

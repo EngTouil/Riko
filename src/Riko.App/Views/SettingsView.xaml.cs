@@ -30,8 +30,7 @@ public partial class SettingsView : UserControl
     public event Action<RikoSettings>? SettingsChanged;
     /// <summary>You changed something (not while dragging a slider): Riko is happy about it.</summary>
     public event Action? Touched;
-    /// <summary>The user clicked "Let's go" on the first-launch banner.</summary>
-    public event Action? WelcomeDone;
+    public event Action? TourRequested;
     public event Action<string>? BackupRequested;
     public event Action<IReadOnlyDictionary<string, string>>? RestoreRequested;
     public event Action? ShowRequested;
@@ -46,6 +45,7 @@ public partial class SettingsView : UserControl
 
         BuildRiko(AddGroup("Riko"));
         BuildFun(AddGroup("Fun"));
+        BuildYou(AddGroup("You"));
         BuildSounds(AddGroup("Sounds"));
         BuildFocus(AddGroup("Focus"));
         BuildGames(AddGroup("Games"));
@@ -81,17 +81,11 @@ public partial class SettingsView : UserControl
             CloseAsk();
             yes?.Invoke();
         };
-        LetsGoButton.Click += (_, _) =>
-        {
-            WelcomeBanner.Visibility = Visibility.Collapsed;
-            WelcomeDone?.Invoke();
-        };
     }
 
-    public void Load(RikoSettings settings, bool firstRun)
+    public void Load(RikoSettings settings)
     {
         _settings = settings.Clone();
-        WelcomeBanner.Visibility = firstRun ? Visibility.Visible : Visibility.Collapsed;
         SyncAll();
     }
 
@@ -176,6 +170,59 @@ public partial class SettingsView : UserControl
                s => s.EndSound == true, (s, on) => s.EndSound = on, quiet: true, last: true);
     }
 
+    // ------------------------------------------------------------------ you: name, birthday, holidays
+
+    private void BuildYou(StackPanel page)
+    {
+        StackPanel card = Card(page);
+        Border box = Soft.Input(out TextBox name, "Your name", 220, Hello.MaxName);
+        void Save()
+        {
+            string clean = Hello.CleanName(name.Text);
+            if (clean != _settings.UserName) Change(s => s.UserName = clean);
+        }
+        name.LostFocus += (_, _) => Save();
+        name.KeyDown += (_, e) => { if (e.Key == Key.Enter) Save(); };
+        _sync.Add(() => { if (!name.IsKeyboardFocusWithin) name.Text = _settings.UserName; });
+        AddRow(card, Row(Label("Your name", "Riko uses it now and then", "It stays on this PC, like everything else."), box), quiet: false, last: false);
+
+        var birthday = new BirthdayPicker();
+        birthday.Picked += (month, day) =>
+        {
+            if ((month, day) != (_settings.BirthMonth, _settings.BirthDay)) Change(s => (s.BirthMonth, s.BirthDay) = (month, day));
+        };
+        _sync.Add(() => birthday.Show(_settings.BirthMonth, _settings.BirthDay));
+        AddRow(card, Row(Label("Your birthday", "Cake, party hats and confetti", "Only the day and the month. Riko has a birthday too: the day you two met."), birthday), quiet: false, last: true);
+
+        StackPanel days = Card(page, "Holidays", "Riko decorates his room and the branch.");
+        Switch(days, "New Year", "Fireworks at his window", null, s => s.NewYear, (s, on) => s.NewYear = on);
+        Switch(days, "Ramadan", "Lanterns, all month", null, s => s.Ramadan, (s, on) => s.Ramadan = on);
+        Switch(days, "Eid al-Fitr and Eid al-Adha", "Lanterns and sweets", null, s => s.Eid, (s, on) => s.Eid = on);
+
+        Button less = MakeButton("−", "TagButton"), more = MakeButton("+", "TagButton");
+        less.Margin = more.Margin = new Thickness(0);
+        TextBlock shift = Text("", "Ink", 13.5);
+        shift.Width = 104;
+        shift.TextAlignment = TextAlignment.Center;
+        shift.VerticalAlignment = VerticalAlignment.Center;
+        less.Click += (_, _) => Change(s => s.MoonShift = Math.Max(-Holidays.MaxShift, s.MoonShift - 1));
+        more.Click += (_, _) => Change(s => s.MoonShift = Math.Min(Holidays.MaxShift, s.MoonShift + 1));
+        TextBlock next = Text("", "Muted", 12.5);
+        next.Margin = new Thickness(14, 0, 14, 10);
+        var stepper = new StackPanel { Orientation = Orientation.Horizontal, Children = { less, shift, more } };
+        _sync.Add(() =>
+        {
+            int by = _settings.MoonShift, days = Math.Abs(by);
+            shift.Text = by == 0 ? "As calculated" : $"{days} day{(days == 1 ? "" : "s")} {(by > 0 ? "later" : "earlier")}";
+            stepper.IsEnabled = _settings.Ramadan || _settings.Eid;
+            stepper.Opacity = stepper.IsEnabled ? 1 : 0.45;
+            next.Text = !stepper.IsEnabled ? "" : $"Next: Ramadan {When(Holiday.Ramadan)}, Eid al-Fitr {When(Holiday.EidFitr)}, Eid al-Adha {When(Holiday.EidAdha)}";
+            string When(Holiday holiday) => Holidays.Next(holiday, Clock.Now, by) is { } day ? day.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "?";
+        });
+        AddRow(days, Row(Label("Moon sighting", "Move Ramadan and Eid by a day", "Riko calculates the dates without the internet. In your country the moon may be seen a day earlier or later."), stepper), quiet: false, last: true);
+        days.Children.Add(next);
+    }
+
     // ------------------------------------------------------------------ games
 
     private void BuildGames(StackPanel page)
@@ -190,15 +237,7 @@ public partial class SettingsView : UserControl
         mine.Children.Add(tags);
 
         // Type a name, or pick from the programs that are open.
-        var input = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13.5, MaxLength = 200 };
-        input.SetResourceReference(ForegroundProperty, "Ink");
-        input.SetResourceReference(TextBox.CaretBrushProperty, "Ink");
-        TextBlock hint = Text("Type a game, like Minecraft.exe", "Muted", 13.5);
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.IsHitTestVisible = false;
-        input.TextChanged += (_, _) => hint.Visibility = input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var box = new Border { CornerRadius = new CornerRadius(12), Height = 38, Padding = new Thickness(12, 0, 12, 0), Child = new Grid { Children = { hint, input } } };
-        box.SetResourceReference(Border.BackgroundProperty, "Soft");
+        Border box = Soft.Input(out TextBox input, "Type a game, like Minecraft.exe");
         Button add = MakeButton("Add", "SoftButton"), pick = MakeButton("Pick from open programs", "SoftButton");
         add.Margin = pick.Margin = new Thickness(8, 0, 0, 0);
         var line = new DockPanel { Margin = new Thickness(14, 4, 14, 12) };
@@ -319,14 +358,16 @@ public partial class SettingsView : UserControl
         Button reset = MakeButton("Reset settings to default", "SoftButton");
         reset.HorizontalAlignment = HorizontalAlignment.Left;
         reset.Margin = new Thickness(0, 2, 0, 6);
-        reset.Click += (_, _) => Ask("Put every setting back to how it was at the start? Your own games stay.", "Reset", () =>
+        reset.Click += (_, _) => Ask("Put every setting back to how it was at the start? Your name, birthday, holidays and own games stay.", "Reset", () =>
         {
-            var fresh = new RikoSettings { FirstRunDone = _settings.FirstRunDone, MyGames = _settings.MyGames };
-            fresh.Normalize();
+            RikoSettings fresh = _settings.Reset();
             Change(_ => _settings = fresh);
             Theme.Apply(fresh.DarkMode);
         }, "Cancel");
-        page.Children.Add(reset);
+        Button tour = MakeButton("Show the tour again", "SoftButton");
+        tour.Margin = new Thickness(8, 2, 0, 6);
+        tour.Click += (_, _) => TourRequested?.Invoke();
+        page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { reset, tour } });
     }
 
     private void BuildAbout(StackPanel card)

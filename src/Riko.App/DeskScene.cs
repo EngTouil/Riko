@@ -98,6 +98,7 @@ public sealed class DeskScene : Canvas
         _tick.Tick += (_, _) => Live();
         _outside.Looked += DrawLight;
         Theme.Changed += DrawLight;
+        SpecialDay.Changed += () => { if (!_body.Player.IsPlayingOnce) ChooseWork(); };
         _bird.MouseLeftButtonUp += (_, _) => { _lights.Disturb(DateTime.UtcNow); if (!_body.Player.IsPlayingOnce) { _body.ReactToClick(); RikoSounds.Play(RikoSound.Giggle); } };
         Clickable(_plant, () => { Wiggle(_plant); RikoSounds.Play(RikoSound.Tick); });
         Clickable(_lamp, () => { _lampByHand = !LampOn; RikoSounds.Play(RikoSound.Tick); DrawLight(); });
@@ -105,7 +106,7 @@ public sealed class DeskScene : Canvas
         _outside.Look();
     }
 
-    private string ForNow(string name) => _night && SpriteAssets.Manifest.Animations.ContainsKey(name + "_night") ? name + "_night" : name;
+    private string ForNow(string name) => SpecialDay.Dress(name, _night);
 
     private void LayoutBird()
     {

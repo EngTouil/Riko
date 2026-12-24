@@ -14,28 +14,11 @@
         <Grid Grid.Column="1" Margin="20,0,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- First launch only -->
-            <Border x:Name="WelcomeBanner" CornerRadius="16" Background="{DynamicResource Badge}" Padding="20,12" Margin="0,0,14,12"
-                    Visibility="Collapsed">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Hi, I'm Riko!" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                        <TextBlock Text="Pick what I'm allowed to do. You can change it any time!" Style="{StaticResource Hint}" />
-                    </StackPanel>
-                    <Button x:Name="LetsGoButton" Grid.Column="1" Style="{StaticResource Primary}" Content="Let's go" Width="120" />
-                </Grid>
-            </Border>
-
             <!-- Quiet, Normal, Playful -->
-            <Border Grid.Row="1" Style="{StaticResource CardBox}" Padding="18,10" Margin="0,0,14,12">
+            <Border Style="{StaticResource CardBox}" Padding="18,10" Margin="0,0,14,12">
                 <Grid>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
                         <TextBlock Text="How should Riko be?" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
@@ -54,7 +37,7 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer x:Name="Scroller" Grid.Row="2" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           local:SmoothScroll.IsEnabled="True">
                 <ScrollViewer.Resources>
                     <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
@@ -63,7 +46,7 @@
             </ScrollViewer>
 
             <!-- A question from the page: "Switch to Normal?", "Reset everything?" -->
-            <Border x:Name="AskBox" Grid.Row="2" VerticalAlignment="Bottom" Style="{StaticResource CardBox}" Padding="18,12"
+            <Border x:Name="AskBox" Grid.Row="1" VerticalAlignment="Bottom" Style="{StaticResource CardBox}" Padding="18,12"
                     Margin="0,0,14,6" BorderBrush="{DynamicResource Accent}" Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>

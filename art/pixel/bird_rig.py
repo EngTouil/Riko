@@ -36,7 +36,18 @@ NIGHT=False         # True: a floppy nightcap instead of the crest
 CAPS={'stand':["...nn...","..nnnW..",".nnnnnWw","wwwwww.w"],'up':["...nw...","...nW...","..nnnW..",".nnnnW..","wwwwww.."],
       'flop':["..nnnW..",".nnnnnWW","wwwwww.w",".......w"],'wind':["..nnnnW..","wwwwwnnWw"]}
 CAP_FOR={'up':'up','rest':'stand','dip':'flop','low':'flop','flat':'flop','wind':'wind','wind2':'wind'}
+PARTY=False         # True: a party hat
+HATS={'stand':["...pp..","...pp..","...rr..","..yyy..","..rrrr.",".bbbbb.",".rrrrrr"],'back':["....pp.","....pp.","...rr..","..yyyy.",".bbbbb.",".rrrrrr"],'wind':[".....pp",".....pp","..ryyrr",".bbyrr.",".rrrrr."]}
+HAT_FOR={'up':'stand','rest':'stand','dip':'back','low':'back','flat':'back','wind':'wind','wind2':'wind'}
+HATC={'p':(255,244,214),'r':(238,104,122),'y':(255,210,92),'b':(104,170,226)}
 def headwear(im,x0,y0,crest,front,flip,hw):
+    if PARTY:
+        rows=HATS[HAT_FOR[crest]]; ox=0 if front else 1
+        for dy,r in enumerate(rows):
+            for dx,ch in enumerate(r):
+                cx=ox+dx; xx=x0+(hw-1-cx if flip else cx); yy=y0+dy-len(rows)+1
+                if ch!='.' and 0<=xx<W and 0<=yy<H: im.putpixel((xx,yy),HATC[ch]+(255,))
+        return
     if NIGHT:
         kind=CAP_FOR[crest]; rows=CAPS[kind]; band=next(i for i,r in enumerate(rows) if r.startswith('www')); ox=1 if kind in('wind','up') or front else 2
         for dy,r in enumerate(rows):

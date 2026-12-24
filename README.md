@@ -38,6 +38,7 @@ On your desktop:
 - Sings when you click it, dances to any sound playing on your PC
 - Naps when you're away, wears a nightcap at night, reminds you to take breaks
 - Little thoughts in a speech bubble when you go back to your desktop
+- Sits on top of its own window while you use it
 - Mischief: borrows your cursor when you step away, plays peekaboo, taps your screen
 
 In its window:
@@ -46,13 +47,14 @@ In its window:
 - **Focus:** a timer of 25, 50 or 90 minutes on Riko's chalkboard. Every session grows a plant for your garden: 13 kinds, some of them rare
 - **To-do:** stars, smooth dragging, "Focus on this", undo, and a whole list pasted at once
 - **Flock:** Riko and its friend live on a branch outside. The better friends they are, the more they do together, and the friend visits your desktop if you want
+- **Special days:** a cake and party hats on your birthday, fireworks for New Year, lanterns for Ramadan and Eid
 - **Settings:** quiet, normal or playful, light or dark mode, and a backup of your Riko in one file
 
 Every feature has an off switch in Settings.
 
 ## Privacy
 
-Riko never connects to the internet and needs no permissions. It only reads where your cursor is, *when* you last used the keyboard or mouse (never what you type), the speaker level (never records), CPU load and battery. Its memories are a few small files in `%AppData%\Riko`.
+Riko never connects to the internet and needs no permissions. It only reads where your cursor is, *when* you last used the keyboard or mouse (never what you type), the speaker level (never records), CPU load and battery. Its memories (your name and birthday too, if you told it) are a few small files in `%AppData%\Riko`.
 
 ## Safe for games
 

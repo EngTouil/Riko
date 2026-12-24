@@ -45,11 +45,7 @@ internal sealed class BranchBird
         Rest();
     }
 
-    private string Name(string name)
-    {
-        string full = _prefix + name;
-        return _night() && SpriteAssets.Manifest.Animations.ContainsKey(full + "_night") ? full + "_night" : full;
-    }
+    private string Name(string name) => SpecialDay.Dress(_prefix + name, _night());
 
     private void Layout()
     {

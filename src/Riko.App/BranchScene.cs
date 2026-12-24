@@ -58,6 +58,7 @@ public sealed class BranchScene : Canvas
         Children.Add(_things);
         _things.Children.Add(_branch);
         _wood = Put(_branch, "branch_spring", 0, 0);
+        _branch.Children.Add(_decor);
         _lantern = Put(_branch, "lantern_on", LanternX, BranchY + 4);
         _bug = Put(_branch, "ladybug0", 0, BranchY - 4);
         _bug.Visibility = Visibility.Collapsed;
@@ -75,10 +76,13 @@ public sealed class BranchScene : Canvas
         _things.Children.Add(_air);
         _light = new RoomLight("branch", ArtW, ArtH, _things, "lanternglow", LanternX - 30, BranchY - 20) { NightDarkness = 0.5, DarkModeDarkness = 0.18 };
         Children.Add(_light);
+        _shine.RenderTransform = _branch.RenderTransform;      // lanterns shine in the dark, and swing with the branch
+        Children.Add(_shine);
         Children.Add(_top);
 
         _outside.Looked += LookOutside;
         Theme.Changed += LookOutside;
+        SpecialDay.Changed += () => { Decorate(); if (!_busy) { _riko.Rest(); _friend.Rest(); } };
         _tick.Tick += (_, _) => Live();
         _slow.Tick += (_, _) => { LeavesFall(); BugWalks(); };
         _frames.Tick += (_, _) => Frame();
@@ -101,6 +105,7 @@ public sealed class BranchScene : Canvas
         _things.Children.Add(trunk);
         Clickable(trunk, () => DropLeaves(7));
         Schedule();
+        Decorate();
         _outside.Look();
     }
 
@@ -177,6 +182,25 @@ public sealed class BranchScene : Canvas
         _lantern.Visibility = _late ? Visibility.Visible : Visibility.Collapsed;        // somebody hangs it there late at night
         Show(_lantern, _lanternOff ? "lantern_off" : "lantern_on");
         _light.Set(_outside, _late && !_lanternOff);
+    }
+
+    private readonly Canvas _decor = new() { IsHitTestVisible = false }, _shine = new() { IsHitTestVisible = false };
+
+    /// <summary>Under the branch: little flags, or moons and lanterns.</summary>
+    private void Decorate()
+    {
+        _decor.Children.Clear();
+        _shine.Children.Clear();
+        if (SpecialDay.Holiday is Holiday.Ramadan or Holiday.EidFitr or Holiday.EidAdha)
+        {
+            Put(_decor, "branch_moons", 28, BranchY + 4);
+            Put(_shine, "fanous_red", 34, BranchY + 4);
+            Put(_shine, "fanous_teal", 76, BranchY + 4);
+        }
+        else if (SpecialDay.Holiday == Holiday.NewYear || SpecialDay.Birthday != Birthday.None)
+        {
+            Put(_decor, "branch_flags", 28, BranchY + 4);
+        }
     }
 
     private sealed class Leaf

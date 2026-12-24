@@ -30,6 +30,9 @@ public partial class HomeView : UserControl
                   focusLine ?? (RoomGifts.Next(_mood.Bond) is { } gift ? $"{together}  ·  Next: {RoomGifts.Name(gift)}" : together));
     }
 
+    /// <summary>You blew out the candle on a birthday cake.</summary>
+    public event Action? CandleBlown { add => Room.CandleBlown += value; remove => Room.CandleBlown -= value; }
+
     /// <summary>The window opened: Riko has something to say.</summary>
     public void Welcome() => Room.Welcome();
 

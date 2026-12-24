@@ -107,11 +107,18 @@ public partial class BirdWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
+        SpecialDay.Changed += ChangeHat;
         Closed += (_, _) =>
         {
+            SpecialDay.Changed -= ChangeHat;
             _audio.Dispose();
             _bubble?.Close();
         };
+    }
+
+    private void ChangeHat()
+    {
+        if (_state == State.Perched && !_player.IsPlayingOnce) PlayRestingAnimation();
     }
 
     /// <summary>Called from the tray menu.</summary>
@@ -299,8 +306,8 @@ public partial class BirdWindow : Window
 
     private bool IsNightNow() => _settings.NightMode && NightClock.IsNight(TimeOnly.FromDateTime(DateTime.Now), _settings.NightFrom, _settings.NightTo);
 
-    /// <summary>The night version of an animation (with the nightcap) when it is night.</summary>
-    private string Anim(string name) => _isNight && _player.Has(name + "_night") ? name + "_night" : name;
+    /// <summary>The animation with the right hat: nightcap at night, party hat on a birthday.</summary>
+    private string Anim(string name) => SpecialDay.Dress(name, _isNight);
 
     // ------------------------------------------------------------------ setup
 

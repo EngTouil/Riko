@@ -63,6 +63,7 @@ public partial class App : Application
         friend.OpenUp(DateTime.Now, _rng);
         friend.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
+        SpecialDay.Apply(_settings, _mood.FirstMet);
         RikoSounds.Apply(_settings.Effective());
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) =>
@@ -75,6 +76,7 @@ public partial class App : Application
                 friend.Mood.LastUpdate = DateTime.Now;
             }
             friend.OpenUp(DateTime.Now, _rng);
+            SpecialDay.Look();
             SaveMood();
             SaveFlock();
         };
@@ -82,6 +84,12 @@ public partial class App : Application
 
         GameGuard.Start(() => _settings.MyGames);   // before Riko appears, so it never pops up over a game
         var bird = new BirdWindow(_settings.Effective()) { Mood = _mood };
+        bird.News = () =>
+        {
+            if (!_settings.FirstRunDone || SpecialDay.Greeting(_home, inRoom: false) is not { } words) return null;
+            SaveHome();
+            return words;
+        };
         GameGuard.Changed += OnGameChanged;
         _bird = bird;
         // The friend comes along once Riko has landed for the first time.
@@ -92,11 +100,11 @@ public partial class App : Application
         }
         bird.Landed += FirstLanding;
         bird.Show();
-        SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && name.EndsWith("_night") == bird.IsNight);
+        SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && !name.EndsWith("_party") && name.EndsWith("_night") == bird.IsNight);
 
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together);
         _main = main;
-        main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
+        main.LoadSettings(_settings);
         main.Appeared += window => _bird?.VisitApp(window);
         main.StartFocusRequested += StartFocus;
         main.PauseFocusRequested += PauseFocus;
@@ -120,28 +128,57 @@ public partial class App : Application
         };
         main.FriendToDesktopRequested += from => { if (!main.AllowClose) FriendToDesktop(from); };     // not while Riko is quitting
         main.FriendToBranchRequested += FriendToBranch;
-        main.WelcomeDone += () =>
+        main.TourRequested += () => main.StartTour(_settings);
+        main.TourDone += toTheEnd =>
         {
-            _settings.FirstRunDone = true;
+            if (!_settings.FirstRunDone)
+            {
+                _settings.FirstRunDone = true;
+                StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
+                if (_garden.GiveFirstPlant(DateTime.Now)) SaveGarden();
+            }
             SaveSettings();
-            StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
-            main.Open(MainPage.Home);
+            main.LoadSettings(_settings);
+            main.ShowHome();
+            if (toTheEnd) bird.DanceForYou();
         };
 
         _tray = new TrayIcon(LoadIcon());
         _tray.OpenRequested += () => main.Open();
-        _tray.SleepModeChanged += on => bird.SetSleepMode(on);
-        _tray.QuitRequested += () =>
+        bool sleeping = false;
+        _tray.MenuRequested += () => TrayMenu.Open(new TrayActions
         {
-            main.AllowClose = true;   // the main window normally only hides when closed
-            Shutdown();
-        };
+            Mood = sleeping ? "Riko is asleep" : main.MoodWords,
+            Focus = main.FocusLine(DateTime.Now),
+            Paused = _focus.IsPaused,
+            Sleeping = sleeping,
+            Open = () => main.Open(),
+            StartFocus = preset => StartFocus(preset, null),
+            PauseOrResume = () => { if (_focus.IsPaused) ResumeFocus(); else PauseFocus(); },
+            StopFocus = StopFocus,
+            AddTask = text =>
+            {
+                if (_todo.Add(text) is null) return false;
+                SaveTodo();
+                main.TasksChanged();
+                return true;
+            },
+            Sleep = on => { sleeping = on; bird.SetSleepMode(on); },
+            Quit = () =>
+            {
+                main.AllowClose = true;   // the main window normally only hides when closed
+                Shutdown();
+            },
+        });
         SessionEnding += (_, _) => main.AllowClose = true;   // Windows is logging off or shutting down
 
         if (_settings.FirstRunDone)
             StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);   // keeps the path current
         else
-            main.Open(MainPage.Settings);   // first launch: the welcome banner
+        {
+            main.StartTour(_settings);      // first launch
+            main.Open();
+        }
     }
 
     // ------------------------------------------------------------------ settings
@@ -157,6 +194,7 @@ public partial class App : Application
         SaveSoon();
         if (startupChanged && _settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
         RikoSounds.Apply(_settings.Effective());
+        SpecialDay.Apply(_settings, _mood.FirstMet);
         _bird?.ApplySettings(_settings.Effective());
         if (gamesChanged) GameGuard.ScanInBackground();
     }

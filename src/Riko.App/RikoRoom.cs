@@ -80,6 +80,7 @@ public sealed class RikoRoom : Grid
         _pigeon.Visibility = Visibility.Collapsed;
         Image room = Put(_stage, "room", 0, 0);
         _stage.Children.Add(_things);
+        _things.Children.Add(_decor);
         _mirror = Put(_things, "mirror", 68, 41);
         _plant = Put(_things, "plant", 3, 46);
         _grown = new Image { Width = PlantW * U, Height = PlantH * U, Stretch = Stretch.Fill, RenderTransformOrigin = new Point(0.5, 1), RenderTransform = new RotateTransform() };
@@ -100,6 +101,7 @@ public sealed class RikoRoom : Grid
         _things.Children.Add(_bird);
         _light = new RoomLight("room", RoomW, RoomH, _things, "glow", 106, 0);
         _stage.Children.Add(_light);
+        _stage.Children.Add(_shine);
         Children.Add(_stage);
         Children.Add(_top);
 
@@ -108,8 +110,7 @@ public sealed class RikoRoom : Grid
         _plant.RenderTransformOrigin = new Point(0.5, 1);
         _plant.RenderTransform = new RotateTransform();
 
-        _body = new BirdAnimator(_bird, name => _now.Night && SpriteAssets.Manifest.Animations.ContainsKey(name + "_night") ? name + "_night" : name,
-                                 LayoutBird, Rest, _rng);
+        _body = new BirdAnimator(_bird, name => SpecialDay.Dress(name, _now.Night), LayoutBird, Rest, _rng);
         Rest();
 
         _tick.Tick += (_, _) => Live();
@@ -135,6 +136,7 @@ public sealed class RikoRoom : Grid
         _outside.MouseLeftButtonUp += (_, _) => ClickWindow();
         _outside.Cursor = Cursors.Hand;
         Theme.Changed += DrawLight;
+        SpecialDay.Changed += Decorate;
     }
 
     public void Attach(RikoMood mood, HomeData home, GardenData garden, Action save)
@@ -144,6 +146,7 @@ public sealed class RikoRoom : Grid
         _garden = garden;
         _save = save;
         ShowGifts();
+        Decorate();
         _outside.Look();
     }
 
@@ -193,6 +196,65 @@ public sealed class RikoRoom : Grid
 
     // ------------------------------------------------------------------ outside, light, gifts
 
+    private readonly Canvas _decor = new(), _shine = new() { IsHitTestVisible = false };     // _shine: lights, never in the dark
+    private Image? _flame;
+    private int _flicker;
+
+    /// <summary>A table stands under the window today: with a cake, or with sweets.</summary>
+    private bool HasTable => SpecialDay.Birthday != Birthday.None || SpecialDay.Holiday is Holiday.EidFitr or Holiday.EidAdha;
+
+    /// <summary>You blew out the candle: time for confetti.</summary>
+    public event Action? CandleBlown;
+
+    private void Decorate()
+    {
+        _decor.Children.Clear();
+        _shine.Children.Clear();
+        _flame = null;
+        bool birthday = SpecialDay.Birthday != Birthday.None;
+        switch (SpecialDay.Holiday)
+        {
+            case Holiday.Ramadan or Holiday.EidFitr or Holiday.EidAdha:
+                Put(_decor, "moons", 0, 0);
+                foreach (var (name, x) in new[] { ("fanous_red", 6), ("fanous_teal", 92), ("fanous_red", 158) }) Put(_shine, name, x, 2);
+                break;
+            case Holiday.NewYear:
+                Put(_decor, "flags", 0, 0);
+                break;
+            default:
+                if (birthday) Put(_decor, "flags", 0, 0);
+                break;
+        }
+        if (!HasTable) return;
+        Put(_decor, "table", 38, 55);
+        if (birthday)
+        {
+            Clickable(Put(_decor, "cake", 44, 42), ClickCake);
+            if (_home.CandleOut.Date != Clock.Now.Date) _flame = Put(_shine, "flame0", 49, 38);
+        }
+        else
+        {
+            Clickable(Put(_decor, "sweets", 43, 47), () => Say(new[] { "Take one! Take two!", "I only tasted three. Or four.", "The honey ones are the best." }[_rng.Next(3)], 3));
+        }
+    }
+
+    private void ClickCake()
+    {
+        if (_flame is null) { if (CanMove) Say(new[] { "Cake for breakfast? Yes.", "Save me a slice!", "So... what did you wish for?" }[_rng.Next(3)], 3); return; }
+        Image smoke = _flame;
+        _flame = null;
+        _home.CandleOut = Clock.Now.Date;
+        _save();
+        HideBubble();
+        for (int i = 0; i < 6; i++) { int frame = i; After(0.16 * i, () => { Show(smoke, $"smoke{frame % 2}"); Place(smoke, 49, 38 - frame); smoke.Opacity = 1 - frame * 0.16; }); }
+        After(1, () => _shine.Children.Remove(smoke));
+        CandleBlown?.Invoke();
+        RikoSounds.Play(RikoSound.Fanfare);
+        _mood.Played();
+        After(0.3, () => { if (CanMove && !_body.Player.IsPlayingOnce) _body.PlayOnce("dance_jump"); });
+        After(2, () => { if (!_now.Asleep) Say(SpecialDay.Birthday == Birthday.Rikos ? "Thank you! I wished for one more year with you." : "Yay! I won't ask what you wished for. (What was it?)", 5); });
+    }
+
     private bool? _lampByHand;      // you switched it; otherwise it comes on by itself in the evening
 
     private bool LampOn => _lampByHand ?? _outside.Time is SkyTime.Night or SkyTime.Sunset;
@@ -231,7 +293,7 @@ public sealed class RikoRoom : Grid
             _now.Dancing ? "dance" :
             _sleepy || _mood.IsExhausted ? "tired" :
             _body.IdleAnimation;
-        _body.Play(_now.Night && SpriteAssets.Manifest.Animations.ContainsKey(name + "_night") ? name + "_night" : name);
+        _body.PlayLoop(name);
     }
 
     /// <summary>Called a few times a second with what desktop Riko is doing.</summary>
@@ -271,6 +333,7 @@ public sealed class RikoRoom : Grid
     private void Live()
     {
         MindTheBubble();
+        if (_flame is not null) Show(_flame, $"flame{++_flicker % 2}");
         if (!Sitting) return;
         if (!_body.Player.IsPlayingOnce) Rest();
         if (_now.Asleep || _now.Focusing || _petting || _body.Player.IsPlayingOnce) return;
@@ -307,13 +370,13 @@ public sealed class RikoRoom : Grid
     {
         var open = new List<Spot>();
         foreach (Spot s in Spots)
-            if (s != _spot && Math.Abs(s.X - _x) > 8 && !(s.Name == "shelf" && _garden.Latest is not null) && (s.Needs is not { } gift || RoomGifts.Has(gift, _mood.Bond))) open.Add(s);
+            if (s != _spot && Math.Abs(s.X - _x) > 8 && !(HasTable && s.X == 60) && !(s.Name == "shelf" && _garden.Latest is not null) && (s.Needs is not { } gift || RoomGifts.Has(gift, _mood.Bond))) open.Add(s);
         return open[_rng.Next(open.Count)];
     }
 
     private void WalkSomewhere()
     {
-        double to = Math.Clamp(_x + (_rng.Next(2) == 0 ? -1 : 1) * _rng.Next(10, 34), 28, 184);
+        double to = Math.Clamp(_x + (_rng.Next(2) == 0 ? -1 : 1) * _rng.Next(10, 34), HasTable ? 74 : 28, 184);
         if (Math.Abs(to - _x) >= 6) WalkTo(to, null);
     }
 
@@ -569,14 +632,16 @@ public sealed class RikoRoom : Grid
     /// <summary>The window just opened: a gift to say thank you for, or a little story.</summary>
     public void Welcome()
     {
-        _waiting = null;
-        foreach (RoomGift gift in Enum.GetValues<RoomGift>())
+        _waiting = SpecialDay.Greeting(_home, inRoom: true);
+        if (_waiting is null && _garden.Plants is [{ Gift: true }] && _home.Greet("first-plant")) _waiting = "I got you a little plant! It's on my shelf. Focus with me and we grow more.";
+        if (_waiting is null) foreach (RoomGift gift in Enum.GetValues<RoomGift>())
         {
             if (!RoomGifts.Has(gift, _mood.Bond) || _home.Thanked.Contains(gift.ToString())) continue;
             _home.Thanked.Add(gift.ToString());
             _waiting = RoomGifts.Thanks(gift);
             break;
         }
+        if (_waiting is null && SpecialDay.Name.Length > 0 && _rng.Next(4) == 0) _waiting = Hello.For(SpecialDay.Name, Clock.Now, _rng);
         _waiting ??= _home.NextStory(_rng);
         _waitingUntil = DateTime.UtcNow.AddSeconds(25);
         _nextMove = DateTime.UtcNow.AddSeconds(9);

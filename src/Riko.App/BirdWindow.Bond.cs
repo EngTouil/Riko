@@ -125,6 +125,8 @@ public partial class BirdWindow
         if (_attention.IsSulking != sulkingBefore && _state == State.Perched && !_player.IsPlayingOnce) PlayRestingAnimation();
 
         if (!_settings.Quotes) return;
+        // Something special today? He tells you, once, when you're there and he is calm.
+        if (_bubble is null && CanTalk && idle < TimeSpan.FromSeconds(30) && News?.Invoke() is { } news) Say(news, 9);
         bool onDesktop = DesktopSensors.IsDesktopForeground();
         if (onDesktop && !_wasOnDesktop && _rng.NextDouble() < QuoteChance) _quoteDueUntil = DateTime.UtcNow.AddSeconds(20);
         if (!onDesktop) _quoteDueUntil = default;   // too late, you moved on
@@ -160,10 +162,13 @@ public partial class BirdWindow
     {
         _quoteDueUntil = default;
         _quotes ??= QuoteBag.Default(new Random());
-        string quote = _quotes.Next();
+        string quote = SpecialDay.Name.Length > 0 && _rng.Next(8) == 0 ? Hello.For(SpecialDay.Name, DateTime.Now, _rng) : _quotes.Next();
         Say(quote, 6);
         QuoteSaid?.Invoke(quote);
     }
+
+    /// <summary>Asked now and then: words for a special day that Riko didn't say yet, or null.</summary>
+    public Func<string?>? News { get; set; }
 
     /// <summary>Shows a speech bubble above Riko's head.</summary>
     public void Say(string text, double seconds)

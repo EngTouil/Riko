@@ -4,6 +4,12 @@ All of Riko was built in December 2026, one small, tested step at a time.
 
 ## 1.4.0 (in progress)
 - Open the app and Riko flies over to sit on top of its window. He stays while you use it, rides along when you move it, and his friend comes too
+- A new welcome: 3 small steps where you tell Riko your name, practice petting and carrying him, and choose how you like him. He dances at the end and brings your first plant. See it again: Settings → App
+- Birthdays: cake with a candle to blow out, party hats for both birds and confetti. Riko has one too, the day you two met
+- Holidays: fireworks for New Year, lanterns for Ramadan, lanterns and sweets for Eid. Choose yours in Settings → You, and move Ramadan and Eid by a day if the moon is seen earlier or later
+- The menu of the icon near the clock is new: how Riko feels, start or pause a focus session, and add a task without opening the window
+- Riko knows your name and says hello now and then
+- Birds fly off right away when the window under them closes, instead of standing in the air
 - With "Taskbar only", focus sessions no longer bring him to a window
 
 ## 1.3.1: Fixes
