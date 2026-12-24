@@ -3,10 +3,12 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Riko.Core;
+using Riko.Platform;
 
 namespace Riko.App;
 
@@ -116,6 +118,12 @@ public partial class MainWindow : Window
         };
 
         _refresh.Tick += (_, _) => RefreshNow();
+        SourceInitialized += (_, _) =>
+        {
+            Thickness edge = Root.Margin;
+            DesktopSensors.SetAppWindow(Handle, new PixelRect((int)edge.Left, (int)edge.Top, (int)edge.Right, (int)edge.Bottom));
+        };
+        Loaded += (_, _) => MakeRoomAbove();
         IsVisibleChanged += (_, _) => UpdateRunning();
         StateChanged += (_, _) => UpdateRunning();
     }
@@ -129,6 +137,26 @@ public partial class MainWindow : Window
         FlockPage.SetRunning(seen && _page == MainPage.Flock);
         if (seen) { RefreshNow(); _refresh.Start(); }
         else _refresh.Stop();
+        if (seen && !_seen) Appeared?.Invoke(Handle);
+        _seen = seen;
+    }
+
+    private bool _seen;
+
+    /// <summary>The window just opened, or came back after being minimized.</summary>
+    public event Action<nint>? Appeared;
+
+    private nint Handle => new WindowInteropHelper(this).Handle;
+
+    /// <summary>The first time it opens: a bit lower if there is no room for Riko above it (small or zoomed screens).</summary>
+    private void MakeRoomAbove()
+    {
+        int dpi = WindowTools.Dpi(Handle);
+        double needed = (BirdWindow.HeadroomAt(dpi) + 2) * 96.0 / dpi;
+        Rect work = SystemParameters.WorkArea;
+        double lowest = work.Bottom - (ActualHeight - Root.Margin.Bottom);
+        double top = work.Top + needed - Root.Margin.Top;
+        if (Top < top && top <= lowest) Top = top;
     }
 
     public void LoadSettings(RikoSettings settings, bool firstRun) => SettingsPage.Load(settings, firstRun);

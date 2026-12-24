@@ -119,7 +119,7 @@ public partial class SettingsView : UserControl
     private void BuildRiko(StackPanel page)
     {
         StackPanel card = Card(page);
-        Switch(card, "Fly around", "Visits your windows and watches your cursor", "Off: Riko stays where he is until you move him.",
+        Switch(card, "Fly around", "Visits your windows and watches your cursor", "He also comes to sit on this window when you open it. Off: Riko stays where he is until you move him.",
                s => s.Wandering, (s, on) => s.Wandering = on);
         Choice(card, "Where he can go", "Your windows too, or only the taskbar", "On \"Taskbar only\" he never sits on your windows. The friend follows him.",
                new[] { ("Everywhere", false), ("Taskbar only", true) }, s => s.TaskbarOnly, (s, v) => s.TaskbarOnly = v);

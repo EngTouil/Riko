@@ -266,13 +266,15 @@ public partial class FriendWindow : Window
     // ------------------------------------------------------------------ where to sit
 
     /// <summary>A spot right next to Riko on Riko's perch, on the side with room.</summary>
-    private PerchTarget SpotBesideLeader()
+    private PerchTarget SpotBesideLeader() => SpotBeside(new PerchTarget(_leader.PerchWindow, _leader.Anchor.X, _leader.Anchor.Y));
+
+    private PerchTarget SpotBeside(PerchTarget riko)
     {
-        PixelPoint l = _leader.Anchor;
+        PixelPoint l = riko.Point;
         PixelRect work = DesktopSensors.WorkArea();
         int lo = work.Left + EdgeMargin, hi = work.Right - EdgeMargin;
-        if (_leader.PerchWindow != 0 &&
-            DesktopSensors.TryGetTopEdge(_leader.PerchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
+        if (riko.Window != 0 &&
+            DesktopSensors.TryGetTopEdge(riko.Window, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
         {
             lo = Math.Max(lo, edge.Left + EdgeMargin / 2);      // never half off the screen
             hi = Math.Min(hi, edge.Right - EdgeMargin / 2);
@@ -285,16 +287,17 @@ public partial class FriendWindow : Window
             x = l.X + _side * gap;
         }
         x = Math.Clamp(x, lo, Math.Max(lo, hi));
-        return new PerchTarget(_leader.PerchWindow, x, l.Y);
+        return new PerchTarget(riko.Window, x, l.Y);
     }
 
     // ------------------------------------------------------------------ flying
 
     private double _leavesAt;               // seconds on the flight clock when the feet leave the perch
 
-    private void StartFlight(PerchTarget target, bool beside)
+    /// <param name="fell">The window under its feet is gone: no time to crouch and jump.</param>
+    private void StartFlight(PerchTarget target, bool beside, bool fell = false)
     {
-        bool fromPerch = _state is State.Perched or State.Walking;
+        bool fromPerch = _state is (State.Perched or State.Walking) && !fell;
         _bubble?.FadeAway();
         bool wasFlying = _state == State.Flying && _flight is not null;
         _freeFlight = null;
@@ -828,14 +831,20 @@ public partial class FriendWindow : Window
     /// <summary>While sitting next to Riko, move along when Riko's window moves (or Riko hops).</summary>
     private void StickToRiko()
     {
+        if (_perchWindow != 0 && !DesktopSensors.TryGetPerchFrame(_perchWindow, out _))
+        {
+            // The window under its feet closed: off it goes, to where Riko is (or is going).
+            PerchTarget riko = _leader.Destination;
+            if (riko.Window != _perchWindow) StartFlight(SpotBeside(riko), beside: true, fell: true);
+            else if (!_leader.IsPerched) StartFlight(PerchPlanner.OnTaskbar(_anchor.X, DesktopSensors.WorkArea(), EdgeMargin), beside: false, fell: true);
+            return;                                       // (Riko sits there too: he notices in a blink, then it follows)
+        }
         if (!_beside)
         {
-            // Sitting somewhere else: if that window closed or got covered, go back to Riko soon.
-            // Cheap check every tick; the full "is it covered?" check every 2 seconds.
-            if (_perchWindow != 0 && _followAt is null &&
-                (!DesktopSensors.TryGetPerchFrame(_perchWindow, out _) ||
-                 (++_coverCheckTicks % 8 == 0 &&
-                  !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out _))))
+            // Sitting somewhere else: if that window got covered, go back to Riko soon.
+            // (looked at every 2 seconds)
+            if (_perchWindow != 0 && _followAt is null && ++_coverCheckTicks % 8 == 0 &&
+                !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out _))
                 _followAt = DateTime.UtcNow;
             if (_followAt is null && _leader.IsPerched) _followAt = DateTime.UtcNow + _timing.FollowDelay(_friend.Personality);
             return;

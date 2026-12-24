@@ -97,6 +97,7 @@ public partial class App : Application
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together);
         _main = main;
         main.LoadSettings(_settings, firstRun: !_settings.FirstRunDone);
+        main.Appeared += window => _bird?.VisitApp(window);
         main.StartFocusRequested += StartFocus;
         main.PauseFocusRequested += PauseFocus;
         main.ResumeFocusRequested += ResumeFocus;

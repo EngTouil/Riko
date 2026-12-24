@@ -236,9 +236,25 @@ public static class DesktopSensors
         return !IgnoredClasses.Contains(ClassName(hWnd));
     }
 
+    private static IntPtr _appWindow;
+    private static PixelRect _appMargins;      // at 96 DPI
+
+    /// <summary>Riko's own window has a see-through margin (for its shadow): birds stand on the card inside it.</summary>
+    public static void SetAppWindow(IntPtr hWnd, PixelRect margins) => (_appWindow, _appMargins) = (hWnd, margins);
+
     /// <summary>The window's visible frame (without the invisible resize borders of Windows 10/11).</summary>
     private static bool TryGetFrame(IntPtr hWnd, out RECT rect)
     {
+        if (hWnd == _appWindow && hWnd != IntPtr.Zero)
+        {
+            if (!GetWindowRect(hWnd, out rect)) return false;
+            int dpi = WindowTools.Dpi(hWnd);
+            rect.Left += _appMargins.Left * dpi / 96;
+            rect.Top += _appMargins.Top * dpi / 96;
+            rect.Right -= _appMargins.Right * dpi / 96;
+            rect.Bottom -= _appMargins.Bottom * dpi / 96;
+            return true;
+        }
         if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) == 0)
             return true;
         return GetWindowRect(hWnd, out rect);

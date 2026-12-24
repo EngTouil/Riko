@@ -222,6 +222,41 @@ public partial class BirdWindow : Window
         "Just chilling on my spot";
 
 
+    // ------------------------------------------------------------------ sitting on the app
+
+    private nint _appWindow;            // Riko's own window
+    private int _visit;                 // counts the visits, so only the newest one keeps trying
+
+    /// <summary>On top of its own window while you are using it: it stays there with you.</summary>
+    private bool IsVisitingApp => _appWindow != 0 && _perchWindow == _appWindow && DesktopSensors.ForegroundWindow() == _appWindow;
+
+    /// <summary>Its window opened: Riko flies over and sits on top of it.</summary>
+    public void VisitApp(nint window)
+    {
+        _appWindow = window;
+        TryVisit(++_visit, tries: 24);
+    }
+
+    /// <summary>If he is busy (in the air, singing, being petted), he comes a moment later. After a few seconds he stays where he is.</summary>
+    private void TryVisit(int visit, int tries)
+    {
+        Pixels.After(0.35, () =>
+        {
+            if (visit != _visit || _quiet || _perchWindow == _appWindow || !_settings.Wandering || _settings.TaskbarOnly) return;
+            if (Asleep || _focusing) return;                    // let him sleep, or work
+            bool free = _state == State.Perched && !_motionTimer.IsEnabled && !_player.IsPlayingOnce && !_petting && !IsAnnoyed && !_body.IsSinging;
+            if (!free || !DesktopSensors.TryGetTopEdge(_appWindow, _hwnd, DesktopSensors.WorkArea(), EdgeMargin * 2, Headroom, out PerchEdge edge))
+            {
+                if (tries > 0) TryVisit(visit, tries - 1);
+                return;
+            }
+            // On the side he comes from, with room for a friend next to him.
+            int left = edge.Left + 60 * _scale, right = edge.Right - 60 * _scale;
+            int x = left >= right ? (edge.Left + edge.Right) / 2 : Math.Clamp(_anchor.X, left, right);
+            StartFlight(new PerchTarget(_appWindow, x, edge.Y));
+        });
+    }
+
     // ------------------------------------------------------------------ focus sessions
 
     /// <summary>A focus session starts: Riko flies next to the window you're using and works with you.</summary>
@@ -252,7 +287,7 @@ public partial class BirdWindow : Window
     {
         PixelRect work = DesktopSensors.WorkArea();
         IntPtr front = DesktopSensors.ForegroundWindow();
-        if (front != IntPtr.Zero && front != _hwnd &&
+        if (!_settings.TaskbarOnly && front != IntPtr.Zero && front != _hwnd &&
             DesktopSensors.TryGetTopEdge(front, _hwnd, work, EdgeMargin * 2, Headroom, out var edge))
         {
             int x = Math.Max(edge.Left + EdgeMargin, edge.Right - 60 * _scale);
@@ -310,7 +345,7 @@ public partial class BirdWindow : Window
     {
         _dipsPerPixel = 96.0 / dpi;
         // 3 physical pixels per sprite pixel at 100% scaling, more on high-DPI screens. Whole numbers only.
-        _scale = Math.Clamp((int)Math.Round(3 * dpi / 96.0), 2, 8);
+        _scale = ScaleAt(dpi);
         _sizedForScale = 0;   // the next move sets the size again
         Width = CanvasUnitsW * _scale * _dipsPerPixel;
         Height = CanvasUnitsH * _scale * _dipsPerPixel;
@@ -318,6 +353,8 @@ public partial class BirdWindow : Window
 
     private int EdgeMargin => 12 * _scale; // keep Riko this far from the ends of an edge
     private int Headroom => 24 * _scale;   // space Riko needs above an edge
+    private static int ScaleAt(int dpi) => Math.Clamp((int)Math.Round(3 * dpi / 96.0), 2, 8);
+    public static int HeadroomAt(int dpi) => 24 * ScaleAt(dpi);
 
     // ------------------------------------------------------------------ drawing and moving
 
@@ -414,6 +451,8 @@ public partial class BirdWindow : Window
 
     public PixelPoint Anchor => _anchor;
     public nint PerchWindow => _perchWindow;
+    /// <summary>Where Riko sits, or where it is flying to.</summary>
+    public PerchTarget Destination => _state == State.Flying && _flight is not null ? _flightTarget : new PerchTarget(_perchWindow, _anchor.X, _anchor.Y);
     public bool IsPerched => _state == State.Perched && !_quiet;
     public bool IsBeingCarried => _state == State.Dragging;
     public bool IsHidden => _quiet;
@@ -479,9 +518,10 @@ public partial class BirdWindow : Window
     // ------------------------------------------------------------------ flying
 
     /// <summary>A purposeful flight to a new perch along a single arc.</summary>
-    private void StartFlight(PerchTarget target, bool flaps = true)
+    /// <param name="fell">The window under its feet is gone: no time to crouch and jump.</param>
+    private void StartFlight(PerchTarget target, bool flaps = true, bool fell = false)
     {
-        bool fromPerch = IsOnFoot;
+        bool fromPerch = IsOnFoot && !fell;
         Hush();
         DropCurrentMove();
         _freeFlight = null;
@@ -888,7 +928,7 @@ public partial class BirdWindow : Window
         if (!_settings.Wandering) return;
         if (!IsStaring && !IsSulking && TryWalk()) return;   // sulking: no happy little walks
         if (!IsStaring && !IsSulking) _body.LookAt(DesktopSensors.CursorPosition(), _anchor, _scale);   // sometimes, after a click
-        if (!_player.IsPlayingOnce && DateTime.UtcNow >= _nextFlightAt) StartFlight(ChooseNewPerch());
+        if (!_player.IsPlayingOnce && DateTime.UtcNow >= _nextFlightAt && !IsVisitingApp) StartFlight(ChooseNewPerch());
     }
 
     /// <summary>Night, idle sleep and break timing. Runs even while Riko is hidden or flying.</summary>
@@ -1084,13 +1124,14 @@ public partial class BirdWindow : Window
 
         // Cheap every tick: is the window still there, and where is it? The expensive check
         // (is another window covering Riko's spot?) runs every 2 seconds.
-        bool gone = !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame) || !CanStandOn(frame, work);
+        bool closed = !DesktopSensors.TryGetPerchFrame(_perchWindow, out var frame);
+        bool gone = closed || !CanStandOn(frame, work);
         if (!gone && ++_coverCheckTicks % 8 == 0)
             gone = !DesktopSensors.TryGetTopEdge(_perchWindow, _hwnd, work, EdgeMargin * 2, Headroom, out _) ||
                    DesktopSensors.IsSpotCovered(_perchWindow, _hwnd, _anchor.X, frame.Top, 10 * _scale);
         if (gone)
         {
-            StartFlight(ChooseNewPerch());
+            StartFlight(ChooseNewPerch(), fell: closed);
             return;
         }
 

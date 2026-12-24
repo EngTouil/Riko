@@ -2,6 +2,10 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.4.0 (in progress)
+- Open the app and Riko flies over to sit on top of its window. He stays while you use it, rides along when you move it, and his friend comes too
+- With "Taskbar only", focus sessions no longer bring him to a window
+
 ## 1.3.1: Fixes
 - The birds now hide when you maximize a window, also when your taskbar is always visible (before, only when the taskbar hides itself)
 - New in Settings → Riko: "Hide in fullscreen" (on). Turn it off and the birds stay on top of big windows and fullscreen videos. Games always hide them
