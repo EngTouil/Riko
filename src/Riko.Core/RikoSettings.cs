@@ -56,6 +56,8 @@ public sealed class RikoSettings
     public bool Quotes { get; set; } = true;
     [JsonConverter(typeof(JsonStringEnumConverter<HowOften>))]
     public HowOften QuotesHowOften { get; set; } = HowOften.Sometimes;
+    /// <summary>Bored, he sometimes asks if you want to play a game. Once a day at most.</summary>
+    public bool GameInvites { get; set; } = true;
     /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>
     public bool RideCursor { get; set; } = true;
     /// <summary>Riko's own sound when you click it (separate from the 8-bit chirps).</summary>
@@ -93,7 +95,7 @@ public sealed class RikoSettings
     {
         RikoSettings s = Clone();
         if (Temper != Temper.Quiet) return s;
-        s.CursorThief = s.Playful = s.RideCursor = s.Quotes = s.Sounds = s.ClickSound = false;
+        s.CursorThief = s.Playful = s.RideCursor = s.Quotes = s.GameInvites = s.Sounds = s.ClickSound = false;
         s.EndSound = false;
         return s;
     }

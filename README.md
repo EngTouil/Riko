@@ -13,6 +13,8 @@ A tiny pixel-art cockatiel that lives on your Windows desktop. Riko sits on your
 | ![Riko typing at his desk under a chalkboard with the time](docs/focus.png) | ![Shelves full of pixel-art plants](docs/garden.png) |
 | **To-do** | **Flock: Riko and his friend Rika** |
 | ![A to-do list with stars and progress](docs/todo.png) | ![The two birds on a snowy branch with a lantern](docs/flock-night.png) |
+| **Games: a shelf full of toys** | **Four in a row, with Rika watching** |
+| ![Four toy boxes on a shelf with the two birds on top](docs/games.png) | ![Riko and the friend at a table with a board of berries and seeds](docs/four-in-a-row.png) |
 
 ## Install
 
@@ -28,7 +30,7 @@ To uninstall: Windows Settings → Apps → Riko. It asks if you also want to de
 
 - **Click** Riko to hear its song. **Drag** to pick it up, and throw it if you like.
 - **Pet** it: rest your cursor on it for 2 seconds, then rub back and forth.
-- **Click the tray icon** (near the clock) to open Riko's window: Home, Focus, To-do, Flock and Settings. Right-click for Sleep mode and Quit.
+- **Click the tray icon** (near the clock) to open Riko's window: Home, Focus, To-do, Flock, Games and Settings. Right-click for Sleep mode and Quit.
 
 ## What Riko does
 
@@ -46,6 +48,7 @@ In its window:
 - **Home:** a room to live in. Pet Riko, fill the bowl, switch the lamp on and off. Outside the window are the real season and time of day, with its own little weather. The closer you two are, the more Riko gets for its room
 - **Focus:** a timer of 25, 50 or 90 minutes on Riko's chalkboard. Every session grows a plant for your garden: 13 kinds, some of them rare
 - **To-do:** stars, smooth dragging, "Focus on this", undo, and a whole list pasted at once
+- **Games:** rock paper scissors, four in a row, which cup and memory, against Riko or his friend, from Easy to Extreme. He never cheats
 - **Flock:** Riko and its friend live on a branch outside. The better friends they are, the more they do together, and the friend visits your desktop if you want
 - **Special days:** a cake and party hats on your birthday, fireworks for New Year, lanterns for Ramadan and Eid
 - **Settings:** quiet, normal or playful, light or dark mode, and a backup of your Riko in one file
@@ -64,11 +67,11 @@ While you play, Riko hides and does **nothing at all**: no cursor reading, no so
 - a fullscreen game or a presentation is running
 - an anti-cheat is running: **BattlEye**, **Easy Anti-Cheat** or **Ubisoft Anti-Cheat** (they only run while their game runs, windowed games included)
 - a game it knows is running: **Rainbow Six Siege**, **Valorant**, Fortnite, Counter-Strike 2, Apex Legends, League of Legends and more
-- a game from your own list is running (Settings → Games)
+- a game from your own list is running (Settings → PC games)
 
 To spot a game, Riko only reads the *names* of running programs, the same list Task Manager shows. When the game closes, Riko waits a few seconds, then flies back in and says hi.
 
-Want to be extra safe? Settings → Games → **Close me when a game starts**: Riko quits completely instead of hiding. No program can promise what an anti-cheat will decide, so this is the safest choice.
+Want to be extra safe? Settings → PC games → **Close me when a game starts**: Riko quits completely instead of hiding. No program can promise what an anti-cheat will decide, so this is the safest choice.
 
 Things Riko **never** does, game or not:
 

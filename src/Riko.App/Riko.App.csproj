@@ -32,6 +32,7 @@
     <Resource Include="..\..\assets\room\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\branch\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\party\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\games\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\garden\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\ui\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\CHANGELOG.md" Link="Assets\CHANGELOG.md" />

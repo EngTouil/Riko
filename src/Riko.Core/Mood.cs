@@ -150,6 +150,28 @@ public sealed class RikoMood
         Clamp();
     }
 
+    public DateTime GameBondDay { get; set; }
+    public double GameBondToday { get; set; }
+    public const double BondPerGame = 0.5, GameBondPerDayMax = 3;
+
+    /// <summary>You played a game to the end, whoever won: fun, and a little closer (the bond is capped per day).</summary>
+    public void PlayedGame(DateTime now)
+    {
+        Happiness += 4;
+        Boredom -= 20;
+        if (GameBondDay.Date != now.Date)
+        {
+            GameBondDay = now.Date;
+            GameBondToday = 0;
+        }
+        if (GameBondToday < GameBondPerDayMax)
+        {
+            GameBondToday += BondPerGame;
+            Bond = Math.Min(100, Bond + BondPerGame);
+        }
+        Clamp();
+    }
+
     /// <summary>0 to 5 hearts for the Home page.</summary>
     public int Hearts => (int)Math.Ceiling(Math.Clamp(Bond, 0, 100) / 20);
 

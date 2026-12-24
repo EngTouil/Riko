@@ -48,7 +48,7 @@ public partial class SettingsView : UserControl
         BuildYou(AddGroup("You"));
         BuildSounds(AddGroup("Sounds"));
         BuildFocus(AddGroup("Focus"));
-        BuildGames(AddGroup("Games"));
+        BuildGames(AddGroup("PC games"));
         BuildApp(AddGroup("App"));
         _groups.Keys.First().IsChecked = true;
 
@@ -117,7 +117,7 @@ public partial class SettingsView : UserControl
                s => s.Wandering, (s, on) => s.Wandering = on);
         Choice(card, "Where he can go", "Your windows too, or only the taskbar", "On \"Taskbar only\" he never sits on your windows. The friend follows him.",
                new[] { ("Everywhere", false), ("Taskbar only", true) }, s => s.TaskbarOnly, (s, v) => s.TaskbarOnly = v);
-        Switch(card, "Hide in fullscreen", "When a window fills your screen", "Off: he also sits on top of your big windows and fullscreen videos. For the games he knows he always hides; add your own under Games.",
+        Switch(card, "Hide in fullscreen", "When a window fills your screen", "Off: he also sits on top of your big windows and fullscreen videos. For the games he knows he always hides; add your own under PC games.",
                s => s.HideInFullscreen, (s, on) => s.HideInFullscreen = on);
         Switch(card, "Nap when you're away", "Falls asleep when you don't use the PC", "He only knows how long the mouse and keyboard were not used, never what you typed.",
                s => s.IdleSleep, (s, on) => s.IdleSleep = on);
@@ -140,6 +140,8 @@ public partial class SettingsView : UserControl
                s => s.CursorThief, (s, on) => s.CursorThief = on, quiet: true);
         Switch(card, "Ride your cursor", "Hops on your resting cursor", "Only once you're good friends. Move fast and he flies off.",
                s => s.RideCursor, (s, on) => s.RideCursor = on, quiet: true);
+        Switch(card, "Invites you to play", "Asks for a game when he is bored, once a day at most", null,
+               s => s.GameInvites, (s, on) => s.GameInvites = on, quiet: true);
         Switch(card, "Quotes", "Shares a thought when you're back on the desktop", null,
                s => s.Quotes, (s, on) => s.Quotes = on, quiet: true);
         Choice(card, "How often", "How often he shares a thought", null,

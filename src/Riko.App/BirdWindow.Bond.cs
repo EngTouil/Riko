@@ -124,6 +124,7 @@ public partial class BirdWindow
         _attention.Update(TimeSpan.FromSeconds(1), idle);
         if (_attention.IsSulking != sulkingBefore && _state == State.Perched && !_player.IsPlayingOnce) PlayRestingAnimation();
 
+        if (_settings.GameInvites && _bubble is null && CanTalk && idle < TimeSpan.FromSeconds(30) && Invite?.Invoke() is { } invite) Say(invite, 8);
         if (!_settings.Quotes) return;
         // Something special today? He tells you, once, when you're there and he is calm.
         if (_bubble is null && CanTalk && idle < TimeSpan.FromSeconds(30) && News?.Invoke() is { } news) Say(news, 9);
@@ -169,6 +170,9 @@ public partial class BirdWindow
 
     /// <summary>Asked now and then: words for a special day that Riko didn't say yet, or null.</summary>
     public Func<string?>? News { get; set; }
+
+    /// <summary>Asked now and then: does he want to play a game with you? His words, or null.</summary>
+    public Func<string?>? Invite { get; set; }
 
     /// <summary>Shows a speech bubble above Riko's head.</summary>
     public void Say(string text, double seconds)

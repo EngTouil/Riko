@@ -178,6 +178,7 @@ public sealed class TourView : Grid
             ("Focus", "We work together and grow a plant."),
             ("To-do", "Your list. Stars go on top."),
             ("Flock", "My friend and me on our branch."),
+            ("Games", "Four games to play with me."),
             ("Settings", "Everything I may and may not do."),
         })
         {

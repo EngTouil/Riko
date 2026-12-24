@@ -67,6 +67,7 @@
                         <RadioButton x:Name="FocusTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Focus" />
                         <RadioButton x:Name="TodoTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="To-do" />
                         <RadioButton x:Name="FlockTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Flock" />
+                        <RadioButton x:Name="GamesTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Games" />
                         <RadioButton x:Name="SettingsTab" GroupName="Tabs" Style="{StaticResource Tab}" Content="Settings" />
                     </StackPanel>
                     </Grid>
@@ -90,6 +91,7 @@
                 <local:FocusView x:Name="FocusPage" Visibility="Collapsed" />
                 <local:TodoView x:Name="TodoPage" Visibility="Collapsed" />
                 <local:FlockView x:Name="FlockPage" Visibility="Collapsed" />
+                <local:GamesView x:Name="GamesPage" Visibility="Collapsed" />
                 <local:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
             </Grid>
 

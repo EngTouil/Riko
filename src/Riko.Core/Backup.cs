@@ -10,7 +10,7 @@ namespace Riko.Core;
 public static class Backup
 {
     /// <summary>The only files a backup may hold: nothing else is ever written.</summary>
-    public static readonly string[] Files = { "settings.json", "mood.json", "todo.json", "flock.json", "garden.json", "home.json" };
+    public static readonly string[] Files = { "settings.json", "mood.json", "todo.json", "flock.json", "garden.json", "home.json", "games.json" };
 
     private const long TooBig = 20_000_000;
 

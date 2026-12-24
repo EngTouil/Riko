@@ -12,10 +12,10 @@ using Riko.Platform;
 
 namespace Riko.App;
 
-public enum MainPage { Home, Focus, Todo, Flock, Settings }
+public enum MainPage { Home, Focus, Todo, Flock, Games, Settings }
 
 /// <summary>
-/// Riko's main window: Home · Focus · To-do · Settings. Closing it only hides it;
+/// Riko's main window: Home · Focus · To-do · Flock · Games · Settings. Closing it only hides it;
 /// Riko keeps living on the desktop.
 /// </summary>
 public partial class MainWindow : Window
@@ -40,12 +40,14 @@ public partial class MainWindow : Window
     public event Action<System.Collections.Generic.IReadOnlyDictionary<string, string>>? RestoreRequested;
     /// <summary>A to-do was checked off.</summary>
     public event Action? TaskCompleted;
+    /// <summary>A game was played to the end: against whom, and did you win (1), lose (-1) or neither (0)?</summary>
+    public event Action<Rival, int>? GamePlayed;
     public event Action<string>? RenameFriendRequested;
     public event Action<PixelPoint?>? FriendToDesktopRequested;
     public event Action? FriendToBranchRequested;
 
     public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, HomeData home, Action saveHome, GardenData garden, Action saveGarden, Func<BirdWindow?> bird,
-                      FlockFriend friend, Action<FlockMoment> together)
+                      FlockFriend friend, Action<FlockMoment> together, GamesData games, Action saveGames)
     {
         InitializeComponent();
         _focus = focus;
@@ -87,6 +89,10 @@ public partial class MainWindow : Window
         FocusTab.Checked += (_, _) => ShowPage(MainPage.Focus);
         TodoTab.Checked += (_, _) => ShowPage(MainPage.Todo);
         FlockTab.Checked += (_, _) => ShowPage(MainPage.Flock);
+
+        GamesTab.Checked += (_, _) => ShowPage(MainPage.Games);
+        GamesPage.Attach(games, friend, saveGames);
+        GamesPage.Played += (rival, result) => GamePlayed?.Invoke(rival, result);
 
         FlockPage.Attach(friend, together);
         FlockPage.RenameRequested += name => RenameFriendRequested?.Invoke(name);
@@ -146,6 +152,7 @@ public partial class MainWindow : Window
         HomePage.SetRunning(seen && _page == MainPage.Home && !IsTouring);
         FocusPage.SetRunning(seen && _page == MainPage.Focus);
         FlockPage.SetRunning(seen && _page == MainPage.Flock);
+        GamesPage.SetRunning(seen && _page == MainPage.Games);
         if (seen) { RefreshNow(); _refresh.Start(); }
         else _refresh.Stop();
         if (seen && !_seen) Appeared?.Invoke(Handle);
@@ -224,6 +231,7 @@ public partial class MainWindow : Window
                 MainPage.Focus => FocusTab,
                 MainPage.Todo => TodoTab,
                 MainPage.Flock => FlockTab,
+                MainPage.Games => GamesTab,
                 MainPage.Settings => SettingsTab,
                 _ => HomeTab,
             };
@@ -289,9 +297,10 @@ public partial class MainWindow : Window
         FocusPage.Visibility = page == MainPage.Focus ? Visibility.Visible : Visibility.Collapsed;
         TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
         FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
+        GamesPage.Visibility = page == MainPage.Games ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
         PlantRight.Visibility = page is not MainPage.Todo ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
-        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock ? Visibility.Collapsed : Visibility.Visible;
+        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock or MainPage.Games ? Visibility.Collapsed : Visibility.Visible;
         if (page == MainPage.Focus) FocusPage.Opened();
         if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
         UpdateRunning();
@@ -302,6 +311,7 @@ public partial class MainWindow : Window
             MainPage.Focus => FocusPage,
             MainPage.Todo => TodoPage,
             MainPage.Flock => FlockPage,
+            MainPage.Games => GamesPage,
             MainPage.Settings => SettingsPage,
             _ => HomePage,
         };
@@ -359,5 +369,6 @@ public partial class MainWindow : Window
         if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko, now);   // only the page you see is refreshed
         else if (_page == MainPage.Flock) FlockPage.Refresh(riko);
+        else if (_page == MainPage.Games) GamesPage.Refresh(riko);
     }
 }

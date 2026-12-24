@@ -2,12 +2,21 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
-## 1.4.0 (in progress)
+## 1.4.0: Games and celebrations
 - Open the app and Riko flies over to sit on top of its window. He stays while you use it, rides along when you move it, and his friend comes too
 - A new welcome: 3 small steps where you tell Riko your name, practice petting and carrying him, and choose how you like him. He dances at the end and brings your first plant. See it again: Settings → App
 - Birthdays: cake with a candle to blow out, party hats for both birds and confetti. Riko has one too, the day you two met
 - Holidays: fireworks for New Year, lanterns for Ramadan, lanterns and sweets for Eid. Choose yours in Settings → You, and move Ramadan and Eid by a day if the moon is seen earlier or later
 - The menu of the icon near the clock is new: how Riko feels, start or pause a focus session, and add a task without opening the window
+- New Games page: a toy shelf with four games to play with Riko or his friend. Whoever doesn't play sits at the table and watches
+  - Rock paper scissors, first to win twice. On Extreme he learns your habits; he always picks before you do, so no cheating
+  - Four in a row, your berries against his seeds. A coin decides who starts
+  - Which cup? Find the berry, then hide it for him. Harder levels have more and faster cups
+  - Memory, against a bird that really remembers what it saw, or on your own for the fewest tries
+- Easy, Normal, Hard and Extreme. Riko remembers the scores, and a game you leave waits for you, even after a restart
+- Playing together makes you a little better friends. No games while he sleeps or while you focus
+- When Riko is bored he may ask for a game, once a day at most (Settings → Fun)
+- Settings: "Games" is now called "PC games"
 - Riko knows your name and says hello now and then
 - Birds fly off right away when the window under them closes, instead of standing in the air
 - With "Taskbar only", focus sessions no longer bring him to a window

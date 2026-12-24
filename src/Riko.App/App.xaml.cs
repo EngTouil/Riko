@@ -27,6 +27,8 @@ public partial class App : Application
     private HomeData _home = new();
     private readonly GardenStore _gardenStore = new(GardenStore.DefaultPath);
     private GardenData _garden = new();
+    private readonly GamesStore _gamesStore = new(GamesStore.DefaultPath);
+    private GamesData _games = new();
     private readonly DispatcherTimer _moodSaver = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly FocusSession _focus = new();
     private readonly FlockStore _flockStore = new(FlockStore.DefaultPath);
@@ -58,6 +60,7 @@ public partial class App : Application
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
         _home = _homeStore.Load();
         _garden = _gardenStore.Load();
+        _games = _gamesStore.Load();
         _flock = _flockStore.Load();
         FlockFriend friend = _flock.Ensure(_rng, DateTime.Now);      // everybody has a friend from the start
         friend.OpenUp(DateTime.Now, _rng);
@@ -90,6 +93,12 @@ public partial class App : Application
             SaveHome();
             return words;
         };
+        bird.Invite = () =>
+        {
+            if (!_settings.FirstRunDone || _main?.IsVisible == true || GameInvites.Next(_games, _mood, DateTime.Now, _rng) is not { } words) return null;
+            SaveGames();
+            return words;
+        };
         GameGuard.Changed += OnGameChanged;
         _bird = bird;
         // The friend comes along once Riko has landed for the first time.
@@ -102,7 +111,7 @@ public partial class App : Application
         bird.Show();
         SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && !name.EndsWith("_party") && name.EndsWith("_night") == bird.IsNight);
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together);
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together, _games, SaveGames);
         _main = main;
         main.LoadSettings(_settings);
         main.Appeared += window => _bird?.VisitApp(window);
@@ -119,6 +128,12 @@ public partial class App : Application
             _mood.TaskDone();
             _bird?.NoticeMe();
             RikoSounds.Play(RikoSound.Pop);
+        };
+        main.GamePlayed += (rival, _) =>
+        {
+            (rival == Rival.Friend ? friend.Mood : _mood).PlayedGame(DateTime.Now);
+            SaveMood();
+            SaveFlock();
         };
         main.RenameFriendRequested += name =>
         {
@@ -214,6 +229,7 @@ public partial class App : Application
             SaveFlock();
             SaveHome();
             SaveGarden();
+            SaveGames();
             File.WriteAllText(path, Backup.Create(MemoryFolder, DateTime.Now));
             _bird?.Nod();
         }
@@ -458,6 +474,18 @@ public partial class App : Application
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not worth a popup: the next session saves it again.
+        }
+    }
+
+    private void SaveGames()
+    {
+        try
+        {
+            _gamesStore.Save(_games);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a popup: the next move saves it again.
         }
     }
 
