@@ -386,13 +386,14 @@ public partial class SettingsView : UserControl
             ShowRequested?.Invoke();
         };
         TextBlock days = Text("", "Muted", 12.5), made = Text("Made with love by Mohammed Touil", "Muted", 12.5);
+        TextBlock dedication = Text("For my girlfriend, and for the first Riko, the little bird she misses.", "Muted", 12.5);
         TextBlock license = Text("Free and open source (GPL-3.0). Riko never goes online.", "Muted", 12.5);
         IsVisibleChanged += (_, _) =>
         {
             int together = Math.Max(1, (DateTime.Today - FirstMet.Date).Days + 1);
             days.Text = together == 1 ? "Your first day together" : $"{together} days together";
         };
-        var about = new StackPanel { Margin = new Thickness(16, 0, 0, 0), Children = { version, days, made, license } };
+        var about = new StackPanel { Margin = new Thickness(16, 0, 0, 0), Children = { version, days, made, dedication, license } };
         card.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 12, 14, 4), Children = { portrait, about } });
 
         Button news = MakeButton("What's new", "TagButton"), updates = MakeButton("Check for updates", "TagButton"), github = MakeButton("GitHub", "TagButton");
