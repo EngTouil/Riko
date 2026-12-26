@@ -396,11 +396,13 @@ public partial class SettingsView : UserControl
         var about = new StackPanel { Margin = new Thickness(16, 0, 0, 0), Children = { version, days, made, dedication, license } };
         card.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 12, 14, 4), Children = { portrait, about } });
 
-        Button news = MakeButton("What's new", "TagButton"), updates = MakeButton("Check for updates", "TagButton"), github = MakeButton("GitHub", "TagButton");
+        Button news = MakeButton("What's new", "TagButton"), updates = MakeButton("Check for updates", "TagButton"), github = MakeButton("GitHub", "TagButton"), feedback = MakeButton("Send feedback", "TagButton");
+        feedback.ToolTip = "Opens GitHub in your browser. You need a free account there to write";
         updates.ToolTip = "Opens the download page in your browser";
-        card.Children.Add(new WrapPanel { Margin = new Thickness(14, 8, 14, 6), Children = { news, updates, github } });
+        card.Children.Add(new WrapPanel { Margin = new Thickness(14, 8, 14, 6), Children = { news, updates, github, feedback } });
         updates.Click += (_, _) => OpenInBrowser(Repo + "/releases/latest");
         github.Click += (_, _) => OpenInBrowser(Repo);
+        feedback.Click += (_, _) => OpenInBrowser(Repo + "/issues/new");
 
         var list = new StackPanel { Margin = new Thickness(14, 0, 14, 10), Visibility = Visibility.Collapsed };
         card.Children.Add(list);

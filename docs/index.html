@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riko, a small bird for your Windows desktop</title>
+<meta name="description" content="Riko is a free pixel-art cockatiel for Windows. He sits on your windows, naps, sings, and keeps you company while you work. No internet, no account.">
+<meta property="og:title" content="Riko, a small bird for your Windows desktop">
+<meta property="og:description" content="A free pixel-art cockatiel that sits on your windows while you work.">
+<meta property="og:image" content="https://engtouil.github.io/Riko/home.png">
+<meta property="og:url" content="https://engtouil.github.io/Riko/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="site/icon.png">
+<link rel="preload" href="site/pixelify-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Pixelify Sans"; font-weight: 600; font-display: swap; src: url("site/pixelify-sans-latin-600-normal.woff2") format("woff2"); }
+:root {
+  --px: 5px;                       /* one pixel of the drawings */
+  --cream: #FFFCF7; --ink: #2F2D38; --quiet: #6B6777; --line: #EADFCF;
+  --leaf: #457F39; --leaf-dark: #336129; --plank: #C08B5A; --plank-dark: #7C5030; --plank-ink: #3B2415;
+  --pixel: "Pixelify Sans", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --cream: #2A221E; --ink: #F6ECE0; --quiet: #C4B5A7; --line: #4A3F39; --leaf: #9DBB79; --leaf-dark: #B4CF92; color-scheme: dark; }
+}
+@media (max-width: 900px) { :root { --px: 4px; } }
+@media (max-width: 560px) { :root { --px: 3px; } }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; position: relative; overflow-x: hidden; background: var(--cream); color: var(--ink); font: 400 1.0625rem/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+img { image-rendering: pixelated; }
+a { color: var(--leaf); text-underline-offset: .18em; }
+a:hover { color: var(--leaf-dark); }
+:focus-visible { outline: 3px solid #F2BE4E; outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--pixel); font-weight: 600; text-wrap: balance; margin: 0; font-variant-ligatures: none; }
+h1 { font-size: clamp(2.5rem, 1.4rem + 4.3vw, 4.75rem); line-height: 1.02; }
+h2 { font-size: clamp(1.9rem, 1.4rem + 1.9vw, 2.75rem); line-height: 1.1; }
+h3 { font-size: 1.4rem; line-height: 1.25; }
+p { margin: 0; max-width: 62ch; }
+.wrap { width: min(1080px, 100% - 3rem); margin-inline: auto; }
+
+/* The world outside. The canvas draws it for the time and the season where you are. */
+.world { position: relative; height: clamp(600px, 88vh, 780px); background: #8CC8EE; color: #211F2A; }
+.world canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.world.night { color: #FDF6EA; }
+.world header { position: relative; display: flex; justify-content: space-between; align-items: center; padding-top: 1.4rem; }
+.world header a { color: inherit; text-decoration: none; }
+.world header a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.name { font: 600 1.7rem/1 var(--pixel); }
+.world nav { display: flex; gap: 1.6rem; font-weight: 600; }
+.hello { position: relative; padding-top: clamp(2rem, 7vh, 4.5rem); }
+.hello h1 { max-width: 11em; }
+.hello p { margin-top: 1rem; font-size: 1.2rem; line-height: 1.5; max-width: 34ch; font-weight: 500; }
+
+/* The branch is a line in the canvas; this is where Riko can sit on it. */
+.branch { position: absolute; left: 0; right: 0; bottom: calc(var(--px) * 44); height: 0; }
+
+/* The download sign hangs from the branch. */
+.sign { position: absolute; top: calc(var(--px) * 4); left: max(1.5rem, 50% - 540px); display: block; width: min(21rem, 100% - 3rem); padding-top: calc(var(--px) * 7); text-decoration: none; color: var(--plank-ink); transform-origin: 50% 0; }
+.sign:hover { color: var(--plank-ink); animation: sway 1.1s ease-in-out; }
+@keyframes sway { 20% { transform: rotate(1.6deg); } 50% { transform: rotate(-1.1deg); } 78% { transform: rotate(.5deg); } }
+.sign::before, .sign::after { content: ""; position: absolute; top: 0; width: var(--px); height: calc(var(--px) * 8); background: repeating-linear-gradient(#C9A877 0 calc(var(--px) * 2), #A5834F 0 calc(var(--px) * 3)); }
+.sign::before { left: 12%; } .sign::after { right: 12%; }
+.board { display: block; padding: calc(var(--px) * 2.6) calc(var(--px) * 3); text-align: center; background: var(--plank);
+  box-shadow: inset 0 var(--px) #DDAE7D, inset 0 calc(var(--px) * -1) #98643A, 0 var(--px) var(--plank-dark), 0 calc(var(--px) * -1) var(--plank-dark), var(--px) 0 var(--plank-dark), calc(var(--px) * -1) 0 var(--plank-dark); }
+.sign:hover .board { background: #CB9766; }
+.board b { display: block; font: 600 1.95rem/1.1 var(--pixel); }
+.board span { display: block; margin-top: .3rem; font-size: .95rem; font-weight: 600; line-height: 1.35; }
+
+/* Shelves: everything on this page hangs from wood. */
+.shelf { position: relative; height: calc(var(--px) * 8); border: solid transparent; border-width: calc(var(--px) * 3) calc(var(--px) * 10) calc(var(--px) * 5); border-image: url("site/plank.png") 3 10 5 10 fill / calc(var(--px) * 3) calc(var(--px) * 10) calc(var(--px) * 5) calc(var(--px) * 10) round; image-rendering: pixelated; }
+.things { position: absolute; right: 0; bottom: 100%; margin-bottom: calc(var(--px) * 3); display: flex; align-items: flex-end; gap: calc(var(--px) * 4); }
+.things img { display: block; }
+section { padding-top: calc(var(--px) * 46); }
+section h2 { margin-top: 1.6rem; }
+.lead { margin-top: .7rem; font-size: 1.15rem; }
+
+.steps { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: block; font: 600 3.2rem/1 var(--pixel); color: #C98F60; margin-bottom: .35rem; }
+.steps p { margin-top: .4rem; color: var(--quiet); }
+.steps strong { color: var(--ink); font-weight: 600; }
+
+.promise { margin-top: 2.2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem 4rem; }
+.promise ul { list-style: none; margin: .8rem 0 0; padding: 0; }
+.promise li { padding: .75rem 0; border-top: 1.5px solid var(--line); }
+.promise li b { font-weight: 600; }
+.promise li span { display: block; color: var(--quiet); }
+.games { margin-top: 3rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem 4rem; }
+.games p + p { margin-top: .9rem; }
+
+footer { margin-top: 5.5rem; padding: 1.8rem 0 2.6rem; border-top: 1.5px solid var(--line); color: var(--quiet); font-size: .98rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 3rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; }
+
+.bird { position: absolute; left: 0; top: 0; z-index: 5; background: url("site/birds.png") no-repeat; image-rendering: pixelated; will-change: transform; cursor: pointer; }
+.world .bird { z-index: 1; }
+
+@media (max-width: 800px) {
+  .steps, .promise, .games { grid-template-columns: 1fr; gap: 1.8rem; }
+  .things img:nth-child(n + 3) { display: none; }
+  .hello h1 { max-width: 9em; }
+  .world nav a:first-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .sign:hover { animation: none; } }
+</style>
+</head>
+<body>
+
+<div class="world" id="world">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <header class="wrap">
+    <a class="name" href="./">Riko</a>
+    <nav><a href="#start">How to install</a><a href="#safe">Is it safe?</a></nav>
+  </header>
+  <main class="hello wrap">
+    <h1>A small bird for your desktop</h1>
+    <p>Riko sits on your windows, naps, sings, and stays next to you while you work. Free, for Windows 10 and 11.</p>
+  </main>
+  <div class="branch" data-perch data-from="0.52" data-to="0.93">
+    <a class="sign" id="download" href="https://github.com/EngTouil/Riko/releases/latest">
+      <span class="board"><b>Download Riko</b><span id="version">Free, for Windows 10 and 11</span></span>
+    </a>
+  </div>
+</div>
+
+<section id="start">
+  <div class="wrap">
+    <div class="shelf" data-perch data-from="0.08" data-to="0.5">
+      <div class="things" aria-hidden="true"><img src="site/books.png" data-w="11" data-h="9" alt=""><img src="site/cactus.png" data-w="12" data-h="19" alt=""><img src="site/records.png" data-w="26" data-h="30" alt=""></div>
+    </div>
+    <h2>Moving in takes a minute</h2>
+    <ol class="steps">
+      <li><h3>Open the file</h3><p>It is called <strong>RikoSetup</strong> and waits in your Downloads folder. It installs only for you, so Windows asks for no password.</p></li>
+      <li><h3>Windows will warn you</h3><p>It says "Windows protected your PC", because Riko is new and not signed yet. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p></li>
+      <li><h3>Say hello</h3><p>He flies in and sits down on one of your windows. Click <strong>his icon near the clock</strong> to see his room.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="safe">
+  <div class="wrap">
+    <div class="shelf" data-perch data-from="0.1" data-to="0.55">
+      <div class="things" aria-hidden="true"><img src="site/telescope.png" data-w="24" data-h="30" alt=""><img src="site/sunflower.png" data-w="15" data-h="29" alt=""></div>
+    </div>
+    <h2>Is it safe?</h2>
+    <p class="lead">Riko never goes online. There is no account, there are no ads, and everything he remembers stays in a small folder on your PC. All of his code is <a href="https://github.com/EngTouil/Riko">open for everybody to read</a>.</p>
+    <div class="promise">
+      <div>
+        <h3>What he notices</h3>
+        <ul>
+          <li><b>Where your cursor is</b><span>so he can look at it</span></li>
+          <li><b>Where your windows are</b><span>so he can sit on them, never what is inside</span></li>
+          <li><b>When you last used your PC</b><span>so he knows when to nap, never what you type</span></li>
+          <li><b>How loud your PC is</b><span>so he can dance, he never records</span></li>
+          <li><b>The names of running programs</b><span>so he hides when a game starts</span></li>
+          <li><b>How busy the PC is, and the battery</b><span>so he can get tired with it</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>What he never does</h3>
+        <ul>
+          <li><b>Connect to the internet</b><span>links only open your own browser</span></li>
+          <li><b>Read what you type or click</b><span>he can't, there is no code for it</span></li>
+          <li><b>Touch another program</b><span>he never opens, reads or changes one</span></li>
+          <li><b>Run as administrator</b><span>he doesn't need it, not even to install</span></li>
+          <li><b>Press keys or click for you</b><span>he may borrow your cursor for fun when only the desktop is open, and you can switch that off</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="games">
+      <h3>While you play</h3>
+      <div>
+        <p>When a game starts, Riko hides and does nothing until you close it. He knows many games by name, and he notices BattlEye, Easy Anti-Cheat and Ubisoft Anti-Cheat. You can add your own games.</p>
+        <p>Nobody can promise how an anti-cheat decides, because its rules are secret. If you want to be extra careful, switch on "Close me when a game starts" in his settings. Then he quits completely.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Made by Mohammed Touil. Free and open source (GPL-3.0).<br>This page has no cookies. It only asks GitHub which version of Riko is the newest.</p>
+    <nav><a href="https://github.com/EngTouil/Riko">Riko on GitHub</a><a href="https://github.com/EngTouil/Riko/blob/main/CHANGELOG.md">What's new</a><a href="https://github.com/EngTouil/Riko/issues/new">Send feedback</a></nav>
+  </div>
+</footer>
+
+<script src="site/birds.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const px = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--px"));
+
+/* ---------- the newest version ---------- */
+fetch("https://api.github.com/repos/EngTouil/Riko/releases/latest").then(r => r.ok ? r.json() : Promise.reject()).then(r => {
+  const file = r.assets.find(a => /^RikoSetup.*\.exe$/i.test(a.name));
+  if (!file) return;
+  $("download").href = file.browser_download_url;
+  $("version").textContent = `Version ${r.tag_name.replace(/^v/, "")}, free, ${Math.round(file.size / 1048576)} MB`;
+}).catch(() => { /* then the sign leads to the page with all versions */ });
+
+/* ---------- the world: the same rules for day and season as in the app ---------- */
+const now = new Date(new URLSearchParams(location.search).get("time") || Date.now());
+const season = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][now.getMonth()];
+const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5), longDay = -Math.cos(2 * Math.PI * (dayOfYear + 10) / 365);
+const hour = now.getHours() + now.getMinutes() / 60, sunrise = 7 - longDay * 1.2, sunset = 18.8 + longDay * 1.4;
+const time = hour < sunrise - .6 || hour >= sunset + .6 ? "night" : hour < sunrise + .8 ? "dawn" : hour >= sunset - .8 ? "sunset" : "day";
+const night = time === "night";
+$("world").classList.toggle("night", night);
+
+const picture = name => new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = `site/${name}.png`; });
+const world = $("world"), canvas = $("sky"), pen = canvas.getContext("2d");
+let art = null, drift = 0;
+Promise.all([`sky_${time}`, `hills_${season}${night ? "_night" : ""}`, `branch_${season}`, `leaves_${season}`, night ? "moon" : "sun", "cloud", "lantern", "glow"].map(picture)).then(all => {
+  if (all.some(i => !i)) return;
+  const [sky, hills, branch, leaves, light, cloud, lantern, glow] = all;
+  art = { sky, hills, branch: night ? dark(branch) : branch, leaves: night ? dark(leaves) : leaves, light, cloud, lantern, glow, stars: night ? makeStars() : [] };
+  draw();
+  if (!calm) setInterval(() => { drift += .12; if (scrollY < world.offsetHeight) draw(); }, 130);
+});
+/** Our own list of stars, always the same: x, how high, color. */
+function makeStars() {
+  let seed = 7; const next = n => (seed = seed * 16807 % 2147483647) % n;
+  return Array.from({ length: 44 }, () => [next(196), next(80), ["#FFFFFF", "#8F97E0", "#8F97E0", "#FFE9B0"][next(4)]]);
+}
+function dark(image) {
+  const c = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }), p = c.getContext("2d");
+  p.drawImage(image, 0, 0); p.globalCompositeOperation = "source-atop"; p.fillStyle = "rgba(20,18,42,.5)"; p.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+function draw() {
+  if (!art) return;
+  const s = px(), w = Math.ceil(world.clientWidth / s), h = Math.ceil(world.clientHeight / s);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; canvas.style.width = w * s + "px"; canvas.style.height = h * s + "px"; }
+  // The sky is taller here than in the app: its top color goes on, and at night the stars too.
+  pen.drawImage(art.sky, 0, 0, 1, 1, 0, 0, w, h);
+  for (let x = 0; x < w; x += 196) pen.drawImage(art.sky, x, h - 74);
+  if (night) {
+    const box = world.getBoundingClientRect(), words = [...world.querySelectorAll("h1, .hello p, header a")].map(e => e.getBoundingClientRect());
+    for (const [x, y, color] of art.stars) for (let i = x; i < w; i += 196) for (let j = h - 74 - y; j > 1; j -= 80) {
+      const a = i * s + box.left, b = j * s + box.top;
+      if (words.some(e => a > e.left - 12 && a < e.right + 12 && b > e.top - 12 && b < e.bottom + 12)) continue;
+      pen.fillStyle = color; pen.fillRect(i, j, 1, 1);
+    }
+  }
+  pen.drawImage(art.light, Math.round(w * .82), 16);
+  pen.globalAlpha = night ? .3 : 1;
+  for (const [x, y] of [[.2, 82], [.62, 95]]) pen.drawImage(art.cloud, Math.round((x * w + drift) % (w + 34)) - 32, h - y);      // under the words, over the branch
+  if (w > 200) pen.drawImage(art.cloud, Math.round(w * .66), 34);
+  pen.globalAlpha = 1;
+  for (let i = 0, x = 0; x < w; i++, x += 196) {
+    pen.save(); if (i % 2) { pen.translate(2 * x + 196, 0); pen.scale(-1, 1); } pen.drawImage(art.hills, x, h - 74); pen.restore();
+  }
+  const top = h - 44 - 2;                       // two rows of leaves and snow above the wood
+  for (let x = 0; x < w; x += 300) pen.drawImage(art.branch, x, top);
+  pen.drawImage(art.leaves, w - 30, top - 18);
+  if (night) { const x = Math.round(w * .47); pen.drawImage(art.lantern, x, top + 6); pen.drawImage(art.glow, x - 30, top - 16); }
+}
+
+/* ---------- the birds ---------- */
+class Bird {
+  constructor(prefix, home) {
+    this.prefix = prefix; this.el = document.createElement("div"); this.el.className = "bird"; this.el.setAttribute("aria-hidden", "true");
+    home.append(this.el); this.right = false; this.x = this.y = 0; this.play("idle");
+    this.el.addEventListener("click", () => { if (!this.flying) this.once("giggle"); });
+  }
+  play(name, then) {
+    this.name = name; this.clip = BIRDS.clips[this.prefix + name] || BIRDS.clips[this.prefix + "idle"]; this.step = 0; this.then = then; this.next = performance.now() + this.clip.ms[0]; this.show();
+  }
+  once(name, then) { this.play(name, () => { this.play("idle"); then?.(); }); }
+  tick(t) {
+    while (t >= this.next) {
+      this.step++;
+      if (this.step >= this.clip.order.length) { if (this.then) { const f = this.then; this.then = null; f(); return; } this.step = 0; }
+      this.next = Math.max(this.next + this.clip.ms[this.step], t - 200); this.dirty = true;
+    }
+    if (this.dirty) this.show();
+  }
+  show() {
+    this.dirty = false;
+    const s = px(), c = this.clip, f = c.order[this.step] || 0, e = this.el.style;
+    e.width = c.w * s + "px"; e.height = c.h * s + "px"; e.backgroundSize = `${BIRDS.sheet[0] * s}px ${BIRDS.sheet[1] * s}px`; e.backgroundPosition = `${-f * c.w * s}px ${-c.y * s}px`;
+    const left = this.x - (this.right ? c.w - c.ax : c.ax) * s, top = this.y - c.ay * s;
+    e.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)${this.right ? " scaleX(-1)" : ""}`;
+  }
+  /** Turns around for real, with its little steps. */
+  face(right, then) { if (this.right === right) return then(); this.play("turn", () => { this.right = right; this.play("idle"); then(); }); }
+}
+
+const riko = new Bird("", document.body), rika = new Bird("friend_", world), perches = [...document.querySelectorAll("[data-perch]")];
+const place = (perch, at) => {
+  const box = perch.getBoundingClientRect(), a = +perch.dataset.from, b = +perch.dataset.to;
+  return { x: box.left + scrollX + box.width * (a + (b - a) * at), y: box.top + scrollY };
+};
+let sits = perches[0], at = .35, nextAct = performance.now() + 2500, nextRika = performance.now() + 5000;
+function settle() {
+  document.querySelectorAll(".things img").forEach(i => { i.width = i.dataset.w * px(); i.height = i.dataset.h * px(); });
+  const p = place(sits, at); if (!riko.flying) { riko.x = p.x; riko.y = p.y; }
+  const branch = perches[0]; rika.x = branch.offsetWidth * .84; rika.y = branch.offsetTop;
+  riko.show(); rika.show(); draw();
+}
+addEventListener("resize", settle); addEventListener("load", settle); document.fonts?.ready.then(settle); settle();
+
+/** The shelf you are looking at. */
+function wanted() {
+  let best = sits, far = Infinity;
+  for (const p of perches) { const y = p.getBoundingClientRect().top / innerHeight, d = Math.abs(y - .5); if (y > .16 && y < .92 && d < far) { far = d; best = p; } }
+  return best;
+}
+function flyTo(perch, where) {
+  sits = perch; at = where; riko.flying = true; riko.walking = null;
+  if (calm) { const p = place(perch, where); riko.x = p.x; riko.y = p.y; riko.flying = false; riko.play("idle"); return; }
+  riko.right = place(perch, where).x > riko.x;
+  riko.play("takeoff", () => {
+    const from = { x: riko.x, y: riko.y }, start = performance.now(), goal = place(perch, where);
+    riko.path = { from, start, ms: Math.min(1900, 700 + Math.hypot(goal.x - from.x, goal.y - from.y) * .9) }; riko.play("fly");
+  });
+}
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  if (riko.path) {
+    const u = Math.min(1, (t - riko.path.start) / riko.path.ms), e = u < .5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2, goal = place(sits, at), f = riko.path.from;
+    riko.x = f.x + (goal.x - f.x) * e; riko.y = f.y + (goal.y - f.y) * e - Math.sin(Math.PI * u) * 70;
+    if (u > .8 && riko.name === "fly") riko.play("land");
+    riko.dirty = true;
+    if (u >= 1) { riko.path = null; riko.flying = false; riko.once("touchdown"); nextAct = t + 2200; }
+  } else if (riko.walking) {
+    const w = riko.walking, u = Math.min(1, (t - w.start) / w.ms); at = w.from + (w.to - w.from) * u; const p = place(sits, at); riko.x = p.x; riko.y = p.y; riko.dirty = true;
+    if (u >= 1) { riko.walking = null; riko.play("idle"); nextAct = t + 2500 + Math.random() * 3000; }
+  } else if (!riko.flying && riko.name === "idle") {
+    const goal = wanted();
+    if (goal !== sits) flyTo(goal, .1 + Math.random() * .7);
+    else if (t > nextAct && !calm) act(t);
+  }
+  if (t > nextRika && rika.name === "idle" && !calm) { nextRika = t + 4000 + Math.random() * 6000; rika.once(["blink", "blink", "head_tilt", "preen_self"][Math.floor(Math.random() * 4)]); }
+  riko.tick(t); rika.tick(t);
+}
+function act(t) {
+  nextAct = t + 2500 + Math.random() * 3500;
+  if (Math.random() < .4) {
+    const to = Math.min(1, Math.max(0, at + (Math.random() < .5 ? -1 : 1) * (.15 + Math.random() * .3))), width = sits.offsetWidth * (sits.dataset.to - sits.dataset.from), way = Math.abs(to - at) * width;
+    if (way < 30) return;
+    riko.face(to > at, () => { riko.walking = { from: at, to, start: performance.now(), ms: way / (12.5 * px()) * 1000 }; riko.play("walk"); });
+    return;
+  }
+  riko.once(["blink", "blink", "glance_up", "head_tilt", "preen_self", "yawn"][Math.floor(Math.random() * 6)]);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

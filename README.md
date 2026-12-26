@@ -4,7 +4,7 @@
 
 A tiny pixel-art cockatiel that lives on your Windows desktop. Riko sits on your windows, naps, sings, dances to your music, keeps you company while you focus, and gets up to a little mischief. Free, open source, and fully offline.
 
-**[Download the newest version](../../releases/latest)** for Windows
+**[Download the newest version](../../releases/latest)** for Windows, or visit **[Riko's website](https://engtouil.github.io/Riko/)**
 
 | Home: Riko's own room | At night, by the fire |
 |:---:|:---:|
