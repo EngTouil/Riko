@@ -23,6 +23,6 @@ for s in ('spring','summer','autumn','winter'):
     # the branch: its straight part, and the same mirrored, so it can be as long as the window is wide
     b=L('branch/branch_'+s).crop((0,53,150,74)); both=Image.new('RGBA',(300,21)); both.paste(b,(0,0)); both.paste(b.transpose(Image.FLIP_LEFT_RIGHT),(150,0)); both.save(OUT/f'branch_{s}.png',optimize=True)
     L('branch/leaves_'+s).save(OUT/f'leaves_{s}.png',optimize=True)
-for n,p in (('sun','branch/big_sun'),('moon','branch/big_moon'),('cloud','branch/big_cloud'),('lantern','branch/lantern_on'),('glow','branch/lanternglow'),('plank','furniture/f_wallshelf'),('cactus','furniture/f_cactus'),('sunflower','furniture/f_sunflower'),('records','furniture/f_player0'),('telescope','furniture/f_telescope')): L(p).save(OUT/(n+'.png'),optimize=True)
+for n,p in (('sun','branch/big_sun'),('moon','branch/big_moon'),('cloud','branch/big_cloud'),('lantern','branch/lantern_on'),('glow','branch/lanternglow'),('plank','furniture/f_wallshelf'),('cactus','furniture/f_cactus'),('sunflower','furniture/f_sunflower'),*((f'records{i}',f'furniture/f_player{i}') for i in range(4)),('ball','furniture/f_ball'),('tv','furniture/f_tv_on0'),('telescope','furniture/f_telescope')): L(p).save(OUT/(n+'.png'),optimize=True)
 s=L('room/room_shelf').crop((0,0,11,9)); s.save(OUT/'books.png')
 p=M['portrait']; f=L('birds/riko').crop((0,p['sheet_y'],20,p['sheet_y']+25)); q=Image.new('RGBA',(32,32)); q.paste(f,(6,4)); q.resize((64,64),0).save(OUT/'icon.png')
