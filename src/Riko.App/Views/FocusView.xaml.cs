@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Riko.Core;
 
 namespace Riko.App;
@@ -36,7 +37,7 @@ public partial class FocusView : UserControl
         {
             if (_paused) ResumeRequested?.Invoke(); else PauseRequested?.Invoke();
         };
-        TwoStep.Attach(StopButton, "Stop", () => StopRequested?.Invoke(), "Really stop?");
+        Hold.Attach(StopButton, "Hold to stop", () => StopRequested?.Invoke());
         ShortChoice.Checked += (_, _) => ShowIdle();
         LongChoice.Checked += (_, _) => ShowIdle();
         DeepChoice.Checked += (_, _) => ShowIdle();
@@ -209,10 +210,19 @@ public partial class FocusView : UserControl
         TimeBar.Width = TimeTrack.Width * Math.Clamp(1 - done, 0, 1);
         TimeText.Opacity = TimeTrack.Opacity = _paused ? 0.55 : 1;
 
-        PresetBox.Visibility = Visibility.Collapsed;
-        StartButton.Visibility = Visibility.Collapsed;
-        RunningButtons.Visibility = Visibility.Visible;
-        if (justStarted) Motion.FadeIn(RunningButtons, fromY: 8, seconds: 0.25);
+        if (justStarted)
+        {
+            StartButton.Visibility = Visibility.Collapsed;
+            Motion.FadeOut(PresetBox, 0.15, () => { if (_running) PresetBox.Visibility = Visibility.Collapsed; });
+            Bar.Start(fromButton: focus && session.Worked(now) < TimeSpan.FromSeconds(3), done);
+            RunningButtons.Visibility = Visibility.Visible;
+            RunningButtons.BeginAnimation(OpacityProperty, new DoubleAnimationUsingKeyFrames      // after the button has left that place
+            {
+                KeyFrames = { new DiscreteDoubleKeyFrame(0, TimeSpan.Zero), new LinearDoubleKeyFrame(0, TimeSpan.FromSeconds(0.24)), new LinearDoubleKeyFrame(1, TimeSpan.FromSeconds(0.5)) },
+            });
+        }
+        int length = (int)Math.Round(session.PhaseLength.TotalMinutes), left = (int)Math.Ceiling(session.Remaining(now).TotalMinutes);
+        Bar.Show(done, focus ? $"{Math.Clamp(length - left, 0, length)} of {length} min" : left <= 1 ? "Break: the last minute" : $"Break: {left} min left", _paused);
         PauseButton.Content = _paused ? "Resume" : "Pause";
     }
 
@@ -225,14 +235,15 @@ public partial class FocusView : UserControl
         PhaseText.Text = "Ready when you are";
         TimeBar.Width = TimeTrack.Width;
         TimeText.Opacity = TimeTrack.Opacity = 1;
-        PresetBox.Visibility = Visibility.Visible;
-        StartButton.Visibility = Visibility.Visible;
         RunningButtons.Visibility = Visibility.Collapsed;
+        PresetBox.BeginAnimation(OpacityProperty, null);
+        PresetBox.Visibility = Visibility.Visible;
         if (wasRunning)
         {
-            Motion.FadeIn(StartButton, fromY: 8, seconds: 0.25);
-            Motion.FadeIn(PresetBox, fromY: 8, seconds: 0.25);
+            Motion.FadeIn(PresetBox, fromY: 0, seconds: 0.4);
+            Bar.Leave(() => { if (!_running) StartButton.Visibility = Visibility.Visible; });
         }
+        else if (Bar.Visibility != Visibility.Visible) StartButton.Visibility = Visibility.Visible;
         ShowTask();
     }
 

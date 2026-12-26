@@ -18,7 +18,7 @@
                 </StackPanel>
             </Grid>
 
-            <!-- How long, and go. While it runs: only Pause and Stop -->
+            <!-- How long, and go. While it runs, the button is the progress, next to Pause and Stop -->
             <Grid Height="46" Margin="0,30,0,0">
                 <Border x:Name="PresetBox" Background="{DynamicResource Soft}" CornerRadius="23" Padding="4" Width="330" HorizontalAlignment="Left">
                     <Grid>
@@ -31,7 +31,8 @@
                     </Grid>
                 </Border>
                 <Button x:Name="StartButton" Style="{StaticResource Primary}" Content="Let's focus!" Width="300" HorizontalAlignment="Right" />
-                <StackPanel x:Name="RunningButtons" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
+                <local:FocusBar x:Name="Bar" />
+                <StackPanel x:Name="RunningButtons" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
                     <Button x:Name="PauseButton" Style="{StaticResource SoftButton}" Content="Pause" Width="150" />
                     <Button x:Name="StopButton" Style="{StaticResource SoftButton}" Content="Stop" Width="150" Margin="20,0,0,0" />
                 </StackPanel>

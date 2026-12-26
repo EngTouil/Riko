@@ -1,0 +1,99 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Riko.Core;
+
+/// <summary>Your seeds: Riko's play money. Saved as seeds.json.</summary>
+public sealed class WalletData
+{
+    public const int PerDay = 200;
+
+    public long Seeds { get; set; }
+    public DateTime Day { get; set; }
+    public int EarnedToday { get; set; }
+    /// <summary>Fingerprints of the promo codes used on this PC.</summary>
+    public List<string> UsedCodes { get; set; } = new();
+
+    /// <summary>Riko was here for one more minute: one seed, up to 200 a day.</summary>
+    public bool Minute(DateTime now)
+    {
+        if (Day.Date != now.Date)
+        {
+            Day = now.Date;
+            EarnedToday = 0;
+        }
+        if (EarnedToday >= PerDay) return false;
+        EarnedToday++;
+        Seeds++;
+        return true;
+    }
+
+    public int Today(DateTime now) => Day.Date == now.Date ? EarnedToday : 0;
+
+    public void Repair()
+    {
+        Seeds = Math.Clamp(Seeds, 0, 1_000_000_000);
+        EarnedToday = Math.Clamp(EarnedToday, 0, PerDay);
+        UsedCodes ??= new();
+        UsedCodes.RemoveAll(code => code is null);
+    }
+}
+
+/// <summary>%AppData%\Riko\seeds.json</summary>
+public sealed class WalletStore : JsonStore<WalletData>
+{
+    public WalletStore(string path) : base(path) { }
+    public static string DefaultPath => InAppData("seeds.json");
+    protected override void Repair(WalletData data) => data.Repair();
+}
+
+public enum CodeResult { NotACode, AlreadyUsed, Yes }
+
+/// <summary>
+/// Promo codes that give seeds. The app only knows a slow fingerprint of each code, so reading the source doesn't
+/// help: a code has 80 random bits. Riko never goes online, so "once" means once on this PC.
+/// </summary>
+public static partial class PromoCodes
+{
+    private const int Letters = 16;
+
+    /// <summary>What you typed as the plain 16 letters, or null. Small letters, spaces and O for 0 are fine.</summary>
+    public static string? Clean(string typed)
+    {
+        string all = new(typed.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
+        if (all.Length == Letters + 4 && all.StartsWith("RIKO")) all = all[4..];
+        all = all.Replace('O', '0').Replace('I', '1').Replace('L', '1');
+        return all.Length == Letters ? all : null;
+    }
+
+    /// <summary>Takes a moment on purpose: call it away from the window.</summary>
+    public static string? Fingerprint(string typed) => Clean(typed) is { } code ? Slow(Encoding.ASCII.GetBytes(code)) : null;
+
+    /// <summary>PBKDF2 with 100 000 rounds of HMAC-SHA256: guessing codes one by one would take longer than anybody lives.</summary>
+    private static string Slow(byte[] code)
+    {
+        using var mac = new HMACSHA256(code);
+        byte[] round = mac.ComputeHash([.. "Riko promo codes"u8, 0, 0, 0, 1]), sum = (byte[])round.Clone();
+        for (int i = 1; i < 100_000; i++)
+        {
+            mac.TryComputeHash(round, round, out _);
+            for (int b = 0; b < sum.Length; b++) sum[b] ^= round[b];
+        }
+        return Convert.ToHexString(sum, 0, 16).ToLowerInvariant();
+    }
+
+    public static CodeResult Use(string? fingerprint, WalletData wallet, out int seeds) => Use(fingerprint, wallet, Real, out seeds);
+
+    public static CodeResult Use(string? fingerprint, WalletData wallet, IReadOnlyDictionary<string, int> real, out int seeds)
+    {
+        seeds = 0;
+        if (fingerprint is null || !real.TryGetValue(fingerprint, out int worth)) return CodeResult.NotACode;
+        if (wallet.UsedCodes.Contains(fingerprint)) return CodeResult.AlreadyUsed;
+        wallet.UsedCodes.Add(fingerprint);
+        wallet.Seeds += seeds = worth;
+        return CodeResult.Yes;
+    }
+
+    /// <summary>How many codes there are, and their worth together.</summary>
+    public static (int Codes, int Seeds) All => (Real.Count, Real.Values.Sum());
+}

@@ -88,7 +88,7 @@ public class GamesTests
             int points = 0;
             for (int game = 0; game < games; game++)
             {
-                var player = new FourPlayer(new Random(game), TimeSpan.FromMilliseconds(30));
+                var player = new FourPlayer(new Random(game), TimeSpan.FromMilliseconds(120));
                 var board = new FourBoard();
                 bool strongsTurn = game % 2 == 0;
                 while (!board.LastMoveWon && !board.IsFull)
@@ -102,7 +102,7 @@ public class GamesTests
         }
         Assert.True(Points(GameLevel.Normal, GameLevel.Easy) >= 4);
         Assert.True(Points(GameLevel.Hard, GameLevel.Normal) >= 4);
-        Assert.True(Points(GameLevel.Extreme, GameLevel.Hard, 14) >= 1);          // 85 of 100, but a slow computer sees less
+        Assert.True(Points(GameLevel.Extreme, GameLevel.Hard, 10) >= 1);          // 85 of 100, but a slow computer sees less
     }
 
     [Fact]

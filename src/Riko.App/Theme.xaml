@@ -1,6 +1,7 @@
 <!-- Riko's soft look, shared by every window. Hovers fade, presses squish a little. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Riko.App">
 
     <!-- The colors (Ink, Card, Accent...) live in Theme.cs: a light set and a cocoa one for dark mode.
          That's why they are DynamicResource everywhere: they can change while the app runs. -->
@@ -66,6 +67,8 @@
                         <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
                         <Border CornerRadius="20" Background="{DynamicResource SoftEdge}" />
                         <Border CornerRadius="20" Margin="0,0,0,3" Background="{DynamicResource Soft}" />
+                        <!-- Only for "hold to..." buttons, see Hold -->
+                        <local:SoftShape x:Name="HoldFill" Margin="0,0,0,3" Fill="{DynamicResource Danger}" Opacity="0.55" />
                         <Border x:Name="Hover" CornerRadius="20" Margin="0,0,0,3" Background="{DynamicResource HoverInk}" Opacity="0" />
                         <ContentPresenter Margin="18,0,18,3" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
@@ -262,12 +265,9 @@
                             <Grid Grid.Column="1" Width="44" Height="26" VerticalAlignment="Center">
                                 <Border CornerRadius="13" Background="{DynamicResource ToggleOff}" />
                                 <Border x:Name="On" CornerRadius="13" Background="{DynamicResource Accent}" Opacity="0" />
-                                <!-- The knob and its soft shadow (a plain circle: much cheaper than a shadow effect) -->
-                                <Grid x:Name="Thumb" Width="21" Height="21" HorizontalAlignment="Left" Margin="3,1,0,0">
-                                    <Grid.RenderTransform><TranslateTransform X="0" /></Grid.RenderTransform>
-                                    <Ellipse Fill="#24000000" Margin="0,1,0,0" />
-                                    <Ellipse Fill="{DynamicResource OnColor}" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                                </Grid>
+                                <!-- Soft: wider while you press it, and it glides over like a drop -->
+                                <local:SwitchKnob Fill="{DynamicResource OnColor}" IsOn="{Binding IsChecked, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                  IsDown="{Binding IsPressed, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
                             </Grid>
                         </Grid>
                     </Grid>
@@ -280,13 +280,11 @@
                             <Trigger.EnterActions>
                                 <BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
-                                    <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="18" Duration="0:0:0.3"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4" /></DoubleAnimation.EasingFunction></DoubleAnimation>
                                 </Storyboard></BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
                                 <BeginStoryboard><Storyboard>
                                     <DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
-                                    <DoubleAnimation Storyboard.TargetName="Thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.3"><DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4" /></DoubleAnimation.EasingFunction></DoubleAnimation>
                                 </Storyboard></BeginStoryboard>
                             </Trigger.ExitActions>
                         </Trigger>
@@ -354,7 +352,9 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
-                        <ContentPresenter Margin="18,7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <!-- Always as wide as the bold text, so nothing moves when a tab is chosen -->
+                        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontWeight="SemiBold" Margin="18,7" Visibility="Hidden" />
+                        <ContentPresenter Margin="0,7" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

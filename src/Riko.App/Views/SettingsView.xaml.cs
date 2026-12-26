@@ -325,7 +325,7 @@ public partial class SettingsView : UserControl
         Switch(card, "Dark mode", "Cocoa colors for this window", null, s => s.DarkMode, (s, on) =>
         {
             s.DarkMode = on;
-            Theme.Apply(on);
+            Pixels.After(0.22, () => Theme.Apply(on));       // the switch arrives first, then the colors fade
             DateTime now = DateTime.UtcNow;
             _darkFlips.RemoveAll(t => now - t > TimeSpan.FromSeconds(12));
             _darkFlips.Add(now);
@@ -493,6 +493,7 @@ public partial class SettingsView : UserControl
         {
             CloseAsk();
             foreach (var (other, panel) in _groups) panel.Visibility = other == item ? Visibility.Visible : Visibility.Collapsed;
+            SmoothScroll.Stop(Scroller);
             Scroller.ScrollToTop();
             if (!IsVisible) return;
             Motion.FadeIn(page, 10, 0.26);

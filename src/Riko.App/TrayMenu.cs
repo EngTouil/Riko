@@ -123,8 +123,8 @@ public sealed class TrayMenu : Window
         {
             all.Children.Add(Heading(a.Focus));
             Button pause = Soft.Button(a.Paused ? "Go on" : "Pause", "SoftButton", () => { CloseOnce(); a.PauseOrResume(); });
-            var stop = new Button { Content = "Stop", Style = (Style)Application.Current.FindResource("SoftButton") };
-            TwoStep.Attach(stop, "Stop", () => { CloseOnce(); a.StopFocus(); }, "Sure?");
+            var stop = new Button { Style = (Style)Application.Current.FindResource("SoftButton") };
+            Hold.Attach(stop, "Hold to stop", () => { CloseOnce(); a.StopFocus(); });
             pause.FontSize = stop.FontSize = 13;
             pause.Margin = stop.Margin = new Thickness(2, 0, 2, 0);
             var two = new Grid { Margin = new Thickness(10, 0, 10, 10), ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition() }, Children = { pause, stop } };

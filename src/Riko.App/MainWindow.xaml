@@ -11,7 +11,8 @@
         WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         FontSize="14"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True"
+        TextOptions.TextRenderingMode="Grayscale">
 
     <!-- Root: animated as a whole when the window opens and closes. -->
     <Grid x:Name="Root" Margin="24,20,24,32" RenderTransformOrigin="0.5,0.5">
@@ -21,7 +22,7 @@
 
         <!-- The soft shadow is its own layer, drawn once and kept as a picture (BitmapCache).
              Before, the shadow wrapped all the content, so every little change inside redrew the whole window. -->
-        <Border CornerRadius="22" Background="{DynamicResource Cream}" IsHitTestVisible="False">
+        <Border CornerRadius="22" Background="{DynamicResource WindowBack}" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#4A3A2A" />
             </Border.Effect>
@@ -30,14 +31,14 @@
             </Border.CacheMode>
         </Border>
 
-        <Border CornerRadius="22" Background="{DynamicResource Cream}">
+        <Border x:Name="Body" CornerRadius="22" Background="{DynamicResource WindowBack}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: logo · tabs · minimize / close. Drag the window by it. -->
+            <!-- Header: logo · tabs · minimize / close. The upper part moves the window (see OnTopPressed). -->
             <Grid x:Name="Header" Margin="24,16,16,0" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -74,6 +75,7 @@
                 </Border>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <local:SeedPurse x:Name="Purse" />
                     <Button x:Name="MinimizeButton" Style="{StaticResource RoundMinimize}" ToolTip="Minimize" Margin="0,0,4,0" />
                     <Button x:Name="CloseButton" Style="{StaticResource Round}" ToolTip="Close (I'll stay on your desktop)" />
                 </StackPanel>
@@ -87,6 +89,7 @@
 
             <!-- Pages -->
             <Grid Grid.Row="1" Margin="24,18,24,24">
+                <local:Skeleton x:Name="Shape" />
                 <local:HomeView x:Name="HomePage" />
                 <local:FocusView x:Name="FocusPage" Visibility="Collapsed" />
                 <local:TodoView x:Name="TodoPage" Visibility="Collapsed" />
@@ -98,8 +101,14 @@
             <!-- The first time: 3 steps instead of the pages -->
             <local:TourView x:Name="Tour" Grid.Row="1" Margin="24,18,24,24" Visibility="Collapsed" />
 
+            <!-- Your seeds and the promo codes: opens under the purse -->
+            <local:SeedCard x:Name="SeedCard" Grid.RowSpan="2" />
+
             <!-- Confetti falls over everything -->
             <Canvas x:Name="Party" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" />
+
+            <!-- Light and dark melt into each other: a picture of the old colors that fades away -->
+            <Image x:Name="OldColors" Grid.RowSpan="2" Stretch="Fill" IsHitTestVisible="False" Visibility="Collapsed" />
         </Grid>
         </Border>
     </Grid>

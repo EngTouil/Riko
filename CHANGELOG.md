@@ -2,6 +2,19 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.5.0: Smooth and seeds
+- Move the window by holding its top edge, down to the middle of the tabs
+- Switching pages is instant: the shape of the page is there at once, then the page fades in
+- The chosen tab glides and stretches to its new place
+- Softer switches: they stretch while you press and squash while they slide
+- Seeds: one for every minute Riko is here, up to 200 a day. His shop for clothes and furniture comes next
+- Got a promo code? Click your seeds at the top
+- "Let's focus!" turns into the progress of your session
+- Hold to delete: the button fills up, and letting go stops it. For clearing tasks, removing a plant and stopping a session
+- Light and dark melt into each other slowly, so it never flashes in your eyes. In dark mode the window gets darker toward the bottom
+- Lists glide when you scroll, stretch when you pull past the end, and come back once, softly
+- Smoother everywhere: the graphics card shows the window directly, and pages are ready before you open them
+
 ## 1.4.0: Games and celebrations
 - Open the app and Riko flies over to sit on top of its window. He stays while you use it, rides along when you move it, and his friend comes too
 - A new welcome: 3 small steps where you tell Riko your name, practice petting and carrying him, and choose how you like him. He dances at the end and brings your first plant. See it again: Settings → App

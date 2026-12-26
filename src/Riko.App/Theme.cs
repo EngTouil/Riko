@@ -11,7 +11,7 @@ public static class Theme
     {
         ("Ink",           "#2F2D38", "#F6ECE0"),   // text
         ("Muted",         "#8A8696", "#B9A99B"),   // quiet text
-        ("Cream",         "#FFFCF7", "#2F2723"),   // the window
+        ("Cream",         "#FFFCF7", "#2F2723"),   // the window by day, and Riko's speech bubbles
         ("Card",          "#FFFFFF", "#3B322D"),
         ("Line",          "#F0E9DE", "#4A3F39"),   // card edges and dividers
         ("Soft",          "#F3EEE6", "#473C36"),   // soft buttons, the tab bar
@@ -39,8 +39,12 @@ public static class Theme
     /// <summary>For the few places that paint with colors directly.</summary>
     public static event Action? Changed;
 
+    /// <summary>Just before the colors change, so the window can keep a picture of the old ones and fade.</summary>
+    public static event Action<bool>? Changing;
+
     public static void Apply(bool dark)
     {
+        if (dark != IsDark) Changing?.Invoke(dark);
         IsDark = dark;
         foreach (var (key, light, cocoa) in Colors)
         {
@@ -48,7 +52,18 @@ public static class Theme
             brush.Freeze();
             Application.Current.Resources[key] = brush;
         }
+        Application.Current.Resources["WindowBack"] = dark ? Dusk() : Application.Current.Resources["Cream"];
         Changed?.Invoke();
+    }
+
+    /// <summary>The window in dark mode: warm at the top, darker and darker to the bottom.</summary>
+    private static Brush Dusk()
+    {
+        var dusk = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        foreach (var (color, at) in new[] { ("#352C27", 0.0), ("#2A221E", 0.45), ("#191310", 1.0) })
+            dusk.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(color), at));
+        dusk.Freeze();
+        return dusk;
     }
 
     public static Color Get(string key) => ((SolidColorBrush)Application.Current.Resources[key]).Color;

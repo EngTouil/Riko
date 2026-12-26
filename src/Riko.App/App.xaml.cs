@@ -29,6 +29,8 @@ public partial class App : Application
     private GardenData _garden = new();
     private readonly GamesStore _gamesStore = new(GamesStore.DefaultPath);
     private GamesData _games = new();
+    private readonly WalletStore _walletStore = new(WalletStore.DefaultPath);
+    private WalletData _wallet = new();
     private readonly DispatcherTimer _moodSaver = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly FocusSession _focus = new();
     private readonly FlockStore _flockStore = new(FlockStore.DefaultPath);
@@ -40,6 +42,13 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        if (e.Args is ["--speed-test", var report])
+        {
+            Theme.Apply(dark: true);
+            Dispatcher.BeginInvoke(async () => { await SpeedTest.Run(report); Shutdown(); });
+            return;
+        }
 
         // Only one Riko at a time.
         _singleInstance = new Mutex(initiallyOwned: true, "Riko.DesktopPet.SingleInstance", out _ownsMutex);
@@ -61,6 +70,7 @@ public partial class App : Application
         _home = _homeStore.Load();
         _garden = _gardenStore.Load();
         _games = _gamesStore.Load();
+        _wallet = _walletStore.Load();
         _flock = _flockStore.Load();
         FlockFriend friend = _flock.Ensure(_rng, DateTime.Now);      // everybody has a friend from the start
         friend.OpenUp(DateTime.Now, _rng);
@@ -80,6 +90,7 @@ public partial class App : Application
             }
             friend.OpenUp(DateTime.Now, _rng);
             SpecialDay.Look();
+            if (_wallet.Minute(Clock.Now)) SaveWallet();
             SaveMood();
             SaveFlock();
         };
@@ -111,7 +122,8 @@ public partial class App : Application
         bird.Show();
         SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && !name.EndsWith("_party") && name.EndsWith("_night") == bird.IsNight);
 
-        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together, _games, SaveGames);
+        global::Riko.App.MainWindow.Kind = _settings.OldWindow ? WindowKind.Copied : WindowKind.Smooth;
+        var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together, _games, SaveGames, _wallet, SaveWallet);
         _main = main;
         main.LoadSettings(_settings);
         main.Appeared += window => _bird?.VisitApp(window);
@@ -230,6 +242,7 @@ public partial class App : Application
             SaveHome();
             SaveGarden();
             SaveGames();
+            SaveWallet();
             File.WriteAllText(path, Backup.Create(MemoryFolder, DateTime.Now));
             _bird?.Nod();
         }
@@ -486,6 +499,18 @@ public partial class App : Application
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not worth a popup: the next move saves it again.
+        }
+    }
+
+    private void SaveWallet()
+    {
+        try
+        {
+            _walletStore.Save(_wallet);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not worth a popup: the next seed saves it again.
         }
     }
 

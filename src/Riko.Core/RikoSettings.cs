@@ -56,6 +56,8 @@ public sealed class RikoSettings
     public bool Quotes { get; set; } = true;
     [JsonConverter(typeof(JsonStringEnumConverter<HowOften>))]
     public HowOften QuotesHowOften { get; set; } = HowOften.Sometimes;
+    /// <summary>Only by hand in settings.json: draws the window the old, slower way, for a PC that shows black corners.</summary>
+    public bool OldWindow { get; set; }
     /// <summary>Bored, he sometimes asks if you want to play a game. Once a day at most.</summary>
     public bool GameInvites { get; set; } = true;
     /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>

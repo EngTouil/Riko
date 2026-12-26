@@ -75,3 +75,29 @@ NOTEPAD='''
 ..WWWWWWWWWWWWWWWW.
 '''
 draw('notepad.png',NOTEPAD,4)
+
+# ---- the seed you earn (Riko's play money): a sunflower seed, 11 x 13
+def seed_coin():
+    from PIL import Image
+    from pathlib import Path
+    rows='''
+.....k.....
+....kck....
+....kck....
+...kccwk...
+...kdcdk...
+..kcdcdck..
+..kcdcdwk..
+.kcdcdcdwk.
+.kcdcdcdck.
+.kcdcdcdck.
+.kccdcdcck.
+..kccccck..
+...kkkkk...'''.strip('\n').split('\n')
+    pal={'k':(92,66,44,255),'d':(122,88,58,255),'c':(240,212,150,255),'w':(255,240,205,255)}
+    im=Image.new('RGBA',(11,13))
+    for y,r in enumerate(rows):
+        for x,c in enumerate(r):
+            if c in pal: im.putpixel((x,y),pal[c])
+    im.save(Path(__file__).resolve().parents[2]/'assets'/'ui'/'seed_coin.png')
+seed_coin()

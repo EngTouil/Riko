@@ -8,8 +8,8 @@ using System.Windows.Media;
 
 namespace Riko.App;
 
-/// <summary>One line of a <see cref="SoftMenu"/>. Off = shown gray.</summary>
-public sealed record MenuChoice(string Text, Action Do, bool Danger = false, bool On = true);
+/// <summary>One line of a <see cref="SoftMenu"/>. Off = shown gray. Hold = keep it pressed until it is full.</summary>
+public sealed record MenuChoice(string Text, Action Do, bool Danger = false, bool On = true, bool Hold = false);
 
 /// <summary>
 /// The small menu behind "..." and a right-click. Pressing anywhere else closes it, and does only that:
@@ -77,6 +77,23 @@ public static class SoftMenu
         }
         line.MouseEnter += (_, _) => line.SetResourceReference(Border.BackgroundProperty, "Soft");
         line.MouseLeave += (_, _) => line.Background = Brushes.Transparent;
+        if (choice.Hold)
+        {
+            var fill = new SoftShape { Opacity = 0.45, Margin = new Thickness(-12, -7, -16, -7) };
+            fill.SetResourceReference(SoftShape.FillProperty, "Danger");
+            line.Child = null;                          // the words move into the grid
+            line.Child = new Grid { Children = { fill, words } };
+            Action? release = null;
+            void LetGo() { release?.Invoke(); release = null; }
+            line.MouseLeftButtonDown += (_, e) =>
+            {
+                e.Handled = true;
+                release = StartHold(fill, choice);
+            };
+            line.MouseLeftButtonUp += (_, e) => { e.Handled = true; LetGo(); };
+            line.MouseLeave += (_, _) => LetGo();
+            return line;
+        }
         line.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -85,6 +102,12 @@ public static class SoftMenu
         };
         return line;
     }
+
+    private static Action StartHold(SoftShape fill, MenuChoice choice) => Riko.App.Hold.Start(fill, 9, () =>
+    {
+        Close();
+        choice.Do();
+    });
 
     private static Window? _watched;
 

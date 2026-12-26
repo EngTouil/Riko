@@ -27,7 +27,7 @@ public sealed class GardenView : Grid
     private readonly TextBlock _name = new() { FontSize = 15.5, FontWeight = FontWeights.SemiBold };
     private readonly TextBlock _when = new() { FontSize = 13, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _empty = new() { Text = "Nothing here yet.\nFinish a focus session and the first plant moves in.", TextAlignment = TextAlignment.Center, FontSize = 15, LineHeight = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _remove = new() { MinWidth = 118, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _remove = new() { MinWidth = 150, VerticalAlignment = VerticalAlignment.Center };
     private GardenPlant? _picked;
 
     public event Action? BackRequested;
@@ -61,7 +61,7 @@ public sealed class GardenView : Grid
         _name.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
         _when.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         _remove.Style = (Style)Application.Current.FindResource("SoftButton");
-        TwoStep.Attach(_remove, "Remove", RemovePicked);
+        Hold.Attach(_remove, "Hold to remove", RemovePicked);
         var words = new StackPanel { Children = { _name, _when } };
         var line = new DockPanel();
         DockPanel.SetDock(_remove, Dock.Right);

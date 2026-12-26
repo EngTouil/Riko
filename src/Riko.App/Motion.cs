@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace Riko.App;
 
@@ -35,6 +37,21 @@ public static class Motion
             new DoubleAnimation(0, target, TimeSpan.FromSeconds(seconds * 0.8)) { EasingFunction = EaseOut, FillBehavior = FillBehavior.Stop });
         move.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(fromY, 0, TimeSpan.FromSeconds(seconds)) { EasingFunction = EaseOut, FillBehavior = FillBehavior.Stop });
+    }
+
+    /// <summary>
+    /// The same for a whole page: it is drawn once into a picture and only that picture fades, so a page full of
+    /// things is as light as an empty one.
+    /// </summary>
+    public static void FadeInPage(UIElement page, double fromY, double seconds)
+    {
+        var picture = new BitmapCache(VisualTreeHelper.GetDpi(page).DpiScaleX) { SnapsToDevicePixels = true };
+        page.CacheMode = picture;
+        page.BeginAnimation(UIElement.OpacityProperty, null);
+        FadeIn(page, fromY, seconds);
+        var end = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(seconds + 0.05) };
+        end.Tick += (_, _) => { end.Stop(); if (page.CacheMode == picture) page.CacheMode = null; };
+        end.Start();
     }
 
     /// <summary>Fades an element out, then calls <paramref name="done"/>.</summary>
@@ -68,59 +85,57 @@ public static class Motion
 }
 
 /// <summary>
-/// A pill that slides behind the checked tab. Put the pill (a Border, left-aligned) and the
-/// panel of RadioButtons in the same Grid cell, pill first.
+/// A pill that glides behind the checked tab. Put the pill (a Border) and the panel of RadioButtons in the same
+/// Grid cell, pill first. The Border only gives its color and corners: a <see cref="SoftShape"/> does the moving.
 /// </summary>
 public static class SlidingTabs
 {
-    public static void Attach(FrameworkElement pill, Panel tabs)
+    public static void Attach(Border pill, Panel tabs)
     {
-        var move = new TranslateTransform();
-        pill.RenderTransform = move;
-        pill.HorizontalAlignment = HorizontalAlignment.Left;
+        var shape = new SoftShape { Radius = pill.CornerRadius.TopLeft };
+        shape.SetBinding(SoftShape.FillProperty, new System.Windows.Data.Binding(nameof(Border.Background)) { Source = pill });
+        var cell = (Panel)pill.Parent;
+        cell.Children.Insert(cell.Children.IndexOf(pill), shape);
+        pill.Visibility = Visibility.Collapsed;
         var buttons = tabs.Children.OfType<RadioButton>().ToList();
+        Rect goal = Rect.Empty;
 
         void Slide(bool animate)
         {
             RadioButton? on = buttons.FirstOrDefault(b => b.IsChecked == true);
-            if (on is null || on.ActualWidth <= 0)
-            {
-                pill.Visibility = on is null ? Visibility.Hidden : pill.Visibility;
-                return;
-            }
-            pill.Visibility = Visibility.Visible;
-            double x = on.TranslatePoint(new Point(0, 0), tabs).X;
-            if (animate && !double.IsNaN(pill.Width))   // can't animate from "no width yet"
-            {
-                move.BeginAnimation(TranslateTransform.XProperty, Motion.To(x, 0.35, Motion.Springy));
-                pill.BeginAnimation(FrameworkElement.WidthProperty, Motion.To(on.ActualWidth, 0.35, Motion.Springy));
-            }
-            else
-            {
-                move.BeginAnimation(TranslateTransform.XProperty, null);
-                pill.BeginAnimation(FrameworkElement.WidthProperty, null);
-                move.X = x;
-                pill.Width = on.ActualWidth;
-            }
+            shape.Visibility = on is null ? Visibility.Hidden : Visibility.Visible;
+            if (on is null || on.ActualWidth <= 0) return;
+            var place = new Rect(VisualTreeHelper.GetOffset(on).X, 0, on.ActualWidth, tabs.ActualHeight);
+            if (place == goal) return;                 // there, or on its way
+            bool first = goal.IsEmpty;
+            goal = place;
+            if (animate && !first && tabs.IsVisible) shape.Glide(place);
+            else shape.Jump(place);
         }
 
         foreach (RadioButton b in buttons)
         {
             b.Checked += (_, _) => Slide(animate: true);
-            b.SizeChanged += (_, _) => Slide(animate: false);   // bold text makes the tab a bit wider
+            b.SizeChanged += (_, _) => Slide(animate: false);
         }
         tabs.Loaded += (_, _) => Slide(animate: false);
     }
 }
 
 /// <summary>
-/// Smooth mouse-wheel scrolling: the page glides to where the wheel sends it instead of jumping.
-/// Use in XAML: local:SmoothScroll.IsEnabled="True" on a ScrollViewer.
+/// Smooth mouse-wheel scrolling, elastic at the ends. The list jumps to its new place once per turn of the wheel, and
+/// a shift hides the jump and melts away. One spring keeps moving for as long as you scroll: a new turn only pushes it
+/// further, it never starts again, so there is no jerk between two turns. The list is kept as one ready picture,
+/// so moving it costs the same for 3 tasks or 50. Use in XAML: local:SmoothScroll.IsEnabled="True" on a ScrollViewer.
 /// </summary>
 public static class SmoothScroll
 {
     private const double PixelsPerNotch = 110;   // one wheel notch (Delta 120)
-    private const double Speed = 14;             // higher = catches up faster
+    private const double Strength = 14;          // higher = arrives faster
+    private const double MostStretch = 20;
+    private const double Tired = 0.2;            // seconds: how slowly a pull at the end gets weaker
+    private const double Arrived = 3;            // pixels: closer than this, the list is at its end
+    private const double BiggestPicture = 8000;  // pixels: a longer list is drawn the normal way
 
     public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached(
         "IsEnabled", typeof(bool), typeof(SmoothScroll), new PropertyMetadata(false, OnChanged));
@@ -128,64 +143,109 @@ public static class SmoothScroll
     public static bool GetIsEnabled(DependencyObject d) => (bool)d.GetValue(IsEnabledProperty);
     public static void SetIsEnabled(DependencyObject d, bool value) => d.SetValue(IsEnabledProperty, value);
 
-    private sealed class State
-    {
-        public double Target;
-        public bool Running;
-        public TimeSpan Last;
-        public EventHandler? Tick;
-    }
-
-    private static readonly Dictionary<ScrollViewer, State> States = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, Move> Moves = new();
 
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not ScrollViewer viewer) return;
-        viewer.PreviewMouseWheel -= OnWheel;
-        if ((bool)e.NewValue) viewer.PreviewMouseWheel += OnWheel;
+        if (d is not ScrollViewer viewer || !(bool)e.NewValue || Moves.TryGetValue(viewer, out _)) return;
+        var move = new Move(viewer);
+        Moves.Add(viewer, move);
+        viewer.PreviewMouseWheel += (_, wheel) => { wheel.Handled = true; move.Turn(wheel.Delta); };
+        viewer.ScrollChanged += (_, _) => move.KeepPicture();
+        viewer.Loaded += (_, _) => move.KeepPicture();
     }
 
-    private static void OnWheel(object sender, MouseWheelEventArgs e)
+    /// <summary>The list goes somewhere by itself now (to the top, or a task is dragged): no movement left over.</summary>
+    public static void Stop(ScrollViewer viewer)
     {
-        var viewer = (ScrollViewer)sender;
-        if (viewer.ScrollableHeight <= 0) return;
-        e.Handled = true;
+        if (Moves.TryGetValue(viewer, out Move? move)) move.Stop();
+    }
 
-        if (!States.TryGetValue(viewer, out State? state))
+    private sealed class Move
+    {
+        private readonly ScrollViewer _viewer;
+        private readonly TranslateTransform _list = new(), _thumb = new();
+        private double _at, _speed;              // how far the list still is from its place
+        private double _pull;                    // the elastic end: how hard you pull, in pixels of wheel
+        private double _thumbShare;
+        private bool _running;
+        private TimeSpan _last;
+
+        public Move(ScrollViewer viewer) => _viewer = viewer;
+
+        public void Turn(int delta)
         {
-            state = new State();
-            States[viewer] = state;
-            viewer.Unloaded += (_, _) => Stop(viewer);
-        }
-        if (!state.Running) state.Target = viewer.VerticalOffset;   // the thumb may have been dragged
-        state.Target = Math.Clamp(state.Target - e.Delta / 120.0 * PixelsPerNotch, 0, viewer.ScrollableHeight);
-        if (state.Running) return;
-
-        state.Running = true;
-        state.Last = TimeSpan.Zero;
-        state.Tick = (_, args) =>
-        {
-            TimeSpan now = ((RenderingEventArgs)args).RenderingTime;
-            double dt = state.Last == TimeSpan.Zero ? 1 / 60.0 : Math.Min((now - state.Last).TotalSeconds, 0.05);
-            if (dt <= 0) return;   // Rendering can fire twice for one frame
-            state.Last = now;
-
-            double current = viewer.VerticalOffset;
-            double next = current + (state.Target - current) * Math.Min(1, dt * Speed);
-            if (Math.Abs(state.Target - next) < 0.5)
+            if (_viewer.Content is not UIElement list || _viewer.ScrollableHeight <= 0) return;       // everything fits: nothing moves
+            if (list.RenderTransform != _list) list.RenderTransform = _list;
+            double place = _viewer.VerticalOffset, wanted = place - delta / 120.0 * PixelsPerNotch;
+            double target = Math.Clamp(wanted, 0, _viewer.ScrollableHeight), beyond = wanted - target;
+            // The turn that brings you to the end only brings you there: one movement. It stretches when you were at the
+            // end already and still pull, a little more with every turn.
+            bool atEnd = target == place && (_pull != 0 || Math.Abs(_at) < Arrived);
+            if (beyond == 0 || _pull * beyond < 0) _pull = 0;
+            if (atEnd) _pull += beyond;
+            _at += target - place;                                  // so nothing jumps
+            if (target != place)
             {
-                next = state.Target;
-                Stop(viewer);
+                _viewer.ScrollToVerticalOffset(target);
+                _viewer.UpdateLayout();                             // the jump and the shift in the same picture
             }
-            viewer.ScrollToVerticalOffset(next);
-        };
-        CompositionTarget.Rendering += state.Tick;
-    }
+            _thumbShare = 0;
+            if (_viewer.ScrollableHeight > 0 && _viewer.Template?.FindName("PART_VerticalScrollBar", _viewer) is ScrollBar { Track: { Thumb: { } thumb } track })
+            {
+                if (thumb.RenderTransform != _thumb) thumb.RenderTransform = _thumb;
+                _thumbShare = -(track.ActualHeight - thumb.ActualHeight) / _viewer.ScrollableHeight;
+            }
+            Show();
+            if (_running) return;
+            _running = true;
+            _last = TimeSpan.Zero;
+            CompositionTarget.Rendering += Frame;
+        }
 
-    private static void Stop(ScrollViewer viewer)
-    {
-        if (!States.TryGetValue(viewer, out State? state) || !state.Running) return;
-        CompositionTarget.Rendering -= state.Tick;
-        state.Running = false;
+        /// <summary>Once per picture on the screen.</summary>
+        private void Frame(object? sender, EventArgs e)
+        {
+            TimeSpan now = ((RenderingEventArgs)e).RenderingTime;
+            if (now == _last) return;                               // called twice for one picture
+            // After a hiccup it goes on softly instead of jumping ahead.
+            double time = _last == TimeSpan.Zero ? 1 / 120.0 : Math.Clamp((now - _last).TotalSeconds, 0, 1 / 25.0);
+            _last = now;
+            const int Steps = 8;
+            for (int i = 0; i < Steps; i++)
+            {
+                double step = time / Steps, goal = -Math.Sign(_pull) * MostStretch * (1 - Math.Exp(-Math.Abs(_pull) / 260));
+                _pull = Math.Sign(_pull) * Math.Max(0, Math.Abs(_pull) * (1 - step / Tired) - 250 * step);                          // it gives way at once, softly: no standing still
+                _speed += (-Strength * Strength * (_at - goal) - 2 * Strength * _speed) * step;
+                _at += _speed * step;
+            }
+            if (Math.Abs(_pull) < 2 && Math.Abs(_at) < 0.2 && Math.Abs(_speed) < 4) Stop();
+            else Show();
+        }
+
+        private void Show()
+        {
+            _list.Y = _at;
+            _thumb.Y = _at * _thumbShare;
+        }
+
+        public void Stop()
+        {
+            _at = _speed = _pull = 0;
+            Show();
+            if (!_running) return;
+            _running = false;
+            CompositionTarget.Rendering -= Frame;
+        }
+
+        /// <summary>The list as one picture. Drawn before you scroll, so the first turn of the wheel is as light as the rest.</summary>
+        public void KeepPicture()
+        {
+            if (_viewer.Content is not FrameworkElement list || !_viewer.IsLoaded) return;
+            double scale = VisualTreeHelper.GetDpi(_viewer).DpiScaleX;
+            bool fits = _viewer.ScrollableHeight > 0 && list.ActualHeight * scale < BiggestPicture;
+            if (!fits) { if (list.CacheMode is not null) list.CacheMode = null; }
+            else if (list.CacheMode is not BitmapCache old || old.RenderAtScale != scale) list.CacheMode = new BitmapCache(scale) { SnapsToDevicePixels = true };
+        }
     }
 }

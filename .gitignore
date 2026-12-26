@@ -7,3 +7,5 @@ TestResults/
 publish/
 __pycache__/
 *.pyc
+codes/
+speed-test.txt

@@ -225,6 +225,8 @@ public sealed class RoomLight : Canvas
 {
     private readonly List<System.Windows.Shapes.Rectangle> _off = new(), _on = new();
     private readonly Image _moon, _glow;
+    private readonly Canvas[] _layers;
+    private bool _isDark;
 
     /// <summary>How dark the night is without a lamp. Outside, under the moon, less than in a room.</summary>
     public double NightDarkness { get; init; } = 0.72;
@@ -237,21 +239,34 @@ public sealed class RoomLight : Canvas
     {
         IsHitTestVisible = false;
         double w = width * Pixels.U, h = height * Pixels.U;
-        Children.Add(Dark(Mask(name + "_open")));
-        Canvas inFront = Dark(new VisualBrush(things) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, w, h), Stretch = Stretch.Fill });
-        var onlyGlass = new Canvas { Width = w, Height = h, OpacityMask = Mask(name + "_glass"), Children = { inFront } };
-        RenderOptions.SetBitmapScalingMode(onlyGlass, BitmapScalingMode.NearestNeighbor);
+        Canvas walls = Dark(new Rect(0, 0, w, h), Mask(name + "_open"));
+        walls.CacheMode = new BitmapCache();             // it only changes with the light
+        Children.Add(walls);
+        // In front of the glass things move, so this part is drawn again and again: only as big as the glass itself.
+        var (glass, even) = Glass(name);
+        Canvas inFront = Dark(glass, new VisualBrush(things) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = glass, Stretch = Stretch.Fill });
+        Canvas onlyGlass = inFront;
+        if (even is { } strength) inFront.Opacity = strength;       // the same everywhere: no mask needed
+        else
+        {
+            onlyGlass = new Canvas { Width = glass.Width, Height = glass.Height, OpacityMask = Mask(name + "_glass", glass, w, h), Children = { inFront } };
+            RenderOptions.SetBitmapScalingMode(onlyGlass, BitmapScalingMode.NearestNeighbor);
+        }
+        SetLeft(onlyGlass, glass.X);
+        SetTop(onlyGlass, glass.Y);
         Children.Add(onlyGlass);
+        _layers = new[] { walls, onlyGlass };
+        walls.Visibility = onlyGlass.Visibility = Visibility.Collapsed;
         _moon = Pixels.Put(this, name + "_moon", 0, 0);
         _glow = Pixels.Put(this, glow, glowX, glowY);
         _moon.Opacity = _glow.Opacity = 0;
 
-        Canvas Dark(Brush where)
+        Canvas Dark(Rect place, Brush where)
         {
-            var layer = new Canvas { Width = w, Height = h, OpacityMask = where };
+            var layer = new Canvas { Width = place.Width, Height = place.Height, OpacityMask = where };
             RenderOptions.SetBitmapScalingMode(layer, BitmapScalingMode.NearestNeighbor);
-            var off = new System.Windows.Shapes.Rectangle { Width = w, Height = h, Opacity = 0 };
-            var on = new System.Windows.Shapes.Rectangle { Width = w, Height = h, Opacity = 0, OpacityMask = Mask(name + "_lit") };
+            var off = new System.Windows.Shapes.Rectangle { Width = place.Width, Height = place.Height, Opacity = 0 };
+            var on = new System.Windows.Shapes.Rectangle { Width = place.Width, Height = place.Height, Opacity = 0, OpacityMask = Mask(name + "_lit", place, w, h) };
             RenderOptions.SetBitmapScalingMode(on, BitmapScalingMode.NearestNeighbor);
             _off.Add(off);
             _on.Add(on);
@@ -263,6 +278,35 @@ public sealed class RoomLight : Canvas
 
     private static ImageBrush Mask(string picture) => new(SpriteAssets.Picture(picture + ".png")) { Stretch = Stretch.Fill };
 
+    /// <summary>Only a part of the mask, for a layer that covers only that part.</summary>
+    private static ImageBrush Mask(string picture, Rect part, double w, double h)
+    {
+        ImageBrush mask = Mask(picture);
+        mask.Viewbox = new Rect(part.X / w, part.Y / h, part.Width / w, part.Height / h);
+        return mask;
+    }
+
+    /// <summary>Where the glass is, on screen units, and how clear, if that is the same everywhere.</summary>
+    private static (Rect Place, double? Even) Glass(string name)
+    {
+        var picture = new FormatConvertedBitmap(SpriteAssets.Picture(name + "_glass.png"), PixelFormats.Bgra32, null, 0);
+        int w = picture.PixelWidth, h = picture.PixelHeight, left = w, top = h, right = -1, bottom = -1, filled = 0, low = 255, high = 0;
+        var pixels = new byte[w * h * 4];
+        picture.CopyPixels(pixels, w * 4, 0);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                byte alpha = pixels[(y * w + x) * 4 + 3];
+                if (alpha == 0) continue;
+                filled++;
+                (low, high) = (Math.Min(low, alpha), Math.Max(high, alpha));
+                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            }
+        if (right < 0) return (new Rect(0, 0, w * Pixels.U, h * Pixels.U), null);
+        int wide = right - left + 1, tall = bottom - top + 1;
+        return (new Rect(left * Pixels.U, top * Pixels.U, wide * Pixels.U, tall * Pixels.U), filled == wide * tall && low == high ? low / 255.0 : null);
+    }
+
     public void Set(OutsideView outside, bool lampOn)
     {
         bool night = outside.Time == SkyTime.Night, low = outside.Time is SkyTime.Dawn or SkyTime.Sunset;
@@ -271,6 +315,7 @@ public sealed class RoomLight : Canvas
         var color = new SolidColorBrush(night ? Theme.IsDark ? Color.FromRgb(0x17, 0x12, 0x18) : Color.FromRgb(0x14, 0x12, 0x2A)
             : Theme.IsDark ? Color.FromRgb(0x20, 0x16, 0x14) : low ? Color.FromRgb(0x4A, 0x26, 0x38) : Color.FromRgb(0x16, 0x13, 0x2C));
         color.Freeze();
+        Rest(_isDark = dark > 0);
         bool helps = lampOn && (night || low);           // by day there is enough light anyway
         foreach (var part in _off) { part.Fill = color; Fade(part, helps ? 0 : lampOn ? dark * 0.85 : dark); }
         foreach (var part in _on) { part.Fill = color; Fade(part, helps ? dark : 0); }
@@ -281,6 +326,22 @@ public sealed class RoomLight : Canvas
     private static void Fade(UIElement part, double to)
     {
         if (Math.Abs(part.Opacity - to) > 0.001) part.BeginAnimation(OpacityProperty, Motion.To(to, 0.25));
+    }
+
+    /// <summary>
+    /// Masks cost a lot, also when the dark behind them is invisible. By day they are taken out completely.
+    /// </summary>
+    private void Rest(bool dark)
+    {
+        Visibility wanted = dark ? Visibility.Visible : Visibility.Collapsed;
+        if (_layers[0].Visibility == wanted) return;
+        if (dark)
+        {
+            ((BitmapCache)_layers[0].CacheMode).RenderAtScale = VisualTreeHelper.GetDpi(this).DpiScaleX;       // as sharp as the screen
+            foreach (Canvas layer in _layers) layer.Visibility = wanted;
+            return;
+        }
+        Pixels.After(0.3, () => { if (!_isDark) foreach (Canvas layer in _layers) layer.Visibility = Visibility.Collapsed; });       // once it has faded
     }
 }
 

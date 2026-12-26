@@ -1,7 +1,7 @@
 @echo off
 rem Builds the release:
 rem   publish\Riko.exe                 one file with everything inside (send it, or run it directly)
-rem   publish\RikoSetup-1.4.0.exe      the installer (Start menu, optional desktop shortcut, uninstall)
+rem   publish\RikoSetup-1.5.0.exe      the installer (Start menu, optional desktop shortcut, uninstall)
 rem The installer needs Inno Setup 6 or 7 (free): https://jrsoftware.org/isdl.php
 cd /d "%~dp0"
 echo Building Riko.exe (the first time takes a minute)...
@@ -9,6 +9,7 @@ dotnet publish src\Riko.App -c Release -r win-x64 --self-contained true ^
   -p:PublishSingleFile=true ^
   -p:IncludeNativeLibrariesForSelfExtract=true ^
   -p:EnableCompressionInSingleFile=true ^
+  -p:PublishReadyToRun=true ^
   -p:DebugType=none ^
   -o publish
 if errorlevel 1 (
@@ -47,6 +48,6 @@ if errorlevel 1 (
 echo.
 echo Done! In the publish folder:
 echo   Riko.exe                 - the app itself
-echo   RikoSetup-1.4.0.exe      - the installer to share
+echo   RikoSetup-1.5.0.exe      - the installer to share
 explorer "%~dp0publish"
 pause

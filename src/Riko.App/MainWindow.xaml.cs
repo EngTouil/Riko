@@ -1,16 +1,21 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Riko.Core;
 using Riko.Platform;
 
 namespace Riko.App;
+
+/// <summary>How the window gets its round corners. Copied: WPF's own way, slow. Glass: only in the speed test.</summary>
+public enum WindowKind { Smooth, Copied, Glass }
 
 public enum MainPage { Home, Focus, Todo, Flock, Games, Settings }
 
@@ -23,9 +28,12 @@ public partial class MainWindow : Window
     private readonly FocusSession _focus;
     private readonly Func<BirdWindow?> _bird;
     private readonly RikoMood _mood;
+    private readonly WalletData _wallet;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private MainPage _page = MainPage.Home;
     private bool _hiding;
+
+    public static WindowKind Kind { get; set; } = WindowKind.Smooth;
 
     public event Action<FocusPreset, TodoItem?>? StartFocusRequested;
     public event Action? PauseFocusRequested;
@@ -47,13 +55,25 @@ public partial class MainWindow : Window
     public event Action? FriendToBranchRequested;
 
     public MainWindow(FocusSession focus, TodoList todo, Action saveTodo, RikoMood mood, HomeData home, Action saveHome, GardenData garden, Action saveGarden, Func<BirdWindow?> bird,
-                      FlockFriend friend, Action<FlockMoment> together, GamesData games, Action saveGames)
+                      FlockFriend friend, Action<FlockMoment> together, GamesData games, Action saveGames, WalletData wallet, Action saveWallet)
     {
         InitializeComponent();
+        AllowsTransparency = Kind == WindowKind.Copied;       // must be decided before the window exists
         _focus = focus;
         _bird = bird;
 
         _mood = mood;
+        _wallet = wallet;
+        SeedCard.Attach(wallet);
+        Purse.Show(wallet.Seeds);
+        Purse.MouseLeftButtonUp += (_, _) => SeedCard.Toggle();
+        SeedCard.Redeemed += () =>
+        {
+            saveWallet();
+            Purse.Show(wallet.Seeds);
+            RikoSounds.Play(RikoSound.HappyTrill);
+            Confetti.Throw(Party);
+        };
         Logo.Source = SpriteAssets.Portrait();
         PlantLeft.Source = SpriteAssets.Picture("plant_fern.png");
         PlantRight.Source = SpriteAssets.Picture("plant_flowers.png");
@@ -69,6 +89,7 @@ public partial class MainWindow : Window
         SettingsPage.FirstMet = mood.FirstMet;
         void SoftPlants() => PlantLeft.Opacity = PlantRight.Opacity = Theme.IsDark ? 0.8 : 1;
         SoftPlants();
+        Theme.Changing += FadeColors;
         Theme.Changed += () =>
         {
             SoftPlants();
@@ -110,7 +131,7 @@ public partial class MainWindow : Window
         Tour.SettingsChanged += s => SettingsChanged?.Invoke(s);
         Tour.Finished += toTheEnd =>
         {
-            TabBar.Visibility = LogoArea.Visibility = Visibility.Visible;
+            TabBar.Visibility = LogoArea.Visibility = Purse.Visibility = Visibility.Visible;
             Tour.Visibility = Visibility.Collapsed;
             TourDone?.Invoke(toTheEnd);
         };
@@ -125,18 +146,24 @@ public partial class MainWindow : Window
 
         MinimizeButton.Click += (_, _) => WindowState = WindowState.Minimized;
         CloseButton.Click += (_, _) => HideSmooth();
-        Header.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed && !LogoArea.IsMouseOver) DragMove();
-        };
+        PreviewMouseLeftButtonDown += OnTopPressed;
+        PreviewMouseMove += OnTopDragged;
+        PreviewMouseLeftButtonUp += (_, _) => _grabbed = null;
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) HideSmooth();
+            if (e.Key != Key.Escape) return;
+            if (SeedCard.Visibility == Visibility.Visible) SeedCard.Close();
+            else HideSmooth();
         };
 
         _refresh.Tick += (_, _) => RefreshNow();
         SourceInitialized += (_, _) =>
         {
+            if (Kind != WindowKind.Copied && HwndSource.FromHwnd(Handle) is { CompositionTarget: { } target })
+            {
+                target.BackgroundColor = Colors.Transparent;
+                _ = Kind == WindowKind.Smooth ? SmoothWindow.LetThrough(Handle) : SmoothWindow.Glass(Handle);
+            }
             Thickness edge = Root.Margin;
             DesktopSensors.SetAppWindow(Handle, new PixelRect((int)edge.Left, (int)edge.Top, (int)edge.Right, (int)edge.Bottom));
         };
@@ -185,13 +212,35 @@ public partial class MainWindow : Window
     /// <summary>"Show the tour again" in Settings.</summary>
     public event Action? TourRequested;
 
+    /// <summary>The new colors come slowly, so they never flash in your eyes. To light takes longer than to dark.</summary>
+    private void FadeColors(bool toDark)
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized || Body.ActualWidth < 1) return;
+        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+        var picture = new RenderTargetBitmap((int)Math.Ceiling(Body.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(Body.ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        picture.Render(Body);                  // a fade that still runs is in the picture too, so nothing jumps
+        picture.Freeze();
+        OldColors.Source = picture;
+        OldColors.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(toDark ? 0.9 : 1.3)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
+        fade.Completed += (_, _) =>
+        {
+            if (OldColors.Source != picture) return;
+            OldColors.Visibility = Visibility.Collapsed;
+            OldColors.Source = null;
+        };
+        OldColors.BeginAnimation(OpacityProperty, fade);
+    }
+
     private bool IsTouring => Tour.Visibility == Visibility.Visible;
 
     /// <summary>The 3 steps. Until they are done (or skipped) there are no pages.</summary>
     public void StartTour(RikoSettings settings)
     {
         TabBar.Visibility = Visibility.Hidden;
-        LogoArea.Visibility = Visibility.Hidden;
+        LogoArea.Visibility = Purse.Visibility = Visibility.Hidden;
+        SeedCard.Close();
         ShowPage(MainPage.Home);
         HomePage.Visibility = PlantLeft.Visibility = PlantRight.Visibility = Visibility.Collapsed;
         Tour.Visibility = Visibility.Visible;
@@ -246,6 +295,9 @@ public partial class MainWindow : Window
         if (!wasHidden) return;
         PopIn();
         if (!IsTouring) Greet();
+        var ready = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.6) };        // after it has opened
+        ready.Tick += (_, _) => { ready.Stop(); GetReady(); };
+        ready.Start();
     }
 
     /// <summary>The window fades in and grows a little, with a soft bounce.</summary>
@@ -289,35 +341,109 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    // ------------------------------------------------------------------ moving the window
+
+    private const double TopHeight = 32;       // from the edge to the middle of the tabs
+    private Point? _grabbed;
+
+    /// <summary>Hold the top strip, also right at the edge, and the window comes along. Below it nothing moves.</summary>
+    private void OnTopPressed(object sender, MouseButtonEventArgs e)
+    {
+        _grabbed = null;
+        Point at = e.GetPosition(Root);
+        if (at.Y < 0 || at.Y > TopHeight || Hit(MinimizeButton) || Hit(CloseButton)) return;
+        if (Hit(TabBar) || Hit(LogoArea) || Hit(Purse)) _grabbed = at;       // a click still opens the tab; a pull moves the window
+        else MoveWindow();
+
+        // Asks the click itself: right after opening, IsMouseOver can still be a moment behind.
+        bool Hit(Visual part) => e.OriginalSource is Visual clicked && (clicked == part || clicked.IsDescendantOf(part));
+    }
+
+    private void OnTopDragged(object sender, MouseEventArgs e)
+    {
+        if (_grabbed is not { } from) return;
+        if (e.LeftButton != MouseButtonState.Pressed) { _grabbed = null; return; }
+        if ((e.GetPosition(Root) - from).Length < 5) return;
+        _grabbed = null;
+        Mouse.Capture(null);                   // the tab lets go, so it isn't clicked
+        MoveWindow();
+        e.Handled = true;
+    }
+
+    private void MoveWindow()
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed) DragMove();
+    }
+
+    private int _switches;
+
     private void ShowPage(MainPage page)
     {
         bool changed = page != _page;
         _page = page;
-        HomePage.Visibility = page == MainPage.Home ? Visibility.Visible : Visibility.Collapsed;
-        FocusPage.Visibility = page == MainPage.Focus ? Visibility.Visible : Visibility.Collapsed;
-        TodoPage.Visibility = page == MainPage.Todo ? Visibility.Visible : Visibility.Collapsed;
-        FlockPage.Visibility = page == MainPage.Flock ? Visibility.Visible : Visibility.Collapsed;
-        GamesPage.Visibility = page == MainPage.Games ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPage.Visibility = page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+        int mine = ++_switches;
+        if (!changed || !IsVisible)
+        {
+            Shape.Visibility = Visibility.Collapsed;
+            Reveal(page);
+            return;
+        }
+        RikoSounds.Play(RikoSound.Tab);
+        bool ready = Pages.First(p => p.Page == page).View.Visibility == Visibility.Hidden;
+        foreach (var (_, view) in Pages) view.Visibility = Away;
+        Shape.Show(page);
+        if (ready)
+        {
+            Motion.FadeInPage(Reveal(page), fromY: 4, seconds: 0.2);       // no waiting: it fades in over its shape right now
+            Shape.Leave();
+            return;
+        }
+        // Not built yet (you were very fast): first its shape, and the page a moment later. Building it at the same
+        // time would make the tab stutter on its way.
+        var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.1) };
+        soon.Tick += (_, _) =>
+        {
+            soon.Stop();
+            if (mine != _switches) return;     // you already went on to another tab
+            Motion.FadeInPage(Reveal(page), fromY: 4, seconds: 0.22);
+            Shape.Leave();
+        };
+        soon.Start();
+    }
+
+    private (MainPage Page, FrameworkElement View)[]? _pages;
+    private (MainPage Page, FrameworkElement View)[] Pages => _pages ??= [(MainPage.Home, HomePage), (MainPage.Focus, FocusPage), (MainPage.Todo, TodoPage), (MainPage.Flock, FlockPage), (MainPage.Games, GamesPage), (MainPage.Settings, SettingsPage)];
+
+    /// <summary>
+    /// Pages you don't see. Collapsed: not built yet, so the window opens fast. Hidden: built and ready, so opening
+    /// one costs nothing.
+    /// </summary>
+    private Visibility Away { get; set; } = Visibility.Collapsed;
+
+    /// <summary>Builds the other pages one by one, in the moments when nothing else happens.</summary>
+    private void GetReady()
+    {
+        if (Away == Visibility.Hidden) return;
+        Away = Visibility.Hidden;
+        foreach (var (page, view) in Pages)
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                if (page == _page || view.Visibility != Visibility.Collapsed || IsTouring) return;
+                if (page == MainPage.Todo) TodoPage.Render();
+                view.Visibility = Visibility.Hidden;
+            });
+    }
+
+    private UIElement Reveal(MainPage page)
+    {
+        foreach (var (which, view) in Pages) view.Visibility = which == page ? Visibility.Visible : Away;
         PlantRight.Visibility = page is not MainPage.Todo ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
         PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock or MainPage.Games ? Visibility.Collapsed : Visibility.Visible;
         if (page == MainPage.Focus) FocusPage.Opened();
-        if (page == MainPage.Todo) { TodoPage.Render(); TodoPage.FocusInput(); }
+        if (page == MainPage.Todo) { TodoPage.Refresh(); TodoPage.FocusInput(); }
         UpdateRunning();
 
-        // The new page slides up softly.
-        UIElement shown = page switch
-        {
-            MainPage.Focus => FocusPage,
-            MainPage.Todo => TodoPage,
-            MainPage.Flock => FlockPage,
-            MainPage.Games => GamesPage,
-            MainPage.Settings => SettingsPage,
-            _ => HomePage,
-        };
-        if (!changed || !IsVisible) return;
-        Motion.FadeIn(shown, fromY: 14, seconds: 0.32);
-        RikoSounds.Play(RikoSound.Tab);
+        return Pages.First(p => p.Page == page).View;
     }
 
     /// <summary>Click the logo: it wiggles and giggles.</summary>
@@ -365,6 +491,8 @@ public partial class MainWindow : Window
         DateTime now = DateTime.Now;
         BirdWindow? bird = _bird();
         ShowMoodDot();
+        Purse.Show(_wallet.Seeds);
+        if (SeedCard.Visibility == Visibility.Visible) SeedCard.Refresh();
         var riko = new RoomMood(bird?.IsAsleep == true, bird?.IsFocusing == true, bird?.IsDancing == true, bird?.IsNight == true);
         if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko, now);   // only the page you see is refreshed

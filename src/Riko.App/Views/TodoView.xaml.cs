@@ -60,8 +60,8 @@ public partial class TodoView : UserControl
         ProgressTrack.SizeChanged += (_, _) => DrawProgress(animate: false);
         MoreButton.Click += (_, _) => SoftMenu.Show(MoreButton, atMouse: false, new[]
         {
-            new MenuChoice("Clear finished", () => TakeOut(i => i.Done), On: _list?.Items.Any(i => i.Done) == true),
-            new MenuChoice("Clear everything", () => TakeOut(_ => true), Danger: true, On: _list?.Items.Count > 0),
+            new MenuChoice("Hold to clear finished", () => TakeOut(i => i.Done), Hold: true, On: _list?.Items.Any(i => i.Done) == true),
+            new MenuChoice("Hold to clear everything", () => TakeOut(_ => true), Danger: true, Hold: true, On: _list?.Items.Count > 0),
         });
         FinishedHeader.MouseLeftButtonUp += (_, _) => FoldFinished(!_showFinished);
         // The scroll bar sits next to the cards and doesn't make them narrower.
@@ -95,6 +95,7 @@ public partial class TodoView : UserControl
         Input.Clear();
         _fadeIn.Add(item.Id);
         AfterChange();
+        SmoothScroll.Stop(Scroller);
         Scroller.ScrollToTop();
     }
 
@@ -105,6 +106,7 @@ public partial class TodoView : UserControl
         e.CancelCommand();
         foreach (TodoItem item in _list.AddLines(text)) _fadeIn.Add(item.Id);
         AfterChange();
+        SmoothScroll.Stop(Scroller);
         Scroller.ScrollToTop();
     }
 
@@ -117,10 +119,23 @@ public partial class TodoView : UserControl
 
     // ------------------------------------------------------------------ drawing
 
+    /// <summary>When you come back to the page: builds the cards again only if something on them is different.</summary>
+    public void Refresh()
+    {
+        if (_editing is not null || _shown != Looks()) Render();
+    }
+
+    private string _shown = "";
+
+    /// <summary>Everything the cards show, in one line.</summary>
+    private string Looks() => _list is null ? "" :
+        $"{Theme.IsDark} {DateTime.Today:d} {_showFinished}|" + string.Join('|', _list.Items.Select(i => $"{i.Id} {i.Done} {i.Starred} {i.FocusMinutes} {i.DoneAt:d} {i.Text}"));
+
     public void Render()
     {
         if (_list is null) return;
         if (_list.TidyUp(DateTime.Now)) _save?.Invoke();
+        _shown = Looks();
         _editing = null;
         ListPanel.Children.Clear();
         FinishedPanel.Children.Clear();
@@ -464,6 +479,7 @@ public partial class TodoView : UserControl
             .Select(i => (i, _rows[i.Id], _rows[i.Id].TranslatePoint(new Point(), ListPanel).Y, _rows[i.Id].ActualHeight)).ToList();
         int from = group.FindIndex(g => g.i == item);
         if (from < 0) return;
+        SmoothScroll.Stop(Scroller);
         _drag = new Drag { Item = item, Card = card, Group = group, From = from, To = from, GrabbedAt = _dragStart.Y - ListPanel.TranslatePoint(new Point(), this).Y };
         _busy = true;
 
