@@ -16,8 +16,12 @@ def art(rows,pal):
     return im
 GX,GY,GW,GH=26,10,40,27        # the glass of the window
 
-def room():
-    im,d=new(W,H)
+def hole(im):                  # the glass of the window
+    px=im.load()
+    for y in range(GY,GY+GH):
+        for x in range(GX,GX+GW): px[x,y]=(0,0,0,0)
+def wall():
+    im,d=new(W,FLOOR)
     d.rectangle((0,0,W,FLOOR),fill=h('F7E9D2'))
     for x in range(0,W,12): d.rectangle((x,0,x+5,FLOOR),fill=h('F4E2C6'))
     for y in range(6,46,13):
@@ -25,34 +29,49 @@ def room():
             yy=y+(6 if i%2 else 0); im.putpixel((x,yy),h('EBCFAE')); im.putpixel((x+1,yy+1),h('EBCFAE')); im.putpixel((x+2,yy),h('EBCFAE'))
     d.rectangle((0,47,W,FLOOR-1),fill=h('E9CFA8')); d.line((0,46,W,46),fill=h('D3AE7F')); d.line((0,47,W,47),fill=h('F5E1C2'))
     for x in range(8,W,16): d.rectangle((x,50,x+10,55),outline=h('DBBB8E'))
-    d.line((0,FLOOR-1,W,FLOOR-1),fill=h('B98A5B'))
+    d.line((0,FLOOR-1,W,FLOOR-1),fill=h('B98A5B')); hole(im); save(im,'room_wall')
+def planks(name,shades,seam):
+    im,d=new(W,H)
     for y in range(FLOOR,H):
-        r=(y-FLOOR)//4; d.line((0,y,W,y),fill=h(('CF9A66','C9925D','D3A06C','C58D59')[r%4]))
+        r=(y-FLOOR)//4; d.line((0,y,W,y),fill=h(shades[r%4]))
     for r,y in enumerate(range(FLOOR,H,4)):
-        d.line((0,y,W,y),fill=h('B67F4E'))
-        for x in range((r*17)%30,W,30): d.line((x,y,x,min(H-1,y+3)),fill=h('B67F4E'))
-    # rug
-    d.ellipse((74,62,136,72),fill=h('D98C86')); d.ellipse((77,63,133,71),fill=h('EBA9A0')); d.ellipse((82,64,128,70),outline=h('F7D9CF'))
-    # window: frame, cross bars, sill; the glass is a hole
+        d.line((0,y,W,y),fill=h(seam))
+        for x in range((r*17)%30,W,30): d.line((x,y,x,min(H-1,y+3)),fill=h(seam))
+    save(im.crop((0,FLOOR,W,H)),name)
+def rug():
+    im,d=new(W,H); d.ellipse((74,62,136,72),fill=h('D98C86')); d.ellipse((77,63,133,71),fill=h('EBA9A0')); d.ellipse((82,64,128,70),outline=h('F7D9CF'))
+    save(im.crop((74,62,137,73)),'room_rug')
+def window():
+    # frame, cross bars, sill; the glass is a hole
+    im,d=new(W,FLOOR)
     d.rectangle((GX-4,GY-4,GX+GW+3,GY+GH+3),fill=h('A8734A')); d.rectangle((GX-3,GY-3,GX+GW+2,GY+GH+2),fill=h('C98F60'))
     d.rectangle((GX-7,GY+GH+3,GX+GW+6,GY+GH+5),fill=h('DDAA7A')); d.line((GX-7,GY+GH+6,GX+GW+6,GY+GH+6),fill=h('A8734A'))
-    px=im.load()
-    for y in range(GY,GY+GH):
-        for x in range(GX,GX+GW): px[x,y]=(0,0,0,0)
+    hole(im); px=im.load()
     d.line((GX+GW//2,GY,GX+GW//2,GY+GH-1),fill=h('C98F60')); d.line((GX,GY+12,GX+GW-1,GY+12),fill=h('C98F60'))
+    save(im.crop((0,0,88,FLOOR)),'room_window')
+def curtains(name,cols,edge=None):
+    """Always the same shape, so the light in the room fits all of them. cols: three stripes."""
+    im,d=new(W,FLOOR); px=im.load()
     # curtains
     for s in (0,1):
         for y in range(GY-6,GY+GH+2):
             w=11-(y-GY)//5 if y<GY+14 else 6+(y-GY-14)//6
             for i in range(w):
-                x=GX-6+i if s==0 else GX+GW+5-i; px[x,y]=h(('9CC08B','AFD09D','8FB57E')[(i+y//30)%3])
+                x=GX-6+i if s==0 else GX+GW+5-i; px[x,y]=h(edge if edge and i==w-1 else cols[(i+y//30)%3])
     d.rectangle((GX-9,GY-8,GX+GW+8,GY-7),fill=h('8A5C3A'))
-    # shelf with books
+    if name=='room_curtains': save(im.crop((0,0,88,FLOOR)),name)
+    return im.crop((0,0,88,FLOOR))
+def shelf():
+    im,d=new(W,H)
     d.rectangle((158,31,190,32),fill=h('C08552')); d.line((158,33,190,33),fill=h('98643A')); d.line((162,34,162,36),fill=h('98643A')); d.line((186,34,186,36),fill=h('98643A'))
     for x,w,hh,c in ((160,2,8,'C96F66'),(162,3,9,'7FA7C9'),(165,2,7,'E5B95C'),(167,2,8,'86AE74')): d.rectangle((x,31-hh,x+w-1,30),fill=h(c)); d.line((x,31-hh+2,x+w-1,31-hh+2),fill=(255,255,255,90))
-    # picture on the wall
-    PX=-42; d.rectangle((116+PX,12,130+PX,23),fill=h('A8734A')); d.rectangle((117+PX,13,129+PX,22),fill=h('DCEBF3')); d.ellipse((120+PX,15,125+PX,21),fill=h('B9B9C4')); im.putpixel((120+PX,17),h('E88B3C')); im.putpixel((122+PX,16),h('2F2D38')); d.line((123+PX,14,124+PX,13),fill=h('F2D24E'))
-    save(im,'room')
+    save(im.crop((158,22,191,37)),'room_shelf')
+def picture():
+    im,d=new(W,H); PX=-42; d.rectangle((116+PX,12,130+PX,23),fill=h('A8734A')); d.rectangle((117+PX,13,129+PX,22),fill=h('DCEBF3')); d.ellipse((120+PX,15,125+PX,21),fill=h('B9B9C4')); im.putpixel((120+PX,17),h('E88B3C')); im.putpixel((122+PX,16),h('2F2D38')); d.line((123+PX,14,124+PX,13),fill=h('F2D24E'))
+    save(im.crop((74,12,89,24)),'room_picture')
+def scene():                  # the empty room: only what the light needs to know
+    im=Image.new('RGBA',(W,H)); L=lambda n:Image.open(OUT/(n+'.png'))
+    im.alpha_composite(L('room_wall')); im.alpha_composite(L('room_floor'),(0,FLOOR)); im.alpha_composite(L('room_window')); im.alpha_composite(L('room_curtains')); return im
 
 def perch():
     im,d=new(28,32); d.rectangle((13,3,14,29),fill=h('A8734A')); d.line((14,3,14,29),fill=h('8A5C3A'))
@@ -161,7 +180,7 @@ def shade(name,scene,glass,lamp,reach,floor):
     save(op,name+'_open'); save(glass_,name+'_glass'); save(lit,name+'_lit'); save(moon,name+'_moon')
 
 def shades():
-    shade('room',Image.open(OUT/'room.png'),(GX,GY,GW,GH),(148,24),105,FLOOR+1)
+    shade('room',scene(),(GX,GY,GW,GH),(148,24),105,FLOOR+1)
     shade('desk',Image.open(OUT.parent/'garden'/'desk.png'),(92,9,40,27),(29,49),165,0)
 
 def glow():
@@ -239,18 +258,14 @@ oogpp........
 ..ggwwwggGG..
 ...gggggGGGG.
 ....rr.......''',P),'pigeon_sit')
-for f in (room,perch,plant,lamp,bowl,cushion,swing,mirror,glow,shades,sky): f()
+GREEN=('9CC08B','AFD09D','8FB57E')
+curtains('room_curtains',GREEN)
+planks('room_floor',('CF9A66','C9925D','D3A06C','C58D59'),'B67F4E')
+for f in (wall,rug,window,shelf,picture,perch,plant,lamp,bowl,cushion,swing,mirror,glow,shades,sky): f()
 if __name__=='__main__':
-    # a look at the whole thing
+    # a look at the whole room as it is on the first day
     import sys
     if len(sys.argv)>1:
-        L=lambda n:Image.open(OUT/(n+'.png'))
-        def comp(sky,hills,extra,unlocked,lampn):
-            c=Image.new('RGBA',(W,H)); c.paste(L(sky),(GX,GY)); 
-            for e,x,y in extra: i=L(e); c.alpha_composite(i,(GX+x,GY+y))
-            i=L(hills); c.alpha_composite(i,(GX,GY)); c.alpha_composite(L('room'))
-            for n,x,y in [('plant',3,46),(lampn,138,13),('perch',86,36),('bowl',120,62)]+([('cushion',170,62),('swing',116,0),('mirror',68,41)] if unlocked else []): c.alpha_composite(L(n),(x,y))
-            return c
-        a=comp('sky_day','hills_spring',[('sun',28,2),('cloud',4,4)],0,'lamp_off'); b=comp('sky_night','hills_winter',[('moon',27,3),('snow3',0,0)],1,'lamp_on')
-        dk=Image.new('RGBA',(W,H),(20,22,56,90)); b=Image.alpha_composite(b,dk); b.alpha_composite(L('glow'),(106,0)) if True else 0
-        s=Image.new('RGBA',(W*4,H*8+8)); s.paste(a.resize((W*4,H*4),0),(0,0)); s.paste(b.resize((W*4,H*4),0),(0,H*4+8)); s.save(sys.argv[1])
+        L=lambda n:Image.open(OUT/(n+'.png')); c=scene()
+        for n,x,y in (('room_rug',74,62),('room_shelf',158,22),('room_picture',74,12)): c.alpha_composite(L(n),(x,y))
+        c.save(sys.argv[1])

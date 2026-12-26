@@ -51,5 +51,5 @@ public class WalletTests
         PromoCodes.Fingerprint("RIKO-TEST-TEST-TEST-TEST"));
 
     [Fact]
-    public void There_are_a_hundred_codes() => Assert.Equal((100, 70 * 250 + 25 * 1000 + 5 * 5000), PromoCodes.All);
+    public void There_are_a_hundred_codes_and_a_treasure() => Assert.Equal((101, 70 * 250 + 25 * 1000 + 5 * 5000 + 100_000), PromoCodes.All);
 }

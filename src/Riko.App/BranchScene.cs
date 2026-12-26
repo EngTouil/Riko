@@ -134,8 +134,8 @@ public sealed class BranchScene : Canvas
             _stop = new CancellationTokenSource();
             _tick.Start();
             _slow.Start();
-            _riko.Body.Player.Resume();
-            _friend.Body.Player.Resume();
+            _riko.Body.Resume();
+            _friend.Body.Resume();
             _snap = true;                            // no story about how he left: it already happened
             Schedule();
             return;

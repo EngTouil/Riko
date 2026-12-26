@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -77,6 +78,8 @@ public partial class App : Application
         friend.Mood.CatchUp(DateTime.Now);
         _focusTimer.Tick += (_, _) => OnFocusTick();
         SpecialDay.Apply(_settings, _mood.FirstMet);
+        TakePresents();
+        Wardrobe.Apply(_wallet);
         RikoSounds.Apply(_settings.Effective());
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) =>
@@ -91,6 +94,7 @@ public partial class App : Application
             friend.OpenUp(DateTime.Now, _rng);
             SpecialDay.Look();
             if (_wallet.Minute(Clock.Now)) SaveWallet();
+            TakePresents();
             SaveMood();
             SaveFlock();
         };
@@ -100,6 +104,7 @@ public partial class App : Application
         var bird = new BirdWindow(_settings.Effective()) { Mood = _mood };
         bird.News = () =>
         {
+            if (_present is { } present) { _present = null; return present; }
             if (!_settings.FirstRunDone || SpecialDay.Greeting(_home, inRoom: false) is not { } words) return null;
             SaveHome();
             return words;
@@ -120,7 +125,9 @@ public partial class App : Application
         }
         bird.Landed += FirstLanding;
         bird.Show();
-        SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && !name.EndsWith("_party") && name.EndsWith("_night") == bird.IsNight);
+        var (look, feathers) = SpriteAssets.Split(Wardrobe.Of(friend: false));
+        if (bird.IsNight) look = "";
+        SpriteAssets.WarmUpWhenIdle(name => !name.StartsWith("friend_") && !name.EndsWith("_party") && name.EndsWith("_night") == bird.IsNight && (look.Length == 0 || name.EndsWith("_" + look)), feathers);
 
         global::Riko.App.MainWindow.Kind = _settings.OldWindow ? WindowKind.Copied : WindowKind.Smooth;
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together, _games, SaveGames, _wallet, SaveWallet);
@@ -500,6 +507,17 @@ public partial class App : Application
         {
             // Not worth a popup: the next move saves it again.
         }
+    }
+
+    private string? _present;
+
+    /// <summary>Enough days together: there is something new in the wardrobe, and Riko tells you when it's quiet.</summary>
+    private void TakePresents()
+    {
+        var presents = Shop.TakePresents(_wallet, Shop.DaysTogether(_mood.FirstMet, Clock.Now));
+        if (presents.Count == 0) return;
+        SaveWallet();
+        _present = $"{presents.Max(p => p.Days)} days together! I got {string.Join(" and ", presents.Select(p => "a " + p.Name.ToLowerInvariant()))}. Look in my things!";
     }
 
     private void SaveWallet()

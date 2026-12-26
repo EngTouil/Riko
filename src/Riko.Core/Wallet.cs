@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Riko.Core;
 
-/// <summary>Your seeds: Riko's play money. Saved as seeds.json.</summary>
+/// <summary>Your seeds: Riko's play money, and what you bought with them. Saved as seeds.json.</summary>
 public sealed class WalletData
 {
     public const int PerDay = 200;
@@ -13,6 +13,14 @@ public sealed class WalletData
     public int EarnedToday { get; set; }
     /// <summary>Fingerprints of the promo codes used on this PC.</summary>
     public List<string> UsedCodes { get; set; } = new();
+    /// <summary>What you bought or got as a present (<see cref="ShopItem.Id"/>).</summary>
+    public List<string> Owned { get; set; } = new();
+    /// <summary>What they wear now. Empty: nothing.</summary>
+    public string RikoWears { get; set; } = "";
+    public string FriendWears { get; set; } = "";
+    /// <summary>The color of their feathers (<see cref="Shop.Colors"/>). Empty: their own.</summary>
+    public string RikoFeathers { get; set; } = "";
+    public string FriendFeathers { get; set; } = "";
 
     /// <summary>Riko was here for one more minute: one seed, up to 200 a day.</summary>
     public bool Minute(DateTime now)
@@ -36,6 +44,7 @@ public sealed class WalletData
         EarnedToday = Math.Clamp(EarnedToday, 0, PerDay);
         UsedCodes ??= new();
         UsedCodes.RemoveAll(code => code is null);
+        Shop.Repair(this);
     }
 }
 

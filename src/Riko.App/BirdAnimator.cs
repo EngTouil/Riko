@@ -46,10 +46,20 @@ public sealed class BirdAnimator
         _headTimer.Tick += (_, _) => StepHead();
     }
 
+    private int _clothes = Wardrobe.Changes;
+
     public void Stop()
     {
         _headTimer.Stop();
         _player.Pause();
+        _clothes = Wardrobe.Changes;
+    }
+
+    /// <summary>You see the bird again. In other clothes? Then it doesn't finish what it did in the old ones.</summary>
+    public void Resume()
+    {
+        if (_clothes != Wardrobe.Changes) _player.Finish();
+        _player.Resume();
     }
 
     // ------------------------------------------------------------------ playing

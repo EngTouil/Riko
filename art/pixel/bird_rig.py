@@ -2,6 +2,7 @@
 import math
 from functools import lru_cache
 from PIL import Image
+import bird_looks as looks
 C={'A':(255,214,40),'B':(246,232,168),'C':(222,222,228),'D':(126,176,234),'E':(228,228,234),'F':(146,146,156),
    'G':(184,184,192),'H':(244,156,74),'I':(36,36,44),'J':(204,112,52),'K':(200,200,208),'L':(238,104,56),
    'M':(108,108,118),'N':(156,156,166),'O':(150,150,160),'P':(232,140,64),'Q':(112,112,122),'R':(196,112,48),'S':(255,214,41),
@@ -37,10 +38,12 @@ CAPS={'stand':["...nn...","..nnnW..",".nnnnnWw","wwwwww.w"],'up':["...nw...","..
       'flop':["..nnnW..",".nnnnnWW","wwwwww.w",".......w"],'wind':["..nnnnW..","wwwwwnnWw"]}
 CAP_FOR={'up':'up','rest':'stand','dip':'flop','low':'flop','flat':'flop','wind':'wind','wind2':'wind'}
 PARTY=False         # True: a party hat
+LOOK=None           # a hat or glasses from bird_looks.py
 HATS={'stand':["...pp..","...pp..","...rr..","..yyy..","..rrrr.",".bbbbb.",".rrrrrr"],'back':["....pp.","....pp.","...rr..","..yyyy.",".bbbbb.",".rrrrrr"],'wind':[".....pp",".....pp","..ryyrr",".bbyrr.",".rrrrr."]}
 HAT_FOR={'up':'stand','rest':'stand','dip':'back','low':'back','flat':'back','wind':'wind','wind2':'wind'}
 HATC={'p':(255,244,214),'r':(238,104,122),'y':(255,210,92),'b':(104,170,226)}
-def headwear(im,x0,y0,crest,front,flip,hw):
+def headwear(im,x0,y0,crest,front,flip,hw,head='L',eye=1,reading=0):
+    hat=LOOK in looks.HATS
     if PARTY:
         rows=HATS[HAT_FOR[crest]]; ox=0 if front else 1
         for dy,r in enumerate(rows):
@@ -55,9 +58,11 @@ def headwear(im,x0,y0,crest,front,flip,hw):
                 cx=ox+dx; xx=x0+(hw-1-cx if flip else cx); yy=y0+dy-band
                 if ch!='.' and 0<=xx<W and 0<=yy<H: im.putpixel((xx,yy),C[ch]+(255,))
         return
-    for cx,up in (CREST_F.get(crest) or CREST_F['rest']) if front else CREST[crest]:
+    for cx,up in () if hat and not looks.HATS[LOOK]['crest'] else (CREST_F.get(crest) or CREST_F['rest']) if front else CREST[crest]:
         xx=x0+(hw-1-cx if flip else cx); yy=y0-up
         if 0<=xx<W and 0<=yy<H: im.putpixel((xx,yy),C['A']+(255,))
+    if hat: looks.hat(im,LOOK,x0,y0,head,crest,flip,hw)
+    elif LOOK and EYES[head] and not reading: looks.glasses(im,LOOK,x0,y0,head,EYES[head],eye,flip,hw)      # he reads with his own glasses
 # body without head, wing, tail, feet (top-left = old column 6, row 11)
 BODY=grid(""".KEEGFFF...
 KEGGGGGFF..
@@ -140,7 +145,7 @@ def flyer(y=0,pitch=0,wing='open',wa=0,far=None,head='L',hx=0,hy=0,crest='wind',
     n=J((2,2)); x0,y0=int(round(n[0]-4+hx)),int(round(n[1]-6+hy)); hd=HEAD[head].copy()
     if eye==0: hd.putpixel(EYES[head][0],C['K']+(255,))
     _safe(im,hd,x0,y0)
-    headwear(im,x0,y0,crest,False,False,hd.width)
+    headwear(im,x0,y0,crest,False,False,hd.width,head,eye)
     if wing=='open': place(im,FLYW,(1,2),J((6,1)),wa+pitch)
     elif wing=='mid': place(im,FLYW_M,(1,1),J((6,1)),wa+pitch)
     return im
@@ -271,7 +276,7 @@ def riko(x=0,y=0,tilt=0,head='L',hx=0,hy=0,eye=1,crest='rest',wing='fold',wa=0,f
         exx=hw-1-ex if flip_head else ex
         if eye==0: hd.putpixel((exx,ey),C['K']+(255,))
         elif eye==.5: hd.putpixel((exx,ey),(120,118,126,255))
-    def draw_crest(): headwear(im,hxx,hyy,crest,head in ('front','back'),flip_head,hw)
+    def draw_crest(): headwear(im,hxx,hyy,crest,head in ('front','back'),flip_head,hw,head,eye,glasses)
     if glasses:
         for ex,ey in ((1,2),(2,2),(3,2),(4,2),(1,3),(1,4)): hd.putpixel((ex,ey),(150,96,62,255))
         hd.putpixel((3,3),(215,235,250,255))

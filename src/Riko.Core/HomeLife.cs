@@ -101,6 +101,10 @@ public sealed class HomeData
     /// <summary>Special days already greeted ("birthday-2027"), and the last candle blown out.</summary>
     public List<string> Greeted { get; set; } = new();
     public DateTime CandleOut { get; set; }
+    /// <summary>How you arranged his room.</summary>
+    public RoomLayout Room { get; set; } = new();
+    /// <summary>The record player: how loud, 0 to 100. Quiet at first, so nobody jumps.</summary>
+    public int RecordVolume { get; set; } = 13;
 
     /// <summary>True only the first time for this day.</summary>
     public bool Greet(string day)
@@ -195,5 +199,7 @@ public sealed class HomeStore : JsonStore<HomeData>
         data.Thanked ??= new();
         data.Greeted ??= new();
         data.LastTreat ??= "";
+        data.RecordVolume = Math.Clamp(data.RecordVolume, 0, 100);
+        data.Room ??= new();           // RoomPlan looks after the rest
     }
 }

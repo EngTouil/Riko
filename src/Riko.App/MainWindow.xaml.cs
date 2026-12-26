@@ -17,7 +17,7 @@ namespace Riko.App;
 /// <summary>How the window gets its round corners. Copied: WPF's own way, slow. Glass: only in the speed test.</summary>
 public enum WindowKind { Smooth, Copied, Glass }
 
-public enum MainPage { Home, Focus, Todo, Flock, Games, Settings }
+public enum MainPage { Home, Focus, Todo, Flock, Games, Settings, Shop }
 
 /// <summary>
 /// Riko's main window: Home · Focus · To-do · Flock · Games · Settings. Closing it only hides it;
@@ -64,21 +64,25 @@ public partial class MainWindow : Window
 
         _mood = mood;
         _wallet = wallet;
-        SeedCard.Attach(wallet);
         Purse.Show(wallet.Seeds);
-        Purse.MouseLeftButtonUp += (_, _) => SeedCard.Toggle();
-        SeedCard.Redeemed += () =>
+        Purse.MouseLeftButtonUp += (_, _) => { if (_page == MainPage.Shop) LeaveShop(); else OpenShop(mine: false); };
+        ShopPage.Attach(wallet, friend, () => Shop.DaysTogether(mood.FirstMet, Clock.Now));
+        ShopPage.Changed += () =>
         {
             saveWallet();
             Purse.Show(wallet.Seeds);
-            RikoSounds.Play(RikoSound.HappyTrill);
-            Confetti.Throw(Party);
+            Wardrobe.Apply(wallet);
+            Logo.Source = SpriteAssets.Portrait();
         };
+        ShopPage.IsInRoom = HomePage.IsInRoom;
+        ShopPage.Placed += thing => { HomeTab.IsChecked = true; HomePage.Decorate(thing); };
+        ShopPage.Party += () => Confetti.Throw(Party);
+        HomePage.WardrobeOpened += () => OpenShop(mine: true);
         Logo.Source = SpriteAssets.Portrait();
         PlantLeft.Source = SpriteAssets.Picture("plant_fern.png");
         PlantRight.Source = SpriteAssets.Picture("plant_flowers.png");
         LogoArea.MouseLeftButtonUp += (_, _) => LogoGiggle();
-        HomePage.Attach(mood, home, garden, saveHome);
+        HomePage.Attach(mood, home, garden, wallet, saveHome);
         FocusPage.Attach(todo, garden, saveGarden);
         FocusPage.TaskFinished += item =>
         {
@@ -152,7 +156,7 @@ public partial class MainWindow : Window
         KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
-            if (SeedCard.Visibility == Visibility.Visible) SeedCard.Close();
+            if (_page == MainPage.Shop) LeaveShop();
             else HideSmooth();
         };
 
@@ -180,6 +184,7 @@ public partial class MainWindow : Window
         FocusPage.SetRunning(seen && _page == MainPage.Focus);
         FlockPage.SetRunning(seen && _page == MainPage.Flock);
         GamesPage.SetRunning(seen && _page == MainPage.Games);
+        ShopPage.SetRunning(seen && _page == MainPage.Shop && !IsTouring);
         if (seen) { RefreshNow(); _refresh.Start(); }
         else _refresh.Stop();
         if (seen && !_seen) Appeared?.Invoke(Handle);
@@ -240,7 +245,6 @@ public partial class MainWindow : Window
     {
         TabBar.Visibility = Visibility.Hidden;
         LogoArea.Visibility = Purse.Visibility = Visibility.Hidden;
-        SeedCard.Close();
         ShowPage(MainPage.Home);
         HomePage.Visibility = PlantLeft.Visibility = PlantRight.Visibility = Visibility.Collapsed;
         Tour.Visibility = Visibility.Visible;
@@ -375,6 +379,22 @@ public partial class MainWindow : Window
         if (Mouse.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
+    // ------------------------------------------------------------------ the shop: a page without a tab
+
+    private RadioButton? _cameFrom;
+
+    /// <param name="mine">Riko's wardrobe: "My things" instead of the shelves.</param>
+    private void OpenShop(bool mine)
+    {
+        if (IsTouring) return;
+        _cameFrom = TabPanel.Children.OfType<RadioButton>().FirstOrDefault(t => t.IsChecked == true) ?? _cameFrom;
+        if (_cameFrom is not null) _cameFrom.IsChecked = false;
+        ShopPage.Open(mine);
+        ShowPage(MainPage.Shop);
+    }
+
+    private void LeaveShop() => (_cameFrom ?? HomeTab).IsChecked = true;
+
     private int _switches;
 
     private void ShowPage(MainPage page)
@@ -412,7 +432,7 @@ public partial class MainWindow : Window
     }
 
     private (MainPage Page, FrameworkElement View)[]? _pages;
-    private (MainPage Page, FrameworkElement View)[] Pages => _pages ??= [(MainPage.Home, HomePage), (MainPage.Focus, FocusPage), (MainPage.Todo, TodoPage), (MainPage.Flock, FlockPage), (MainPage.Games, GamesPage), (MainPage.Settings, SettingsPage)];
+    private (MainPage Page, FrameworkElement View)[] Pages => _pages ??= [(MainPage.Home, HomePage), (MainPage.Focus, FocusPage), (MainPage.Todo, TodoPage), (MainPage.Flock, FlockPage), (MainPage.Games, GamesPage), (MainPage.Settings, SettingsPage), (MainPage.Shop, ShopPage)];
 
     /// <summary>
     /// Pages you don't see. Collapsed: not built yet, so the window opens fast. Hidden: built and ready, so opening
@@ -438,7 +458,7 @@ public partial class MainWindow : Window
     {
         foreach (var (which, view) in Pages) view.Visibility = which == page ? Visibility.Visible : Away;
         PlantRight.Visibility = page is not MainPage.Todo ? Visibility.Collapsed : Visibility.Visible;   // no empty corner there
-        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock or MainPage.Games ? Visibility.Collapsed : Visibility.Visible;
+        PlantLeft.Visibility = page is MainPage.Home or MainPage.Focus or MainPage.Flock or MainPage.Games or MainPage.Shop ? Visibility.Collapsed : Visibility.Visible;
         if (page == MainPage.Focus) FocusPage.Opened();
         if (page == MainPage.Todo) { TodoPage.Refresh(); TodoPage.FocusInput(); }
         UpdateRunning();
@@ -492,11 +512,11 @@ public partial class MainWindow : Window
         BirdWindow? bird = _bird();
         ShowMoodDot();
         Purse.Show(_wallet.Seeds);
-        if (SeedCard.Visibility == Visibility.Visible) SeedCard.Refresh();
         var riko = new RoomMood(bird?.IsAsleep == true, bird?.IsFocusing == true, bird?.IsDancing == true, bird?.IsNight == true);
         if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(now));
         else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko, now);   // only the page you see is refreshed
         else if (_page == MainPage.Flock) FlockPage.Refresh(riko);
         else if (_page == MainPage.Games) GamesPage.Refresh(riko);
+        else if (_page == MainPage.Shop) ShopPage.Refresh(riko);
     }
 }

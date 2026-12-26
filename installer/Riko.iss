@@ -2,7 +2,7 @@
 ; Built by publish.bat. Installs just for the current user: no admin rights needed.
 
 #define AppName "Riko"
-#define AppVersion "1.5.0"
+#define AppVersion "1.6.0"
 #define AppPublisher "Mohammed Touil"
 #define AppUrl "https://github.com/EngTouil/Riko"
 
@@ -38,6 +38,7 @@ Name: "desktopicon"; Description: "Put a Riko shortcut on my desktop"; GroupDesc
 
 [Files]
 Source: "..\publish\Riko.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\music\*.mp3"; DestDir: "{app}\music"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Riko.exe"

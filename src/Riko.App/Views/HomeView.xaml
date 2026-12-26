@@ -6,10 +6,23 @@
         <!-- Riko's room -->
         <local:RikoRoom x:Name="Room" />
 
-        <!-- How close you two are -->
-        <local:HeartsBar x:Name="Bond" Margin="0,12,0,0" />
+        <Grid Margin="0,8,0,0">
+            <StackPanel x:Name="Life">
+                <!-- How close you two are, and the button to move his furniture -->
+                <DockPanel Height="28" Width="784">
+                    <Border x:Name="DecorateButton" DockPanel.Dock="Right" CornerRadius="14" Padding="13,0" Margin="8,0,0,0" Cursor="Hand"
+                            Background="{DynamicResource Soft}" ToolTip="Move his furniture, or put up what you bought">
+                        <Grid>
+                            <TextBlock Text="Decorate" FontSize="13" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <local:HeartsBar x:Name="Bond" Width="NaN" />
+                </DockPanel>
 
-        <!-- How Riko feels -->
-        <local:MoodCards x:Name="Feelings" Margin="0,12,0,0" />
+                <!-- How Riko feels -->
+                <local:MoodCards x:Name="Feelings" Margin="0,8,0,0" />
+            </StackPanel>
+            <local:DecorBar x:Name="Decor" Visibility="Collapsed" />
+        </Grid>
     </StackPanel>
 </UserControl>

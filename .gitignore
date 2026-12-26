@@ -8,4 +8,5 @@ publish/
 __pycache__/
 *.pyc
 codes/
+assets/music/
 speed-test.txt

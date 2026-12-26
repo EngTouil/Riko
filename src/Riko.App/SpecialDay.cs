@@ -36,12 +36,17 @@ public static class SpecialDay
         Changed?.Invoke();
     }
 
-    /// <summary>The animation in today's clothes: a party hat on a birthday, the nightcap at night.</summary>
+    /// <summary>The animation in today's clothes: a party hat on a birthday, the nightcap at night, otherwise what you chose.</summary>
     public static string Dress(string animation, bool night)
     {
-        string dressed = animation + (Birthday != Birthday.None ? "_party" : night ? "_night" : "");
-        return SpriteAssets.Manifest.Animations.ContainsKey(dressed) ? dressed : animation;
+        string outfit = Wardrobe.Of(animation.StartsWith("friend_"));
+        if (Birthday == Birthday.None && !night) return SpriteAssets.Wear(animation, outfit);
+        string dressed = animation + (Birthday != Birthday.None ? "_party" : "_night");
+        return SpriteAssets.Dye(SpriteAssets.Manifest.Animations.ContainsKey(dressed) ? dressed : animation, SpriteAssets.Split(outfit).Feathers);
     }
+
+    /// <summary>You chose something else for a bird: everybody looks again.</summary>
+    public static void ClothesChanged() => Changed?.Invoke();
 
     /// <summary>One name per special day, so each is greeted once. New Year's Eve and New Year's Day are the same one.</summary>
     private static string Key(string what) => $"{what}-{Clock.Now.AddDays(1).Year}";

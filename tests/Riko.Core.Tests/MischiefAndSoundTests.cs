@@ -12,6 +12,7 @@ public class ChiptuneTests
     [InlineData(RikoSound.SleepyPeep)]
     [InlineData(RikoSound.Pop)]
     [InlineData(RikoSound.Fanfare)]
+    [InlineData(RikoSound.Bell)]
     public void EverySoundIsAValidShortWav(RikoSound sound)
     {
         byte[] wav = Chiptune.Wav(sound, 50);

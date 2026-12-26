@@ -1,10 +1,13 @@
 """Writes assets/birds: one picture per bird (day, night and with a party hat) with every frame, and birds.json for the app.
-Run:  python export_birds.py      (needs Pillow)"""
-import json
+Also assets/looks: the same for every hat and pair of glasses from the shop (one picture and one .json each, so the app
+only loads what a bird wears), and busts.png, the small pictures for the shop.
+Run:  python export_birds.py      (needs Pillow; 'python export_birds.py looks' makes only the clothes)"""
+import json,sys
 from pathlib import Path
-import bird_rig as rig, bird_clips as bc
+import bird_rig as rig, bird_clips as bc, bird_looks as looks
 from bird_clips import *
 OUT=Path(__file__).resolve().parents[2]/'assets'/'birds'
+LOOKS=OUT.parent/'looks'
 
 def loop(n=30,ms=80,**o): return [P(ms,**{**rest(i),**({k:v for k,v in o.items()})}) for i in range(n)]
 def shift(clip,sh): return [(dict(k,sh=k.get('sh',0)+sh),ms,dx,dy) for k,ms,dx,dy in clip]
@@ -117,8 +120,8 @@ RIKO_ONLY={'carry','focus','read','tea','huff','sulk','stare','tap','droopy','bo
 CALM={'idle','idle_up','idle_down','idle_q','idle_qb','idle_back','sleep','walk','cruise','glide'}
 ANCHOR_X={'carry':CX+6}
 
-def render(bird,night,party=False):
-    rig.NIGHT=night; rig.PARTY=party; bc.BIRD=bird; out={}
+def render(bird,night,party=False,look=None):
+    rig.NIGHT=night; rig.PARTY=party; rig.LOOK=look; bc.BIRD=bird; out={}
     for n,clip in clips().items():
         if n in (FRIEND_ONLY if bird=='riko' else RIKO_ONLY): continue
         frames=[];x=y=0
@@ -139,33 +142,49 @@ def render(bird,night,party=False):
         out[n]=[(im,ms) for _,im,ms in frames]
     return out
 
-def main():
-    OUT.mkdir(parents=True,exist_ok=True); meta={'fps':12,'animations':{}}; ext=[0,0,0,0]; total=0; raw={}
+def pack(an,name,bird,pre,post,out,meta,ext):
+    """All frames of one bird in one look: a picture, and where everything is in it."""
+    rows=[]; yy=0; MAXW=1600; total=0
+    for n,fr in an.items():
+        uniq=[];order=[];seen={}
+        for im,ms in fr:
+            b=im.tobytes()
+            if b not in seen: seen[b]=len(uniq); uniq.append(im)
+            order.append(seen[b])
+        boxes=[u.getbbox() for u in uniq]; x0,y0,x1,y1=min(b[0] for b in boxes),min(b[1] for b in boxes),max(b[2] for b in boxes),max(b[3] for b in boxes)
+        if x0==0 or y0==0 or x1==W or y1==H: print('touches the edge:',name,n,(x0,y0,x1,y1))
+        w,h=x1-x0,y1-y0; ax,ay=ANCHOR_X.get(n,CX)-x0,GROUND+1-y0; cols=min(len(uniq),MAXW//w)
+        rows.append((uniq,(x0,y0,x1,y1),cols,w,h,yy))
+        meta['animations'][pre+n+post]=dict(sheet=name+'.png',sheet_y=yy,columns=cols,frame_width=w,frame_height=h,frames=len(uniq),order=order,ms=[ms for _,ms in fr],anchor_x=ax,anchor_y=ay)
+        yy+=h*((len(uniq)+cols-1)//cols); ext[:]=[max(ext[0],ax),max(ext[1],w-ax),max(ext[2],ay),max(ext[3],h-ay)]; total+=len(uniq)
+    for pn,k in (('portrait',{}),('portrait_focus',None)):       # still pictures for the app's pages, 20 x 25 like the old ones
+        if k is None and bird=='friend': continue
+        im=draw(k) if k is not None else an['focus'][1][0]
+        box=(OX,OY,OX+20,OY+25); rows.append(([im],box,1,20,25,yy)); meta['animations'][pre+pn+post]=dict(sheet=name+'.png',sheet_y=yy,columns=1,frame_width=20,frame_height=25,frames=1,order=[0],ms=[1000],anchor_x=10,anchor_y=22); yy+=25
+    S=Image.new('RGBA',(max(c*w for _,_,c,w,_,_ in rows),yy))
+    for uniq,box,cols,w,h,y in rows:
+        for i,u in enumerate(uniq): S.paste(u.crop(box),(i%cols*w,y+i//cols*h))
+    S.save(out/(name+'.png'),optimize=True); return total
+
+def save(meta,path): path.write_text(json.dumps(meta,separators=(',',':')).replace('},"','},\n"'))
+
+def birds():
+    OUT.mkdir(parents=True,exist_ok=True); meta={'fps':12,'animations':{}}; ext=[0,0,0,0]; total=0
     for bird in ('riko','friend'):
         for look in ('','_night','_party'):
-            an=render(bird,look=='_night',look=='_party'); name=bird+look; rows=[]; yy=0; MAXW=1600
-            pre='' if bird=='riko' else 'friend_'; post=look
-            for n,fr in an.items():
-                uniq=[];order=[];seen={}
-                for im,ms in fr:
-                    b=im.tobytes()
-                    if b not in seen: seen[b]=len(uniq); uniq.append(im)
-                    order.append(seen[b])
-                boxes=[u.getbbox() for u in uniq]; x0,y0,x1,y1=min(b[0] for b in boxes),min(b[1] for b in boxes),max(b[2] for b in boxes),max(b[3] for b in boxes)
-                if x0==0 or y0==0 or x1==W or y1==H: print('touches the edge:',name,n,(x0,y0,x1,y1))
-                w,h=x1-x0,y1-y0; ax,ay=ANCHOR_X.get(n,CX)-x0,GROUND+1-y0; cols=min(len(uniq),MAXW//w)
-                rows.append((uniq,(x0,y0,x1,y1),cols,w,h,yy))
-                meta['animations'][pre+n+post]=dict(sheet=name+'.png',sheet_y=yy,columns=cols,frame_width=w,frame_height=h,frames=len(uniq),order=order,ms=[ms for _,ms in fr],anchor_x=ax,anchor_y=ay)
-                yy+=h*((len(uniq)+cols-1)//cols); ext=[max(ext[0],ax),max(ext[1],w-ax),max(ext[2],ay),max(ext[3],h-ay)]; total+=len(uniq)
-            if True:       # still pictures for the app's pages, 20 x 25 like the old ones
-                for pn,k in (('portrait',{}),('portrait_focus',None)):
-                    if k is None and bird=='friend': continue
-                    im=draw(k) if k is not None else an['focus'][1][0]
-                    box=(OX,OY,OX+20,OY+25); rows.append(([im],box,1,20,25,yy)); meta['animations'][pre+pn+post]=dict(sheet=name+'.png',sheet_y=yy,columns=1,frame_width=20,frame_height=25,frames=1,order=[0],ms=[1000],anchor_x=10,anchor_y=22); yy+=25
-            S=Image.new('RGBA',(max(c*w for _,_,c,w,_,_ in rows),yy))
-            for uniq,box,cols,w,h,y in rows:
-                for i,u in enumerate(uniq): S.paste(u.crop(box),(i%cols*w,y+i//cols*h))
-            S.save(OUT/(name+'.png'),optimize=True); raw[name]=(S.size,(OUT/(name+'.png')).stat().st_size)
-    (OUT/'birds.json').write_text(json.dumps(meta,separators=(',',':')).replace('},"','},\n"'))
-    print('left,right,up,down',ext,'frames',total,'animations',len(meta['animations'])); print(raw)
-if __name__=='__main__': main()
+            total+=pack(render(bird,look=='_night',look=='_party'),bird+look,bird,'' if bird=='riko' else 'friend_',look,OUT,meta,ext)
+    save(meta,OUT/'birds.json'); print('left,right,up,down',ext,'frames',total,'animations',len(meta['animations']))
+
+BUST=(OX+1,OY,OX+15,OY+14)         # the head, with room for a tall hat
+def clothes():
+    LOOKS.mkdir(parents=True,exist_ok=True); S=Image.new('RGBA',(8*14,2*14)); ext=[0,0,0,0]
+    for row,bird in enumerate(('riko','friend')):
+        for col,look in enumerate(looks.OF[bird]):
+            meta={'fps':12,'animations':{}}; an=render(bird,False,look=look); name='look_'+look
+            pack(an,name,bird,'' if bird=='riko' else 'friend_','_'+look,LOOKS,meta,ext); save(meta,LOOKS/(name+'.json'))
+            S.paste(draw({}).crop(BUST),(col*14,row*14))
+    rig.LOOK=None; S.save(LOOKS/'busts.png',optimize=True); print('clothes: left,right,up,down',ext)
+
+if __name__=='__main__':
+    if 'looks' not in sys.argv: birds()
+    clothes()

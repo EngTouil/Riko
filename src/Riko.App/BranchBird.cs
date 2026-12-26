@@ -20,6 +20,7 @@ internal sealed class BranchBird
 
     private readonly string _prefix;
     private readonly Func<bool> _night;
+    private readonly Func<string, string>? _dress;
     private Func<double, bool>? _move;               // one frame of the current move; true when it is finished
     private Action? _arrived;
     private readonly System.Diagnostics.Stopwatch _clock = new();
@@ -34,10 +35,11 @@ internal sealed class BranchBird
     public bool IsMoving => _move is not null;
     public bool IsBusy => IsMoving || Body.Player.IsPlayingOnce;
 
-    public BranchBird(string prefix, double x, double y, Func<bool> night, Random rng)
+    public BranchBird(string prefix, double x, double y, Func<bool> night, Random rng, Func<string, string>? dress = null)
     {
         _prefix = prefix;
         _night = night;
+        _dress = dress;                   // the shop decides itself what it wears
         X = x;
         Y = y;
         RenderOptions.SetBitmapScalingMode(Picture, BitmapScalingMode.NearestNeighbor);
@@ -45,7 +47,7 @@ internal sealed class BranchBird
         Rest();
     }
 
-    private string Name(string name) => SpecialDay.Dress(_prefix + name, _night());
+    private string Name(string name) => _dress is { } dress ? dress(_prefix + name) : SpecialDay.Dress(_prefix + name, _night());
 
     private void Layout()
     {

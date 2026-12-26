@@ -317,6 +317,16 @@ public partial class BirdWindow : Window
         WindowTools.MakeQuietOverlay(_hwnd);
         DesktopSensors.OwnWindows.Add(_hwnd);
         UpdateScale(WindowTools.Dpi(_hwnd));
+        HwndSource.FromHwnd(_hwnd)?.AddHook(LetClicksThrough);
+    }
+
+    /// <summary>On his way to the top of the app window he flies over its buttons: a click is meant for them, not for him.</summary>
+    private IntPtr LetClicksThrough(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+    {
+        const int HitTest = 0x84, Transparent = -1;
+        if (message != HitTest || _appWindow == 0 || _state != State.Flying || _flight is null || Destination.Window != _appWindow) return IntPtr.Zero;
+        handled = true;
+        return Transparent;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -1071,7 +1081,7 @@ public partial class BirdWindow : Window
     /// <summary>Reads the speaker level (volume only) to know if music is playing.</summary>
     private void ListenForMusic()
     {
-        if (!_settings.MusicReaction || _quiet)
+        if (!_settings.MusicReaction || _quiet || RecordPlayer.IsHeard)           // to his own records he only listens
         {
             if (_music.IsPlaying) _music.Reset();
             return;

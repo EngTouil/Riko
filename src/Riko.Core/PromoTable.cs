@@ -14,6 +14,7 @@ public static partial class PromoCodes
         ["10279a88c7ecc003073e524623f3b56f"] = 1000,
         ["15a943b30ba13e485c24bf5605a60a49"] = 250,
         ["17ba66d3c5c8f4bcd2768485844e4214"] = 250,
+        ["19fa426de14cff8c909b5513588817a4"] = 100000,
         ["1bf89f07633eeada3d707517709488b2"] = 1000,
         ["2238f33e225071f3d9b24d26fb7112db"] = 250,
         ["2353ace4f3e015c8c9eb9579519e71cc"] = 250,

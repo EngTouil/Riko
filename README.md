@@ -6,9 +6,11 @@ A tiny pixel-art cockatiel that lives on your Windows desktop. Riko sits on your
 
 **[Download the newest version](../../releases/latest)** for Windows
 
-| Home: Riko's own room | At night, with the lamp on |
+| Home: Riko's own room | At night, by the fire |
 |:---:|:---:|
-| ![Riko on his swing in his room](docs/home.png) | ![The same room on a snowy night](docs/home-night.png) |
+| ![Riko on a ring swing in his decorated room](docs/home.png) | ![A log cabin on a snowy night, lit by a fireplace and a lantern](docs/home-night.png) |
+| **The little shop: try before you buy** | **Decorate: put everything where you like** |
+| ![Riko tries on a wizard hat in front of the mirror, Rika is behind the counter](docs/shop.png) | ![Riko's room with a box of furniture under it](docs/decorate.png) |
 | **Focus: he works next to you** | **Garden: every session grows a plant** |
 | ![Riko typing at his desk under a chalkboard with the time](docs/focus.png) | ![Shelves full of pixel-art plants](docs/garden.png) |
 | **To-do** | **Flock: Riko and his friend Rika** |
@@ -37,7 +39,7 @@ To uninstall: Windows Settings → Apps → Riko. It asks if you also want to de
 On your desktop:
 
 - Wanders between your windows, waddles along them, and follows them when you move them
-- Sings when you click it, dances to any sound playing on your PC
+- Sings when you click it, dances to the music playing on your PC
 - Naps when you're away, wears a nightcap at night, reminds you to take breaks
 - Little thoughts in a speech bubble when you go back to your desktop
 - Sits on top of its own window while you use it
@@ -45,7 +47,9 @@ On your desktop:
 
 In its window:
 
-- **Home:** a room to live in. Pet Riko, fill the bowl, switch the lamp on and off. Outside the window are the real season and time of day, with its own little weather. The closer you two are, the more Riko gets for its room
+- **Home:** a room to live in. Pet Riko, fill the bowl, switch the lamps on and off, and play soft music on his record player. Outside the window are the real season and time of day, with its own little weather. The closer you two are, the more Riko gets for its room
+- **The little shop:** one seed for every minute Riko is here, up to 200 a day. Buy hats and glasses for both birds, new feather colors, and 39 things for the room. No real money anywhere
+- **Decorate:** drag the furniture where you like. Riko sleeps in his new bed, rocks on his horse, and every lamp really lights the place where it stands
 - **Focus:** a timer of 25, 50 or 90 minutes on Riko's chalkboard. Every session grows a plant for your garden: 13 kinds, some of them rare
 - **To-do:** stars, smooth dragging, "Focus on this", undo, and a whole list pasted at once
 - **Games:** rock paper scissors, four in a row, which cup and memory, against Riko or his friend, from Easy to Extreme. He never cheats
@@ -90,6 +94,8 @@ Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows.
 - `run.bat` builds and starts Riko
 - `test.bat` runs the automatic tests
 - `publish.bat` makes `publish\Riko.exe` and, with [Inno Setup](https://jrsoftware.org/isdl.php) 6 or 7 installed, the installer
+
+The three songs of the record player come with the installer only. They were made with ElevenLabs and are not part of the source code or its license. Without them everything else works.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 

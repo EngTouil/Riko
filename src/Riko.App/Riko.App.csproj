@@ -13,7 +13,7 @@
     <AssemblyName>Riko</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <!-- WPF needs the DPI setting in app.manifest; this WinForms hint about it does not apply. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Product>Riko</Product>
@@ -30,14 +30,23 @@
     <Resource Include="..\..\assets\birds\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\birds\birds.json" Link="Assets\birds.json" />
     <Resource Include="..\..\assets\room\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\furniture\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\branch\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\party\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\games\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\garden\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\looks\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\looks\*.json" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\shop\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\ui\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\CHANGELOG.md" Link="Assets\CHANGELOG.md" />
     <Resource Include="..\..\assets\icon\riko.ico" Link="Assets\riko.ico" />
     <Resource Include="..\..\assets\sounds\riko_click.wav" Link="Assets\riko_click.wav" />
+  </ItemGroup>
+
+  <!-- The records for the record player. They are not in the source code on GitHub (see README): without them everything else works. -->
+  <ItemGroup>
+    <None Include="..\..\assets\music\evening.mp3;..\..\assets\music\sunny.mp3;..\..\assets\music\sleepy.mp3" Condition="Exists('..\..\assets\music\evening.mp3')" Link="music\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

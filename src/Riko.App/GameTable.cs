@@ -86,8 +86,8 @@ internal sealed class GameTable : Canvas
         {
             DrawLight();
             _tick.Start();
-            _riko.Body.Player.Resume();
-            _friend.Body.Player.Resume();
+            _riko.Body.Resume();
+            _friend.Body.Resume();
             return;
         }
         _tick.Stop();

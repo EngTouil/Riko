@@ -2,6 +2,23 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.6.0: Make it yours
+- The little shop: click your seeds at the top. Riko or his friend tries things on in front of the mirror, and the other one stands behind the counter
+- 16 hats and glasses, 8 for each bird, drawn for everything they do: flying, sleeping, dancing, hanging in your hand
+- They wear them everywhere: on your desktop, in the room, on the branch, at the desk and at the games. At night the nightcap still goes first
+- Hold the button to buy, so nothing happens by accident. What you bought is yours for good
+- One thing isn't for sale: a crown, for 30 days together
+- Riko has a wardrobe in his room. It opens your own things
+- Furniture for his room, in the shop under Room: 39 things, from wallpapers, floors and curtains to a nest, a rocking horse, a bird bath, a fish tank, a tiny TV, a cuckoo clock with the real time and a fireplace
+- Decorate: a button on Home. Drag everything where you like, also what was always there. Small things fall until a shelf or the floor holds them, and you choose what stands in front
+- Real light: every lamp has its own switch and lights the place where it stands. Carry one around and its light comes along
+- Riko uses it all: he sleeps in the new beds, rocks on the horse, rings the bell and warms up at the fire
+- New feather colors for both birds, everywhere: white, yellow, cinnamon, pink, mint and sky blue, and gray for his friend. The crest and the cheeks stay the same
+- Three new bowls: wooden, with flowers, and a golden one
+- A record player in every room, for free, with three soft lofi records. It fades in softly, repeats while you work, also with the window closed, and stops when you say so or when a game starts. Riko listens, he doesn't dance to it
+- One more thing that isn't for sale: a golden perch, for 60 days together
+- Fixed: a click on a button could hit Riko while he was flying to the top of the window
+
 ## 1.5.0: Smooth and seeds
 - Move the window by holding its top edge, down to the middle of the tabs
 - Switching pages is instant: the shape of the page is there at once, then the page fades in

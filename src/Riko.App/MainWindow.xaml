@@ -96,13 +96,11 @@
                 <local:FlockView x:Name="FlockPage" Visibility="Collapsed" />
                 <local:GamesView x:Name="GamesPage" Visibility="Collapsed" />
                 <local:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
+                <local:ShopView x:Name="ShopPage" Visibility="Collapsed" />
             </Grid>
 
             <!-- The first time: 3 steps instead of the pages -->
             <local:TourView x:Name="Tour" Grid.Row="1" Margin="24,18,24,24" Visibility="Collapsed" />
-
-            <!-- Your seeds and the promo codes: opens under the purse -->
-            <local:SeedCard x:Name="SeedCard" Grid.RowSpan="2" />
 
             <!-- Confetti falls over everything -->
             <Canvas x:Name="Party" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" />

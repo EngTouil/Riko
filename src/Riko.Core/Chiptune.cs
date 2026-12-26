@@ -1,7 +1,7 @@
 namespace Riko.Core;
 
 /// <summary>Riko's little sounds. All of them are made in code; there are no sound files.</summary>
-public enum RikoSound { LandingChirp, WingFlaps, Giggle, HappyTrill, SleepyPeep, Pop, Fanfare, Tick, Tab }
+public enum RikoSound { LandingChirp, WingFlaps, Giggle, HappyTrill, SleepyPeep, Pop, Fanfare, Tick, Tab, Bell }
 
 /// <summary>
 /// An 8-bit style synthesizer: square waves and noise, like an old game console.
@@ -66,6 +66,14 @@ public static class Chiptune
                 break;
             case RikoSound.Pop:                     // a bubbly pop
                 Sweep(s, 650 * p, 160 * p, 0.05, 0.5);
+                break;
+            case RikoSound.Bell:                    // ding, ding... each one fades away
+                foreach (double loud in new[] { 1.0, 0.6 })
+                {
+                    int start = s.Count;
+                    Sweep(s, 2350 * p, 2340 * p, 0.22, 0.5, softness: 0.85);
+                    for (int i = start; i < s.Count; i++) s[i] *= (float)(loud * Math.Exp(-(i - start) / (SampleRate * 0.07)));
+                }
                 break;
             case RikoSound.Fanfare:                 // ta-da: C E G C
                 Tone(s, 1047 * p, 0.09, 0.5);

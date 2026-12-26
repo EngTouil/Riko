@@ -21,6 +21,7 @@ public sealed class SpritePlayer
     private readonly Func<string, BitmapSource[]> _frames;
     private readonly Dictionary<string, Clip> _clips = new();   // built the first time each animation plays
     private readonly DispatcherTimer _timer;
+    private int _version;
     private Clip? _current;
     private int _run;
     private readonly System.Diagnostics.Stopwatch _shown = new();   // how long the current picture has been up
@@ -79,6 +80,11 @@ public sealed class SpritePlayer
 
     private Clip GetClip(string name)
     {
+        if (_version != SpriteAssets.Version)      // some clothes were put away: don't keep their pictures alive
+        {
+            _version = SpriteAssets.Version;
+            _clips.Clear();
+        }
         if (_clips.TryGetValue(name, out var clip)) return clip;
         if (!_manifest.Animations.TryGetValue(name, out var info))
             throw new ArgumentException($"No animation named '{name}' in birds.json.", nameof(name));
@@ -88,6 +94,15 @@ public sealed class SpritePlayer
     }
 
     public void Pause() => _timer.Stop();
+
+    /// <summary>A play-once animation ends right now, as if it had played to its last picture.</summary>
+    public void Finish()
+    {
+        if (_onFinished is not { } done) return;
+        _onFinished = null;
+        _timer.Stop();
+        done();
+    }
 
     public void Resume()
     {

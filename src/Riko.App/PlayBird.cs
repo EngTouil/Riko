@@ -51,7 +51,7 @@ public sealed class PlayBird : Canvas
         _bird.MouseLeftButtonDown += (_, e) => Grab(e);
         _bird.MouseLeftButtonUp += (_, _) => _bird.ReleaseMouseCapture();
         _bird.LostMouseCapture += (_, _) => LetGo();
-        IsVisibleChanged += (_, _) => { if (IsVisible) _body.Player.Resume(); else { _bird.ReleaseMouseCapture(); _petTick.Stop(); _body.Stop(); } };
+        IsVisibleChanged += (_, _) => { if (IsVisible) _body.Resume(); else { _bird.ReleaseMouseCapture(); _petTick.Stop(); _body.Stop(); } };
     }
 
     private void Layout()

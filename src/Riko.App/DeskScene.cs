@@ -125,7 +125,7 @@ public sealed class DeskScene : Canvas
         if (running)
         {
             _tick.Start();
-            _body.Player.Resume();
+            _body.Resume();
             if (!_body.Player.IsPlayingOnce) Rest();
         }
         else

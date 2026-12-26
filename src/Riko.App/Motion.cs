@@ -116,6 +116,7 @@ public static class SlidingTabs
         foreach (RadioButton b in buttons)
         {
             b.Checked += (_, _) => Slide(animate: true);
+            b.Unchecked += (_, _) => Slide(animate: true);      // none chosen (the shop is open): the pill hides
             b.SizeChanged += (_, _) => Slide(animate: false);
         }
         tabs.Loaded += (_, _) => Slide(animate: false);
