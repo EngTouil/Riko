@@ -83,12 +83,12 @@ public class GamesTests
     [Fact]
     public void Harder_levels_play_better()
     {
-        int Points(GameLevel strong, GameLevel weak, int games = 10)
+        int Points(GameLevel strong, GameLevel weak, int thinks = 120)
         {
             int points = 0;
-            for (int game = 0; game < games; game++)
+            for (int game = 0; game < 10; game++)
             {
-                var player = new FourPlayer(new Random(game), TimeSpan.FromMilliseconds(120));
+                var player = new FourPlayer(new Random(game), TimeSpan.FromMilliseconds(thinks));
                 var board = new FourBoard();
                 bool strongsTurn = game % 2 == 0;
                 while (!board.LastMoveWon && !board.IsFull)
@@ -102,7 +102,7 @@ public class GamesTests
         }
         Assert.True(Points(GameLevel.Normal, GameLevel.Easy) >= 4);
         Assert.True(Points(GameLevel.Hard, GameLevel.Normal) >= 4);
-        Assert.True(Points(GameLevel.Extreme, GameLevel.Hard, 10) >= 1);          // 85 of 100, but a slow computer sees less
+        Assert.True(Points(GameLevel.Extreme, GameLevel.Hard, thinks: 500) >= 1);          // a slow or busy computer needs more time to see as much
     }
 
     [Fact]

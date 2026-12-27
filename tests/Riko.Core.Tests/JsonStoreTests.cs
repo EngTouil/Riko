@@ -45,8 +45,11 @@ public sealed class JsonStoreTests : IDisposable
         new TodoStore(path).Save(list);
 
         var busy = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        Task.Run(async () => { await Task.Delay(60); busy.Dispose(); });
+        // Its own thread: on a busy PC a Task can start too late, and then the test fails for no reason.
+        var other = new Thread(() => { Thread.Sleep(60); busy.Dispose(); });
+        other.Start();
         Assert.Single(new TodoStore(path).Load().Items);
+        other.Join();
     }
 
     [Fact]

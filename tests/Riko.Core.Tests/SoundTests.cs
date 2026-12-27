@@ -127,7 +127,7 @@ public class SoundTests
     }
 
     [Fact]
-    public void TwoThreads_AtTheSameTime_NoCrash()
+    public async Task TwoThreads_AtTheSameTime_NoCrash()
     {
         var mixer = new SoundMixer();
         bool stop = false;
@@ -140,7 +140,7 @@ public class SoundTests
             if (i % 70 == 0) mixer.SetVolume(SoundGroup.Small, i % 100 / 100.0);
         }
         Volatile.Write(ref stop, true);
-        player.Wait();
+        await player;
     }
 
     // ------------------------------------------------------------------ which one, and when
