@@ -8,7 +8,7 @@
             <Border x:Name="NameArea" Background="Transparent" Cursor="Hand" HorizontalAlignment="Left" Padding="4,0,8,0" ToolTip="Click to change the name">
                 <TextBlock x:Name="NameText" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
             </Border>
-            <TextBox x:Name="NameInput" Visibility="Collapsed" FontSize="19" FontWeight="SemiBold" MaxLength="16" MinWidth="170" HorizontalAlignment="Left" VerticalAlignment="Center"
+            <TextBox x:Name="NameInput" AutomationProperties.Name="The name of Riko's friend" Visibility="Collapsed" FontSize="19" FontWeight="SemiBold" MaxLength="16" MinWidth="170" HorizontalAlignment="Left" VerticalAlignment="Center"
                      Margin="2,0,0,0" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" />
             <Button x:Name="MoreButton" Style="{StaticResource Round}" ToolTip="More" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </Grid>

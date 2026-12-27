@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -52,6 +53,7 @@ internal sealed class RecordPanel : Grid
         }
 
         _slider = new Slider { Minimum = 0, Maximum = 100, Style = (Style)Application.Current.FindResource("SoftSlider"), IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_slider, "Volume");
         _slider.ValueChanged += (_, _) =>
         {
             _percent.Text = $"{Math.Round(_slider.Value)}%";

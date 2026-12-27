@@ -34,7 +34,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="Placeholder" Text="What do you want to do?" Foreground="{DynamicResource Muted}"
                            VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0" />
-                <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
+                <TextBox x:Name="Input" AutomationProperties.Name="What do you want to do?" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
                          FontSize="14" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" MaxLength="200" />
                 <Button x:Name="AddButton" Grid.Column="1" Style="{StaticResource Primary}" Content="Add"
                         MinHeight="36" Width="84" Margin="12,0,0,0" />

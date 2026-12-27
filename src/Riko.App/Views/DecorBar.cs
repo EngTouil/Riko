@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -122,6 +123,8 @@ public sealed class DecorBar : Grid
 
         _back.Tag = "M6,0 L0,6 L6,12";
         _next.Tag = "M0,0 L6,6 L0,12";
+        AutomationProperties.SetName(_back, "Back");
+        AutomationProperties.SetName(_next, "More things");
         _back.Click += (_, _) => { _page--; Draw(); };
         _next.Click += (_, _) => { _page++; Draw(); };
         _back.HorizontalAlignment = HorizontalAlignment.Left;

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -32,6 +33,7 @@ public static class Soft
         var input = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13.5, MaxLength = max };
         input.SetResourceReference(Control.ForegroundProperty, "Ink");
         input.SetResourceReference(TextBox.CaretBrushProperty, "Ink");
+        AutomationProperties.SetName(input, hint);
         TextBlock words = Text(hint, "Muted", 13.5);
         words.TextWrapping = TextWrapping.NoWrap;
         words.VerticalAlignment = VerticalAlignment.Center;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -231,6 +232,12 @@ public partial class TodoView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false,       // the whole card is the button
         };
+        AutomationProperties.SetName(check, item.Text);
+        check.Click += (_, _) =>            // only from the keyboard: Tab, then space
+        {
+            if (_busy) check.IsChecked = item.Done;
+            else OnChecked(card, item);
+        };
 
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 10, 0) };
         var text = new TextBlock { Text = item.Text, TextWrapping = TextWrapping.Wrap, FontSize = item.Done ? 13.5 : 14.5 };
@@ -263,7 +270,12 @@ public partial class TodoView : UserControl
             if (!item.Starred) tools.Add(star);
             card.MouseRightButtonUp += (_, e) => { e.Handled = true; if (_editing != item.Id) OpenMenu(card, true, item); };
         }
-        foreach (UIElement tool in tools) tool.Opacity = 0;
+        foreach (UIElement tool in tools)
+        {
+            tool.Opacity = 0;
+            tool.GotKeyboardFocus += (_, _) => tool.BeginAnimation(OpacityProperty, Motion.To(1, 0.15));
+            tool.LostKeyboardFocus += (_, _) => { if (!card.IsMouseOver) tool.BeginAnimation(OpacityProperty, Motion.To(0, 0.25)); };
+        }
 
         Grid.SetColumn(words, 1);
         Grid.SetColumn(right, 2);

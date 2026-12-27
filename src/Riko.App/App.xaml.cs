@@ -105,6 +105,7 @@ public partial class App : Application
         Wardrobe.Apply(_wallet);
         RikoSounds.Apply(_settings.Effective());
         RikoSounds.ListenToButtons();
+        KeyRing.Listen();
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) =>
         {

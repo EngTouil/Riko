@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -206,6 +207,8 @@ public partial class SettingsView : UserControl
 
         Button less = MakeButton("−", "TagButton"), more = MakeButton("+", "TagButton");
         less.Margin = more.Margin = new Thickness(0);
+        AutomationProperties.SetName(less, "One day earlier");
+        AutomationProperties.SetName(more, "One day later");
         TextBlock shift = Text("", "Ink", 13.5);
         shift.Width = 104;
         shift.TextAlignment = TextAlignment.Center;
@@ -580,6 +583,8 @@ public partial class SettingsView : UserControl
                         bool quiet = false, bool last = false)
     {
         var box = new CheckBox { Style = (Style)FindResource("Toggle"), Content = Label(title, line, help) };
+        AutomationProperties.SetName(box, title);
+        AutomationProperties.SetHelpText(box, line);
         box.Checked += (_, _) => Change(s => set(s, true));
         box.Unchecked += (_, _) => Change(s => set(s, false));
         _sync.Add(() => box.IsChecked = get(_settings));
@@ -609,6 +614,7 @@ public partial class SettingsView : UserControl
         {
             var pill = new RadioButton { Content = text, GroupName = group, Style = (Style)FindResource("Pill"), FontSize = 13, Margin = new Thickness(6, 0, 0, 0) };
             pill.Checked += (_, _) => Change(s => set(s, value));
+            AutomationProperties.SetName(pill, $"{title}: {text}");
             _sync.Add(() => pill.IsChecked = get(_settings).Equals(value));
             pills.Children.Add(pill);
         }
@@ -620,6 +626,7 @@ public partial class SettingsView : UserControl
                         Action preview, bool last = false)
     {
         var slider = new Slider { Minimum = 0, Maximum = 100, Width = 220, Style = (Style)FindResource("SoftSlider"), IsMoveToPointEnabled = true };
+        AutomationProperties.SetName(slider, title);
         TextBlock number = Text("", "Muted", 13);
         number.Width = 42;
         number.TextAlignment = TextAlignment.Right;
@@ -641,10 +648,12 @@ public partial class SettingsView : UserControl
 
     private void Hours(StackPanel card)
     {
-        FrameworkElement Stepper(Func<RikoSettings, int> get, Action<RikoSettings, int> set)
+        FrameworkElement Stepper(string what, Func<RikoSettings, int> get, Action<RikoSettings, int> set)
         {
             Button less = MakeButton("−", "TagButton"), more = MakeButton("+", "TagButton");
             less.Margin = more.Margin = new Thickness(0);
+            AutomationProperties.SetName(less, what + ", one hour earlier");
+            AutomationProperties.SetName(more, what + ", one hour later");
             TextBlock hour = Text("", "Ink", 14);
             hour.Width = 52;
             hour.TextAlignment = TextAlignment.Center;
@@ -660,7 +669,7 @@ public partial class SettingsView : UserControl
         var right = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { Stepper(s => s.NightFrom, (s, h) => s.NightFrom = h), to, Stepper(s => s.NightTo, (s, h) => s.NightTo = h) },
+            Children = { Stepper("Night starts", s => s.NightFrom, (s, h) => s.NightFrom = h), to, Stepper("Night ends", s => s.NightTo, (s, h) => s.NightTo = h) },
         };
         _sync.Add(() =>
         {
