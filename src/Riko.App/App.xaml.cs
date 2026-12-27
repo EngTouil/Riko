@@ -563,55 +563,33 @@ public partial class App : Application
         _friendWindow = null;
     }
 
-    private void SaveFlock()
+    private void SaveFlock() => Save("my friend", () => _flockStore.Save(_flock));
+
+    // ------------------------------------------------------------------ saving
+
+    private readonly SaveWatch _saves = new();
+
+    /// <summary>No window in your way when it doesn't work, only a small notification: this can happen every minute, also during a film.</summary>
+    private void Save(string what, Action save)
     {
+        bool saved = false;
         try
         {
-            _flockStore.Save(_flock);
+            save();
+            saved = true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: the friend just forgets a little.
-        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _saves.Report(what, saved);
+        if (_tray is not null && _saves.News(DateTime.Now) is { } words) _tray.Notify("Oops, I can't save", words);
     }
 
     // ------------------------------------------------------------------ mood
 
-    private void SaveMood()
-    {
-        try
-        {
-            _moodStore.Save(_mood);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: Riko just forgets a little of its mood.
-        }
-    }
+    private void SaveMood() => Save("my mood", () => _moodStore.Save(_mood));
 
-    private void SaveGarden()
-    {
-        try
-        {
-            _gardenStore.Save(_garden);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: the next session saves it again.
-        }
-    }
+    private void SaveGarden() => Save("your plants and focus minutes", () => _gardenStore.Save(_garden));
 
-    private void SaveGames()
-    {
-        try
-        {
-            _gamesStore.Save(_games);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: the next move saves it again.
-        }
-    }
+    private void SaveGames() => Save("your game scores", () => _gamesStore.Save(_games));
 
     private string? _present;
 
@@ -634,29 +612,9 @@ public partial class App : Application
         if (came || _home.Surprises.Next != before) SaveHome();
     }
 
-    private void SaveWallet()
-    {
-        try
-        {
-            _walletStore.Save(_wallet);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: the next seed saves it again.
-        }
-    }
+    private void SaveWallet() => Save("your seeds", () => _walletStore.Save(_wallet));
 
-    private void SaveHome()
-    {
-        try
-        {
-            _homeStore.Save(_home);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not worth a popup: Riko just forgets which stories he told.
-        }
-    }
+    private void SaveHome() => Save("my room", () => _homeStore.Save(_home));
 
     // ------------------------------------------------------------------ to-do
 
