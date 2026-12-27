@@ -33,6 +33,7 @@ public sealed class ShopView : UserControl
     private readonly TextBox _code;
     private readonly Button _use;
     private readonly Dictionary<ShopItem, Card> _cards = new();
+    private readonly SurprisePanel _chest = new();
     private readonly Random _rng = new();
 
     private WalletData _wallet = new();
@@ -48,6 +49,8 @@ public sealed class ShopView : UserControl
     public event Action<string>? Placed;
     /// <summary>Is it in the room now?</summary>
     public Func<string, bool> IsInRoom { get; set; } = _ => false;
+    /// <summary>What is in the little chest.</summary>
+    public Func<SurpriseData> Treasures { get; set; } = () => new();
     /// <summary>Something to celebrate.</summary>
     public event Action? Party;
 
@@ -122,7 +125,9 @@ public sealed class ShopView : UserControl
         bottom.Margin = new Thickness(0, 10, 0, 0);
 
         foreach (ShopItem item in Shop.Items.Concat(Shop.ForRoom).Concat(Shop.Colors)) _cards[item] = new Card(item, () => Pick(item));
-        Content = new StackPanel { Width = Wide, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = { top, middle, bottom } };
+        var page = new StackPanel { Width = Wide, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = { top, middle, bottom } };
+        _scene.ChestClicked += OpenChest;
+        Content = new Grid { Children = { page, _chest } };
     }
 
     private static Border Box(Thickness padding, UIElement child)
@@ -154,6 +159,18 @@ public sealed class ShopView : UserControl
         _bird = friend;
         _days = days;
         Fill();
+    }
+
+    /// <summary>The little chest on the shelf: the treasures Riko found for you.</summary>
+    private void OpenChest()
+    {
+        _scene.OpenChest(true);
+        RikoSounds.Play(RikoSound.Tab);
+        Pixels.After(0.35, () =>                                   // first you see the lid open
+        {
+            if (_running) _chest.ShowTreasures(Treasures(), () => _scene.OpenChest(false));
+            else _scene.OpenChest(false);
+        });
     }
 
     private bool ForFriend => _friendTab.IsChecked == true;
@@ -194,6 +211,7 @@ public sealed class ShopView : UserControl
             if (!Mine) Pixels.After(0.5, () => { if (_running && _picked is null) _scene.Say(ForRoom ? OneOf("Welcome! Look around.", "Something for the room?") : OneOf("Welcome! Look around.", "Hello! Try something on.", "Oh, a customer!")); });
             return;
         }
+        _chest.Close();
         _picked = null;
         _scene.ShowThing(null);
         _scene.TryOn(Wardrobe.Of(ForFriend), hop: false);        // what he only tried on stays in the shop

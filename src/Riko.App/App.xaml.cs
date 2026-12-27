@@ -69,6 +69,11 @@ public partial class App : Application
         _mood = _moodStore.Load();
         _mood.CatchUp(DateTime.Now);         // time Riko was closed counts as a nap
         _home = _homeStore.Load();
+        if (e.Args is ["--surprises"])       // try-surprises.bat: don't wait for days
+        {
+            _home.Surprises.Next = _home.Surprises.NextMoment = _home.Surprises.NextDance = Clock.Now.AddMinutes(-1);
+            _home.Surprises.Last = default;
+        }
         _garden = _gardenStore.Load();
         _games = _gamesStore.Load();
         _wallet = _walletStore.Load();
@@ -95,6 +100,7 @@ public partial class App : Application
             SpecialDay.Look();
             if (_wallet.Minute(Clock.Now)) SaveWallet();
             TakePresents();
+            LookForSurprises();
             SaveMood();
             SaveFlock();
         };
@@ -133,6 +139,8 @@ public partial class App : Application
         var main = new MainWindow(_focus, _todo, SaveTodo, _mood, _home, SaveHome, _garden, SaveGarden, () => _bird, friend, Together, _games, SaveGames, _wallet, SaveWallet);
         _main = main;
         main.LoadSettings(_settings);
+        main.UseSurprises(_settings.Surprises);
+        LookForSurprises();
         main.Appeared += window => _bird?.VisitApp(window);
         main.StartFocusRequested += StartFocus;
         main.PauseFocusRequested += PauseFocus;
@@ -230,6 +238,7 @@ public partial class App : Application
         RikoSounds.Apply(_settings.Effective());
         SpecialDay.Apply(_settings, _mood.FirstMet);
         _bird?.ApplySettings(_settings.Effective());
+        _main?.UseSurprises(_settings.Surprises);
         if (gamesChanged) GameGuard.ScanInBackground();
     }
 
@@ -518,6 +527,16 @@ public partial class App : Application
         if (presents.Count == 0) return;
         SaveWallet();
         _present = $"{presents.Max(p => p.Days)} days together! I got {string.Join(" and ", presents.Select(p => "a " + p.Name.ToLowerInvariant()))}. Look in my things!";
+    }
+
+    /// <summary>About twice a week a letter or a little gift lies in his room. He doesn't tell you on the desktop: you find it.</summary>
+    private void LookForSurprises()
+    {
+        if (!_settings.Surprises || !_settings.FirstRunDone) return;
+        DateTime now = Clock.Now, before = _home.Surprises.Next;
+        int week = _garden.Plants.Concat(_garden.Waiting).Where(p => !p.Gift && now - p.PlantedAt < TimeSpan.FromDays(7)).Sum(p => p.Minutes);
+        bool came = Surprises.Look(_home.Surprises, now, new SurpriseNews(Shop.DaysTogether(_mood.FirstMet, now), week), _rng);
+        if (came || _home.Surprises.Next != before) SaveHome();
     }
 
     private void SaveWallet()

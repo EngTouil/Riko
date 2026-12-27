@@ -310,6 +310,13 @@ public sealed class BranchScene : Canvas
         }
         if (_bubble is not null) return;
 
+        if (_late && !_lanternOff && SurprisesOn && _surprises is { } data && RareMoments.DanceIsDue(data, Clock.Now, _rng))
+        {
+            RareMoments.Danced(data, Clock.Now, _rng);
+            _saveSurprises();
+            Run(DanceUnderLantern);
+            return;
+        }
         if ((_who.Mood.IsBored || _who.Mood.Happiness < 45) && now >= _nextCheer) { _nextCheer = now.AddSeconds(90); Run(Cheer); return; }
         if (now >= _nextMoment)
         {
@@ -509,6 +516,40 @@ public sealed class BranchScene : Canvas
         Heart(_friend);
         await _friend.Do("giggle", stop);
         Did(FlockMoment.Cheer);
+    }
+
+    private SurpriseData? _surprises;
+    private Action _saveSurprises = () => { };
+    public bool SurprisesOn { get; set; } = true;
+
+    public void Dances(SurpriseData data, Action save) => (_surprises, _saveSurprises) = (data, save);
+
+    /// <summary>Rare, late at night: a slow dance in the light of the lantern, both the same steps.</summary>
+    private async Task DanceUnderLantern(CancellationToken stop)
+    {
+        const double left = LanternX - 6, right = left + Together;
+        await Go(_friend, right, stop);
+        await Go(_riko, left, stop);
+        await Task.WhenAll(_riko.TurnTo(true, stop), _friend.TurnTo(false, stop));
+        await _riko.Do("click_bow", stop);
+        await _friend.Do("click_bow", stop);
+        foreach (string step in new[] { "dance_sway", "dance_step", "dance_sway", "dance_spin", "dance_wave", "dance_sway", "dance_spin" })
+        {
+            Note(_rng.Next(2) == 0 ? _riko : _friend);
+            await Task.WhenAll(_riko.Do(step, stop), _friend.Do(step, stop));
+        }
+        Heart(_riko);
+        Heart(_friend);
+        await FaceToFace("preen", FlockMoment.Preen, stop);
+        Say(_rng.Next(2) == 0 ? _riko : _friend, new[] { "One more?", "Only when the lantern is on.", "You were watching? Oh no." }[_rng.Next(3)], 3.5);
+        await Task.Delay(2000, stop);
+    }
+
+    private void Note(BranchBird bird)
+    {
+        Image note = Put(_top, $"f_note{_rng.Next(2)}", Math.Round(bird.X) - 2, BranchY - 30);
+        Motion.FadeIn(note, fromY: 16, seconds: 0.7);
+        After(1.2, () => Motion.FadeOut(note, 0.5, () => _top.Children.Remove(note)));
     }
 
     private async Task Doze(CancellationToken stop)

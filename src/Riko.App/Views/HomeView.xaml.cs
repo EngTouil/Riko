@@ -67,6 +67,15 @@ public partial class HomeView : UserControl
     /// <summary>You blew out the candle on a birthday cake.</summary>
     public event Action? CandleBlown { add => Room.CandleBlown += value; remove => Room.CandleBlown -= value; }
 
+    /// <summary>Seeds were in the parcel.</summary>
+    public event Action? SeedsFound { add => Room.SeedsFound += value; remove => Room.SeedsFound -= value; }
+
+    /// <param name="friend">The name of Riko's friend, for the letters.</param>
+    public void KnowFriend(Func<string> friend) => Room.FriendName = friend;
+
+    /// <summary>Letters, gifts and rare moments: the switch in Settings.</summary>
+    public void UseSurprises(bool on) => Room.SurprisesOn = on;
+
     /// <summary>You clicked the wardrobe in his room.</summary>
     public event Action? WardrobeOpened { add => Room.WardrobeOpened += value; remove => Room.WardrobeOpened -= value; }
 

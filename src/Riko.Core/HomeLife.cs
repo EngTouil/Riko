@@ -45,6 +45,14 @@ public static class Outside
         };
         return roll < clear ? Weather.Clear : roll < cloudy ? Weather.Cloudy : roll < rain ? Weather.Rain : Weather.Snow;
     }
+
+    /// <summary>It rained until a moment ago, and there is light: a rainbow, for an hour and a half.</summary>
+    public static bool RainbowAt(DateTime now)
+    {
+        DateTime changed = now.Date.AddHours(now.Hour / 4 * 4);
+        return now - changed < TimeSpan.FromMinutes(90) && TimeOf(now) != SkyTime.Night &&
+               WeatherAt(now) is (Weather.Clear or Weather.Cloudy) && WeatherAt(changed.AddMinutes(-1)) == Weather.Rain;
+    }
 }
 
 /// <summary>Things that appear in the room as you two get closer.</summary>
@@ -105,6 +113,8 @@ public sealed class HomeData
     public RoomLayout Room { get; set; } = new();
     /// <summary>The record player: how loud, 0 to 100. Quiet at first, so nobody jumps.</summary>
     public int RecordVolume { get; set; } = 13;
+    /// <summary>Letters, treasures and rare moments.</summary>
+    public SurpriseData Surprises { get; set; } = new();
 
     /// <summary>True only the first time for this day.</summary>
     public bool Greet(string day)
@@ -201,5 +211,7 @@ public sealed class HomeStore : JsonStore<HomeData>
         data.LastTreat ??= "";
         data.RecordVolume = Math.Clamp(data.RecordVolume, 0, 100);
         data.Room ??= new();           // RoomPlan looks after the rest
+        data.Surprises ??= new();
+        data.Surprises.Repair();
     }
 }

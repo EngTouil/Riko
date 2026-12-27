@@ -18,7 +18,7 @@ internal sealed class ShopScene : Canvas
     private const double StandX = 28, StandY = 82, CounterX = 60, CounterY = 71;
 
     private readonly Canvas _behind = new(), _front = new(), _bubbles = new() { IsHitTestVisible = false };
-    private readonly Image _evening;
+    private readonly Image _evening, _chest;
     private readonly BranchBird _riko, _friend;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly Random _rng = new();
@@ -33,6 +33,10 @@ internal sealed class ShopScene : Canvas
         Height = ArtH * U;
         Clip = new RectangleGeometry(new Rect(0, 0, Width, Height), 18, 18);
         Put(this, "shop_back", 0, 0);
+        _chest = Put(this, "s_chest0", 58, 37);          // between the boxes on the lower shelf
+        _chest.ToolTip = "Riko's treasures";
+        _chest.Cursor = System.Windows.Input.Cursors.Hand;
+        _chest.MouseLeftButtonUp += (_, _) => ChestClicked?.Invoke();
         Children.Add(_behind);
         Put(this, "shop_counter", 42, 64);
         Put(this, "shop_till", 72, 56);
@@ -58,6 +62,12 @@ internal sealed class ShopScene : Canvas
         DrawLight();
         Seat();
     }
+
+    /// <summary>You clicked the treasure chest.</summary>
+    public event Action? ChestClicked;
+
+    /// <summary>The lid of the treasure chest.</summary>
+    public void OpenChest(bool open) => Show(_chest, open ? "s_chest1" : "s_chest0");
 
     private BranchBird Customer => _friendShops ? _friend : _riko;
     private BranchBird Keeper => _friendShops ? _riko : _friend;

@@ -15,7 +15,7 @@ namespace Riko.App;
 /// <summary>What stands in the room, what it does, and you moving it around.</summary>
 public sealed partial class RikoRoom
 {
-    private RoomPlan _plan = new(new RoomLayout(), thing => thing.Sold is null && thing.Gift is null && thing.Id != RoomCatalog.Garden);
+    private RoomPlan _plan = new(new RoomLayout(), thing => thing.Sold is null && thing.Gift is null && thing.Id is not (RoomCatalog.Garden or RoomCatalog.LetterBox));
     private WalletData _wallet = new();
     private readonly Dictionary<string, FrameworkElement> _views = new();
     private readonly Dictionary<string, bool> _switched = new();          // lamps you switched; the others come on in the evening
@@ -30,6 +30,7 @@ public sealed partial class RikoRoom
     /// <summary>His from the start, a gift he already got, or bought.</summary>
     public bool IsYours(Furniture thing) =>
         thing.Id == RoomCatalog.Garden ? _garden.Latest is not null :
+        thing.Id == RoomCatalog.LetterBox ? _home.Surprises.Letters.Count > 0 :
         thing.Gift is { } gift ? RoomGifts.Has(gift, _mood.Bond) :
         thing.Sold is null || _wallet.Owned.Contains(thing.Id);
 
@@ -60,6 +61,7 @@ public sealed partial class RikoRoom
             _things.Children.Add(view);
         }
         _things.Children.Add(_table);                 // for a day it stands in front, so you can reach the cake
+        PlaceGift();
         _things.Children.Add(_treat);
         _things.Children.Add(_bird);
         _things.Children.Add(_nestFront);
@@ -135,6 +137,7 @@ public sealed partial class RikoRoom
         if (thing.Use == RoomUse.Wardrobe) view.ToolTip = "Riko's wardrobe";
         if (thing.Use == RoomUse.Bowl) view.ToolTip = "Give Riko a treat";
         if (thing.Use == RoomUse.Music) view.ToolTip = "Choose a record";
+        if (thing.Use == RoomUse.Letters) view.ToolTip = "Read the letters again";
         return _views[thing.Id] = view;
     }
 
@@ -164,7 +167,8 @@ public sealed partial class RikoRoom
     // ------------------------------------------------------------------ light
 
     private bool Evening => _outside.Time is SkyTime.Night or SkyTime.Sunset;
-    private bool IsOn(string id) => _switched.TryGetValue(id, out bool on) ? on : Evening && id != "f_tv";        // nobody leaves the TV on
+    private bool IsOn(string id) => (!_powerOut || !IsElectric(id)) && IsSwitchedOn(id);
+    private bool IsSwitchedOn(string id) => _switched.TryGetValue(id, out bool on) ? on : Evening && id != "f_tv";        // nobody leaves the TV on
     private bool AnyLampOn => _plan.Shown.Any(t => t.Thing.Lamp is not null && IsOn(t.Thing.Id));
 
     private void DrawLight() => DrawLight(now: false);
@@ -329,7 +333,7 @@ public sealed partial class RikoRoom
         switch (thing.Use)
         {
             case RoomUse.Light or RoomUse.Fire or RoomUse.Tv:
-                _switched[thing.Id] = !IsOn(thing.Id);
+                _switched[thing.Id] = !IsSwitchedOn(thing.Id);
                 RikoSounds.Play(RikoSound.Tick);
                 DrawLight();
                 break;
@@ -339,6 +343,7 @@ public sealed partial class RikoRoom
                 break;
             case RoomUse.Wardrobe: WardrobeOpened?.Invoke(); break;
             case RoomUse.Music: ChooseRecord(); break;
+            case RoomUse.Letters: OpenLetterBox(); break;
             case RoomUse.Bowl: ClickBowl(); break;
             case RoomUse.Clock:
                 Wiggle(_views[thing.Id]);
@@ -382,6 +387,7 @@ public sealed partial class RikoRoom
     private void BuildRecords()
     {
         Children.Add(_records);
+        Children.Add(_surprise);
         _volumeSaver.Tick += (_, _) => { _volumeSaver.Stop(); _save(); };
         // A small reaction when the music starts, no dancing: he listens.
         _records.Chosen += () => After(1.6, () =>
@@ -491,6 +497,8 @@ public sealed partial class RikoRoom
         if (IsDecorating) return;
         NewThings();
         _records.Close();
+        _surprise.Close();
+        EndMoment();
         HideBubble();
         EndPetting();
         _petTick.Stop();

@@ -2,6 +2,19 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.7.0: Little surprises
+- About twice a week something waits on the floor of Riko's room, never two on one day. Riko tells you when you open his window
+- Letters: funny stories from his day, kind words when you worked a lot, and special ones for 30 days, 100 days and every year together. Sometimes his friend takes the pencil
+- A red letter box keeps all your letters, to read again
+- Little treasures to collect: twelve of them, from a shiny button to a moon pebble, in a small chest in the shop. Click it to open it
+- Sometimes a few seeds for your purse
+- Rare moments: a shooting star to wish on, a butterfly that comes in through the window, and an evening when the lights go out
+- A rainbow after the rain, in his room and on the branch
+- Late at night, very rarely, the two birds dance under the lantern
+- "Little surprises" in Settings, under Fun, switches all of it off. What you have stays
+- "Send feedback" in Settings, under App. It opens GitHub in your browser
+- Riko has a website: engtouil.github.io/Riko
+
 ## 1.6.0: Make it yours
 - The little shop: click your seeds at the top. Riko or his friend tries things on in front of the mirror, and the other one stands behind the counter
 - 16 hats and glasses, 8 for each bird, drawn for everything they do: flying, sleeping, dancing, hanging in your hand

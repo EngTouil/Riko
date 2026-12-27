@@ -140,6 +140,7 @@ public sealed partial class RikoRoom : Grid
         {
             _outside.SetRunning(true);
             NewThings();
+            _seenSince = DateTime.UtcNow;
             _tick.Start();
             if (_flight is not null || _walkTo is not null || Swings) _frames.Start();
             _body.Resume();
@@ -150,6 +151,8 @@ public sealed partial class RikoRoom : Grid
             if (IsDecorating) StopDecorating();
             _records.Close();
             _tick.Stop();
+            _surprise.Close();
+            EndMoment();
             _outside.SetRunning(false);
             _petTick.Stop();
             _pet.Reset();
@@ -266,7 +269,7 @@ public sealed partial class RikoRoom : Grid
     public void Refresh(RoomMood now)
     {
         // Lamp off at night: he gets sleepy, then he sleeps. Music, work and petting keep him up.
-        bool dark = _outside.Time == SkyTime.Night && !AnyLampOn && !now.Focusing && !now.Dancing && !_petting;
+        bool dark = _outside.Time == SkyTime.Night && !AnyLampOn && _moment is null && !now.Focusing && !now.Dancing && !_petting;
         Drowsiness drowsy = _lights.Update(dark, DateTime.UtcNow);
         if (drowsy == Drowsiness.Sleepy && !_sleepy) _nextYawn = DateTime.UtcNow;
         _sleepy = drowsy == Drowsiness.Sleepy;
@@ -303,6 +306,8 @@ public sealed partial class RikoRoom : Grid
         Burn();
         MoveThings();
         ShowTime();
+        MindTheGift();
+        if (_moment is not null && (_now.Asleep || _now.Focusing)) EndMoment();
         if (!Sitting) return;
         if (!_body.Player.IsPlayingOnce) Rest();
         if (_now.Asleep || _now.Focusing || _petting || _body.Player.IsPlayingOnce) return;
@@ -327,7 +332,8 @@ public sealed partial class RikoRoom : Grid
         Point mouse = Mouse.GetPosition(_stage);
         if (new Rect(0, 0, Width, Height).Contains(mouse)) _body.LookAt(new PixelPoint((int)mouse.X, (int)mouse.Y), new PixelPoint((int)(_x * U), (int)(_y * U)), U);
         else _body.LookAhead();
-        if (_bubble is not null || IsDecorating) return;
+        if (_bubble is not null || IsDecorating || _moment is not null) return;
+        if (TryMoment()) return;
         if (_body.TryIdleAct(Pace.Normal, _mood.IsBored)) return;
         if (DateTime.UtcNow < _nextMove) return;
         _nextMove = DateTime.UtcNow.AddSeconds(7 + _rng.NextDouble() * 12);
@@ -504,6 +510,7 @@ public sealed partial class RikoRoom : Grid
 
     private void ClickWindow()
     {
+        if (_starFlies) { Wish(); return; }
         if (Often(_windowClicks, 3, 5) && _pigeon.Visibility != Visibility.Visible)
         {
             // Knock knock knock: somebody comes to look.
@@ -591,6 +598,7 @@ public sealed partial class RikoRoom : Grid
             _waiting = RoomGifts.Thanks(gift);
             break;
         }
+        if (_waiting is null && _giftShown is not null) _waiting = GiftWords();
         if (_waiting is null && SpecialDay.Name.Length > 0 && _rng.Next(4) == 0) _waiting = Hello.For(SpecialDay.Name, Clock.Now, _rng);
         _waiting ??= _home.NextStory(_rng);
         _waitingUntil = DateTime.UtcNow.AddSeconds(25);
@@ -608,10 +616,11 @@ public sealed partial class RikoRoom : Grid
         _waiting = null;
     }
 
-    private void Say(string text, double seconds)
+    /// <param name="above">Leaves room for something on his head.</param>
+    private void Say(string text, double seconds, int above = 0)
     {
         HideBubble();
-        _bubble = SceneBubble.Show(_top, text, _x * U, (_y - 25) * U, Width);
+        _bubble = SceneBubble.Show(_top, text, _x * U, (_y - 25 - above) * U, Width);
         _bubbleUntil = DateTime.UtcNow.AddSeconds(seconds);
     }
 

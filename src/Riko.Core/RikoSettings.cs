@@ -60,6 +60,8 @@ public sealed class RikoSettings
     public bool OldWindow { get; set; }
     /// <summary>Bored, he sometimes asks if you want to play a game. Once a day at most.</summary>
     public bool GameInvites { get; set; } = true;
+    /// <summary>Letters and little gifts in his room, and rare moments. Off: nothing new comes, what you have stays.</summary>
+    public bool Surprises { get; set; } = true;
     /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>
     public bool RideCursor { get; set; } = true;
     /// <summary>Riko's own sound when you click it (separate from the 8-bit chirps).</summary>

@@ -6,7 +6,7 @@ namespace Riko.Core.Tests;
 
 public class FurnitureTests
 {
-    private static readonly Func<Furniture, bool> Everything = _ => true, FirstDay = f => f.Sold is null && f.Gift is null && f.Id != RoomCatalog.Garden;
+    private static readonly Func<Furniture, bool> Everything = _ => true, FirstDay = f => f.Sold is null && f.Gift is null && f.Id is not (RoomCatalog.Garden or RoomCatalog.LetterBox);
 
     private static void AllGood(RoomPlan plan)
     {

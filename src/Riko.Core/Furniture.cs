@@ -4,7 +4,7 @@ namespace Riko.Core;
 public enum Zone { Wallpaper, Boards, Curtains, Bowl, Rug, Wall, Ceiling, Floor, Small }
 
 /// <summary>What Riko does with it.</summary>
-public enum RoomUse { Nothing, Perch, Bed, Swing, Horse, Mirror, Bowl, Ball, Bell, Light, Fire, Wardrobe, Clock, Picture, Plant, Bath, Tank, Tv, Train, Stars, Music }
+public enum RoomUse { Nothing, Perch, Bed, Swing, Horse, Mirror, Bowl, Ball, Bell, Light, Fire, Wardrobe, Clock, Picture, Plant, Bath, Tank, Tv, Train, Stars, Music, Letters }
 
 /// <summary>A light. The numbers are in small pixels, from the left top corner of its thing.</summary>
 /// <param name="Near">How dark it stays right at the lamp (0: bright, 1: as dark as without it).</param>
@@ -30,7 +30,7 @@ public sealed record Furniture(string Id, string Name, Zone Zone, int W, int H, 
 /// <summary>Everything that can be in the room.</summary>
 public static class RoomCatalog
 {
-    public const string PlainWall = "room_wall", PlainFloor = "room_floor", PlainCurtains = "room_curtains", PlainBowl = "bowl_blue", Bowl = "bowl", Garden = "garden", Player = "f_player", OldPerch = "perch";
+    public const string PlainWall = "room_wall", PlainFloor = "room_floor", PlainCurtains = "room_curtains", PlainBowl = "bowl_blue", Bowl = "bowl", Garden = "garden", Player = "f_player", LetterBox = "s_letterbox", OldPerch = "perch";
 
     public static readonly IReadOnlyList<Furniture> All =
     [
@@ -53,6 +53,8 @@ public static class RoomCatalog
         new(Bowl, "Bowl", Zone.Floor, 14, 6, "bowl") { Use = RoomUse.Bowl, Home = (120, 62) },
 
         new(Player, "Record player", Zone.Floor, 26, 30, "f_player") { Use = RoomUse.Music, Home = (40, 38) },
+        // It comes with the first letter.
+        new(LetterBox, "Letter box", Zone.Small, 14, 11, "s_letterbox") { Use = RoomUse.Letters, Home = (153, 28) },
 
         // The shop. Walls and floors:
         Sell("f_wall_sage", "Green stripes", Zone.Wallpaper, 196, 58, Shop.Small, "Calm, like a garden in the morning."),

@@ -74,9 +74,13 @@ public partial class MainWindow : Window
             Wardrobe.Apply(wallet);
             Logo.Source = SpriteAssets.Portrait();
         };
+        ShopPage.Treasures = () => home.Surprises;
         ShopPage.IsInRoom = HomePage.IsInRoom;
         ShopPage.Placed += thing => { HomeTab.IsChecked = true; HomePage.Decorate(thing); };
         ShopPage.Party += () => Confetti.Throw(Party);
+        HomePage.KnowFriend(() => friend.Name);
+        HomePage.SeedsFound += () => { saveWallet(); Purse.Show(wallet.Seeds); };
+        FlockPage.Dances(home.Surprises, saveHome);
         HomePage.WardrobeOpened += () => OpenShop(mine: true);
         Logo.Source = SpriteAssets.Portrait();
         PlantLeft.Source = SpriteAssets.Picture("plant_fern.png");
@@ -210,6 +214,14 @@ public partial class MainWindow : Window
     }
 
     public void LoadSettings(RikoSettings settings) => SettingsPage.Load(settings);
+
+    /// <summary>Letters, gifts and rare moments: the switch in Settings.</summary>
+    public void UseSurprises(bool on)
+    {
+        OutsideView.Rainbows = on;
+        HomePage.UseSurprises(on);
+        FlockPage.UseSurprises(on);
+    }
 
     private readonly HomeData _home;
     private readonly Action _saveHome;

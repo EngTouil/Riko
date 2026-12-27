@@ -49,6 +49,7 @@ In its window:
 
 - **Home:** a room to live in. Pet Riko, fill the bowl, switch the lamps on and off, and play soft music on his record player. Outside the window are the real season and time of day, with its own little weather. The closer you two are, the more Riko gets for its room
 - **The little shop:** one seed for every minute Riko is here, up to 200 a day. Buy hats and glasses for both birds, new feather colors, and 39 things for the room. No real money anywhere
+- **Little surprises:** about twice a week a letter, some seeds or a small treasure waits on his floor. And sometimes something rare happens: a shooting star, a butterfly, a rainbow
 - **Decorate:** drag the furniture where you like. Riko sleeps in his new bed, rocks on his horse, and every lamp really lights the place where it stands
 - **Focus:** a timer of 25, 50 or 90 minutes on Riko's chalkboard. Every session grows a plant for your garden: 13 kinds, some of them rare
 - **To-do:** stars, smooth dragging, "Focus on this", undo, and a whole list pasted at once
@@ -92,6 +93,7 @@ No app can promise how every anti-cheat will judge it, because their rules are p
 Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows.
 
 - `run.bat` builds and starts Riko
+- `try-surprises.bat` starts Riko with the next surprise right away
 - `test.bat` runs the automatic tests
 - `publish.bat` makes `publish\Riko.exe` and, with [Inno Setup](https://jrsoftware.org/isdl.php) 6 or 7 installed, the installer
 

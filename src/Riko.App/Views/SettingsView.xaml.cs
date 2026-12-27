@@ -134,6 +134,8 @@ public partial class SettingsView : UserControl
         StackPanel card = Card(page);
         Switch(card, "Dance to music", "Dances when music plays", "He only sees how loud the speakers are. Nothing is recorded.",
                s => s.MusicReaction, (s, on) => s.MusicReaction = on);
+        Switch(card, "Little surprises", "Letters, small gifts and rare moments", "About twice a week something waits on the floor of his room. Off: nothing new comes, but your letters and treasures stay.",
+               s => s.Surprises, (s, on) => s.Surprises = on);
         Switch(card, "Little tricks", "Peekaboo, staring and tapping", "He peeks from the edge of the screen, stares at your cursor and taps on the glass. Silent.",
                s => s.Playful, (s, on) => s.Playful = on, quiet: true);
         Switch(card, "Cursor thief", "Borrows your cursor when you step away", "Only when your desktop is in front, never over an app or a game. Move the mouse and he gives it back.",

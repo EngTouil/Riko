@@ -45,6 +45,10 @@ public partial class FlockView : UserControl
         NameText.Text = friend.Name;
     }
 
+    /// <summary>The rare dance under the lantern: when, and may it.</summary>
+    public void Dances(SurpriseData data, Action save) => Branch.Dances(data, save);
+    public void UseSurprises(bool on) => Branch.SurprisesOn = on;
+
     /// <summary>Called a few times a second while the page is open.</summary>
     public void Refresh(RoomMood now)
     {

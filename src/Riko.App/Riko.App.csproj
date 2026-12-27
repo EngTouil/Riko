@@ -13,7 +13,7 @@
     <AssemblyName>Riko</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <!-- WPF needs the DPI setting in app.manifest; this WinForms hint about it does not apply. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Product>Riko</Product>
@@ -38,6 +38,7 @@
     <Resource Include="..\..\assets\looks\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\looks\*.json" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\shop\*.png" Link="Assets\%(Filename)%(Extension)" />
+    <Resource Include="..\..\assets\surprises\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\assets\ui\*.png" Link="Assets\%(Filename)%(Extension)" />
     <Resource Include="..\..\CHANGELOG.md" Link="Assets\CHANGELOG.md" />
     <Resource Include="..\..\assets\icon\riko.ico" Link="Assets\riko.ico" />

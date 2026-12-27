@@ -84,7 +84,7 @@ public sealed class OutsideView : Canvas
 {
     public const int GlassW = 40, GlassH = 27;
 
-    private readonly Image _sky, _sun, _hills, _cloud1, _cloud2, _falling;
+    private readonly Image _sky, _sun, _rainbow, _hills, _cloud1, _cloud2, _falling;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(130) };
     private DateTime _nextLook;
     private double _cloudX;
@@ -140,6 +140,12 @@ public sealed class OutsideView : Canvas
         return new CroppedBitmap(sheet, new Int32Rect(f.Frame * size, f.Color * size, size, size));
     }
 
+    /// <summary>Behind the hills: fireworks, and shooting stars.</summary>
+    public Canvas Sky => _sparks;
+
+    /// <summary>The switch in Settings: rainbows after the rain.</summary>
+    public static bool Rainbows { get; set; } = true;
+
     /// <summary>Between the hills and the falling rain: a visitor on the sill.</summary>
     public Canvas Visitors { get; } = new();
 
@@ -158,6 +164,7 @@ public sealed class OutsideView : Canvas
         ClipToBounds = true;
         _sky = Pixels.Put(this, size + "sky_day", 0, 0);
         _sun = Pixels.Put(this, size + "sun", _sunX, 2);
+        _rainbow = Pixels.Put(this, size + "rainbow", 0, 0);
         Children.Add(_sparks);
         _cloud1 = Pixels.Put(this, size + "cloud", _first.X, _first.Y);
         _cloud2 = Pixels.Put(this, size + "cloud", _second.X, _second.Y);
@@ -199,6 +206,7 @@ public sealed class OutsideView : Canvas
         _cloud1.Opacity = _cloud2.Opacity = night ? 0.35 : 1;
         _cloud1.Visibility = Weather == Weather.Clear && night ? Visibility.Collapsed : Visibility.Visible;
         _cloud2.Visibility = Weather == Weather.Clear ? Visibility.Collapsed : Visibility.Visible;
+        _rainbow.Visibility = Rainbows && Outside.RainbowAt(now) ? Visibility.Visible : Visibility.Collapsed;
         _falling.Visibility = IsGray ? Visibility.Visible : Visibility.Collapsed;
         Looked?.Invoke();
     }
