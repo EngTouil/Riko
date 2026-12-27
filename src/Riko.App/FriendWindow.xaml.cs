@@ -99,7 +99,7 @@ public partial class FriendWindow : Window
         _counted = counted;
         _timing = new FlockTiming(_rng);
         _choreographer = new DanceChoreographer(_rng);
-        _body = new BirdAnimator(Sprite, Anim, LayoutSprite, () => { if (_state == State.Perched) PlayResting(); }, _rng);
+        _body = new BirdAnimator(Sprite, Anim, LayoutSprite, () => { if (_state == State.Perched) PlayResting(); }, _rng) { OnDesktop = true };
         _player = _body.Player;
 
         DateTime now = DateTime.UtcNow;
@@ -350,7 +350,6 @@ public partial class FriendWindow : Window
         {
             _followAt = DateTime.UtcNow.AddSeconds(_rng.Next(10, 21)); // a short visit, then back to Riko
         }
-        RikoSounds.Play(RikoSound.LandingChirp, RikoSounds.FriendPitch);
         PlayOnce("touchdown");
     }
 
@@ -530,7 +529,6 @@ public partial class FriendWindow : Window
             MoveTo(_anchor);
             _friend.Mood.Played();
             _leader.PlayedWith();
-            RikoSounds.Play(RikoSound.HappyTrill, RikoSounds.FriendPitch);
             if (_asleep) PlayOnce("startled");
             else _body.ReactToClick();
             return;
@@ -674,7 +672,7 @@ public partial class FriendWindow : Window
         later.Tick += (_, _) =>
         {
             later.Stop();
-            if (!_hiddenWithLeader) RikoSounds.Play(RikoSound.Giggle, RikoSounds.FriendPitch);
+            if (!_hiddenWithLeader) RikoSounds.PlayAlone(RikoSound.Giggle, friend: true);
         };
         later.Start();
     }

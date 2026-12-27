@@ -51,17 +51,6 @@ public class SettingsAndBackupTests
     }
 
     [Fact]
-    public void AtVolume_ChangesOnlyTheSound()
-    {
-        byte[] wav = Chiptune.ToWav(new[] { 0.5f, -0.5f, 1f }, 1);
-        byte[] half = Chiptune.AtVolume(wav, 50);
-        Assert.Equal(wav[..44], half[..44]);
-        Assert.InRange(BitConverter.ToInt16(half, 44), 1, BitConverter.ToInt16(wav, 44) / 2);
-        Assert.Equal(0, BitConverter.ToInt16(Chiptune.AtVolume(wav, 0), 48));
-        Assert.Same(wav, Chiptune.AtVolume(wav, 100));
-    }
-
-    [Fact]
     public void Backup_ThereAndBack()
     {
         string old = NewFolder(), fresh = NewFolder();

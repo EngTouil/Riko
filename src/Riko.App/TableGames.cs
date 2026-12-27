@@ -74,7 +74,7 @@ internal abstract class TableGame
         if (!IsYours(choice)) return;
         TaskCompletionSource<int> waiting = _waiting!;
         _waiting = null;
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Click);
         waiting.TrySetResult(choice);
     }
 
@@ -140,7 +140,7 @@ internal sealed class HandsPlay : TableGame
             foreach (string count in new[] { "One...", "One... two...", "One... two... three!" })
             {
                 Tell(count);
-                RikoSounds.Play(RikoSound.Tick);
+                RikoSounds.Play(RikoSound.Piece);
                 Table.Meanwhile(() => Table.Slide(mine, 85, signY + 10, 0.3, lift: 3));
                 await Table.Slide(sign, signX, signY, 0.3, lift: 3);
             }
@@ -151,7 +151,7 @@ internal sealed class HandsPlay : TableGame
             Save();
             await Table.Flip(sign, Picture(theirs));
             Tell(result == 0 ? "The same! Again..." : $"{Why(result > 0 ? yours : theirs)}. {(result > 0 ? "Point for you!" : $"Point for {Name}!")}");
-            RikoSounds.Play(result > 0 ? RikoSound.Pop : RikoSound.Tick);
+            RikoSounds.Play(result > 0 ? RikoSound.Success : RikoSound.Card);
             if (result != 0)
             {
                 Image loser = result > 0 ? sign : mine, winner = result > 0 ? mine : sign;
@@ -271,7 +271,7 @@ internal sealed class FourPlay : TableGame
             double y = s < seconds ? from + (to - from) * (s / seconds) * (s / seconds) : to - Math.Sin((s - seconds) / 0.16 * Math.PI) * 2.2;     // one little bounce
             Canvas.SetTop(piece, y * U);
         });
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Piece);
     }
 
     private async Task TossCoin()
@@ -286,7 +286,7 @@ internal sealed class FourPlay : TableGame
             Show(coin, t >= 0.97 ? last : sides[turn % 4]);
             Place(coin, 91 + (14 - coin.Width / U) / 2, 44 - Math.Sin(t * Math.PI) * 34);
         });
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Seeds);
         Tell(_match.YouStart ? "A berry: you start!" : $"A seed: {Name} starts!");
         await Table.Wait(1.1);
         await Table.Fade(coin, 0, 0.2);
@@ -381,7 +381,7 @@ internal sealed class CupsPlay : TableGame
             Save();
             PutBerry(there);
             await Lift(guess, 14);
-            RikoSounds.Play(found ? RikoSound.HappyTrill : RikoSound.Tick);
+            RikoSounds.Play(found ? RikoSound.Success : RikoSound.Nope);
             Tell(found ? you ? "You found it!" : $"{Name} found it!" : you ? "Nothing there..." : $"Ha! {Name} looked in the wrong cup.");
             if (!found)
             {
@@ -406,7 +406,11 @@ internal sealed class CupsPlay : TableGame
         return Table.Slide(_cups[place], X(place) - 9, CupY - height, 0.3);
     }
 
-    private Task Lower(int place) => Table.Slide(_cups[place], X(place) - 9, CupY, 0.22);
+    private Task Lower(int place)
+    {
+        RikoSounds.Play(RikoSound.Piece);
+        return Table.Slide(_cups[place], X(place) - 9, CupY, 0.22);
+    }
 
     /// <summary>Two cups change places: one passes in front, the other one behind.</summary>
     private async Task Swap(int a, int b, double seconds)
@@ -417,6 +421,7 @@ internal sealed class CupsPlay : TableGame
         Panel.SetZIndex(one, 2);
         Panel.SetZIndex(two, -1);
         double from = X(a), to = X(b);
+        RikoSounds.Play(RikoSound.Cup);
         await Table.Tween(seconds, t =>
         {
             double e = t * t * (3 - 2 * t), arc = Math.Sin(t * Math.PI);
@@ -433,7 +438,6 @@ internal sealed class CupsPlay : TableGame
         Panel.SetZIndex(two, 0);
         _cups[b] = one;
         _cups[a] = two;
-        RikoSounds.Play(RikoSound.Tick);
     }
 }
 
@@ -491,7 +495,7 @@ internal sealed class MemoryPlay : TableGame
             Image a = _cards[first], b = _cards[second];
             if (pair)
             {
-                RikoSounds.Play(RikoSound.Pop);
+                RikoSounds.Play(RikoSound.Success);
                 double ax = Canvas.GetLeft(a) / U, ay = Canvas.GetTop(a) / U, bx = Canvas.GetLeft(b) / U, by = Canvas.GetTop(b) / U;
                 Table.Meanwhile(() => Table.Slide(a, ax, ay, 0.3, lift: 3));
                 await Table.Slide(b, bx, by, 0.3, lift: 3);
@@ -501,6 +505,7 @@ internal sealed class MemoryPlay : TableGame
                 continue;
             }
             await Table.Wait(_match.Level == GameLevel.Extreme ? 0.8 : 1.1);
+            RikoSounds.Play(RikoSound.Card);
             Table.Meanwhile(() => Table.Flip(a, "card_back"));
             await Table.Flip(b, "card_back");
             a.RenderTransform = b.RenderTransform = Transform.Identity;
@@ -510,6 +515,7 @@ internal sealed class MemoryPlay : TableGame
     private async Task Open(int card)
     {
         _match.Shown(card, Rng);
+        RikoSounds.Play(RikoSound.Card);
         await Table.Flip(_cards[card], $"card{_match.Cards[card]}");
     }
 }

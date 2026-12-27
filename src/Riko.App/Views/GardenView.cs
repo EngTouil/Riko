@@ -128,7 +128,7 @@ public sealed class GardenView : Grid
         place.MouseLeftButtonUp += (_, _) =>
         {
             Pixels.Wiggle(green);
-            RikoSounds.Play(RikoSound.Tick);
+            RikoSounds.Play(RikoSound.Leaves);
             Pick(plant);
         };
         return place;

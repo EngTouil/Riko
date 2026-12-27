@@ -87,7 +87,7 @@ public sealed class TourView : Grid
         _back.Visibility = _step == 0 ? Visibility.Collapsed : Visibility.Visible;
         _next.Content = _step == Steps - 1 ? "Let's go!" : "Next";
         Motion.FadeIn(_cards[_step], forward ? 14 : -14, 0.3);
-        RikoSounds.Play(RikoSound.Tab);
+        RikoSounds.Play(RikoSound.Page);
     }
 
     private void End(bool toTheEnd)
@@ -155,7 +155,7 @@ public sealed class TourView : Grid
     {
         Say(_petLine, _petted, "Pet me: rest the mouse on me, then rub gently", "Mmm, that was nice!");
         Say(_carryLine, _carried, "Pick me up: hold the left button and move me around", "Wheee! I always fly back.");
-        if (_petted || _carried) RikoSounds.Play(RikoSound.HappyTrill);
+        if (_petted || _carried) RikoSounds.Play(RikoSound.Success);
         // Both done: on to the next step by itself.
         if (_petted && _carried && _step == 1) Pixels.After(1.8, () => { if (_step == 1 && IsVisible) Show(2); });
 
@@ -191,19 +191,20 @@ public sealed class TourView : Grid
         choices.Children.Add(Soft.Text("How do you like it?", size: 20, bold: true));
         Pills("I should be", s => s.Temper, (s, v) => s.Temper = v, ("Quiet", Temper.Quiet), ("Normal", Temper.Normal), ("Playful", Temper.Playful));
         Pills("Colors", s => s.DarkMode, (s, v) => { s.DarkMode = v; Theme.Apply(v); }, ("Light", false), ("Cocoa dark", true));
+        Pills("Do you want sounds?", s => s.Sounds, (s, v) => { s.Sounds = v; s.EndSound = v; }, ("Yes, soft ones", true), ("No", false));
         Pills("Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v, ("Yes", true), ("No", false));
         Pills("Decorate for Ramadan and Eid", s => s.Ramadan, (s, v) => s.Ramadan = s.Eid = v, ("Yes", true), ("No", false));
-        choices.Children.Add(Spaced(Soft.Text("You can change all of this later in Settings.", "Muted", 12.5), 16, 0));
+        choices.Children.Add(Spaced(Soft.Text("You can change all of this later in Settings.", "Muted", 12.5), 12, 0));
         return new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { places, choices } };
 
         void Pills<T>(string title, Func<RikoSettings, T> get, Action<RikoSettings, T> set, params (string Text, T Value)[] options) where T : notnull
         {
-            choices.Children.Add(Spaced(Soft.Text(title, size: 14.5, bold: true), 13, 6));
+            choices.Children.Add(Spaced(Soft.Text(title, size: 14.5, bold: true), 10, 6));
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var (text, value) in options)
             {
                 var pill = new RadioButton { Content = text, GroupName = "Tour" + title, Style = (Style)Application.Current.FindResource("Pill"), FontSize = 13 };
-                pill.Checked += (_, _) => { Change(s => set(s, value)); if (!_loading) RikoSounds.Play(RikoSound.Tick); };
+                pill.Checked += (_, _) => { Change(s => set(s, value)); };
                 _sync += () => pill.IsChecked = get(_settings).Equals(value);
                 row.Children.Add(pill);
             }

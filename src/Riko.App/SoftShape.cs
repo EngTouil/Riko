@@ -171,7 +171,7 @@ public static class Hold
         {
             if (over) return;
             over = true;
-            RikoSounds.Play(RikoSound.Pop);
+            RikoSounds.Play(RikoSound.Sparkle);
             fill.Jump(Filled(0));
             done();
         };

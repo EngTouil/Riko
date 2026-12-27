@@ -181,7 +181,7 @@ public sealed class TrayMenu : Window
         var row = new Border { Child = content, Padding = new Thickness(11, 7, 11, 7), CornerRadius = new CornerRadius(11), Background = Brushes.Transparent, Cursor = Cursors.Hand };
         row.MouseEnter += (_, _) => row.SetResourceReference(Border.BackgroundProperty, "Soft");
         row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+        row.MouseLeftButtonUp += (_, e) => { e.Handled = true; RikoSounds.Play(RikoSound.Click); click(); };
         return row;
     }
 }

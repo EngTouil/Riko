@@ -36,7 +36,7 @@ public partial class HomeView : UserControl
         Life.Visibility = Visibility.Hidden;             // keeps its place, so the room doesn't jump
         Decor.Visibility = Visibility.Visible;
         Motion.FadeIn(Decor, 8, 0.25);
-        RikoSounds.Play(RikoSound.Tab);
+        RikoSounds.Play(RikoSound.Page);
     }
 
     private void StopDecorating()

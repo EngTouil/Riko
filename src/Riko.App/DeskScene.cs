@@ -99,9 +99,9 @@ public sealed class DeskScene : Canvas
         _outside.Looked += DrawLight;
         Theme.Changed += DrawLight;
         SpecialDay.Changed += () => { if (!_body.Player.IsPlayingOnce) ChooseWork(); };
-        _bird.MouseLeftButtonUp += (_, _) => { _lights.Disturb(DateTime.UtcNow); if (!_body.Player.IsPlayingOnce) { _body.ReactToClick(); RikoSounds.Play(RikoSound.Giggle); } };
-        Clickable(_plant, () => { Wiggle(_plant); RikoSounds.Play(RikoSound.Tick); });
-        Clickable(_lamp, () => { _lampByHand = !LampOn; RikoSounds.Play(RikoSound.Tick); DrawLight(); });
+        _bird.MouseLeftButtonUp += (_, _) => { _lights.Disturb(DateTime.UtcNow); if (!_body.Player.IsPlayingOnce) { _body.ReactToClick(); } };
+        Clickable(_plant, () => { Wiggle(_plant); RikoSounds.Play(RikoSound.Leaves); });
+        Clickable(_lamp, () => { _lampByHand = !LampOn; RikoSounds.Play(RikoSound.Lamp); DrawLight(); });
         Clickable(_mug, ClickMug);
         _outside.Look();
     }
@@ -220,7 +220,7 @@ public sealed class DeskScene : Canvas
         DateTime now = DateTime.UtcNow;
         _mugClicks.RemoveAll(c => now - c > TimeSpan.FromSeconds(4));
         _mugClicks.Add(now);
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Piece);
         _mug.RenderTransformOrigin = new Point(0.5, 1);
         _mug.RenderTransform = new RotateTransform();
         Wiggle(_mug);
@@ -228,7 +228,7 @@ public sealed class DeskScene : Canvas
         _mugClicks.Clear();
         _spilledUntil = now.AddSeconds(9);          // oops
         _body.PlayOnce("startled");
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Splash);
     }
 
     // ------------------------------------------------------------------ the pot, the light

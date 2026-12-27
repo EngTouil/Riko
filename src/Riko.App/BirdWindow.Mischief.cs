@@ -398,7 +398,7 @@ public partial class BirdWindow
         double speed = FlightSpeedUnitsPerSecond * 1.3 * _scale * (_isNight ? NightSpeed : 1);
         trick.Path = new FlightPath(_anchor, flyTo, speed);
         _body.Fly(trick.Path.GoesRight);
-        RikoSounds.Play(RikoSound.WingFlaps);
+        RikoSounds.PlayAlone(RikoSound.Wings);
         _flightClock.Restart();
         _motionTimer.Start();
     }

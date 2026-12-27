@@ -72,7 +72,7 @@ public sealed partial class RikoRoom
             Arrange();
             if (_gift is null) return;
             Motion.FadeIn(_gift, -26, 0.6);
-            RikoSounds.Play(RikoSound.Pop);
+            RikoSounds.Play(RikoSound.Sparkle);
             if (_waiting is null) (_waiting, _waitingUntil) = (GiftWords(), DateTime.UtcNow.AddSeconds(20));
         }
         if (_gift is null || _flicker % 14 != 0 || IsDecorating || _surprise.IsOpen) return;
@@ -99,7 +99,7 @@ public sealed partial class RikoRoom
         _plan.MeetNewThings();                    // the letter box comes with the first letter
         _save();
         Arrange();
-        RikoSounds.Play(gift.Kind == SurpriseKind.Letter ? RikoSound.Tab : RikoSound.HappyTrill);
+        RikoSounds.Play(gift.Kind == SurpriseKind.Letter ? RikoSound.Letter : RikoSound.Success);
         switch (gift.Kind)
         {
             case SurpriseKind.Letter:
@@ -109,7 +109,7 @@ public sealed partial class RikoRoom
                 Treasure treasure = Treasures.Find(gift.Id)!;
                 bool all = _home.Surprises.Treasures.Count == Treasures.All.Count;
                 _surprise.ShowGift("t_" + treasure.Id, 12, treasure.Name, treasure.About, "Put it in the chest",
-                                   () => Thanks(all ? "That was the last one. Twelve! We did it!" : first ? "Our treasures are in the little chest in the shop." : null, "", false));
+                                   () => Thanks(all ? "That was the last one. Twelve! We did it!" : first ? "Our treasures are in the shop, on the counter." : null, "", false));
                 break;
             default:
                 SeedsFound?.Invoke();
@@ -137,7 +137,7 @@ public sealed partial class RikoRoom
     {
         if (_home.Surprises.Letters.Count == 0) return;
         HideBubble();
-        RikoSounds.Play(RikoSound.Tab);
+        RikoSounds.Play(RikoSound.Letter);
         _surprise.ShowLetters(_home.Surprises.Letters, _home.Surprises.Letters.Count - 1, FriendName());
     }
 
@@ -271,7 +271,7 @@ public sealed partial class RikoRoom
         Surprises.Wish(_home.Surprises, Clock.Now, _rng);
         _mood.Played();
         _save();
-        RikoSounds.Play(RikoSound.HappyTrill);
+        RikoSounds.Play(RikoSound.Sparkle);
         Image glow = Put(_outside.Sky, "s_wish0", x, y - 3);
         for (int i = 1; i < 3; i++) { int frame = i; After(0.16 * i, () => Show(glow, $"s_wish{frame}")); }
         After(0.6, () => _outside.Sky.Children.Remove(glow));
@@ -351,7 +351,7 @@ public sealed partial class RikoRoom
         void Power(bool cut)
         {
             _powerOut = cut;
-            RikoSounds.Play(RikoSound.Tick);
+            RikoSounds.Play(RikoSound.Lamp);
             DrawLight(now: true);
         }
     }

@@ -2,52 +2,6 @@ using Riko.Core;
 
 namespace Riko.Core.Tests;
 
-public class ChiptuneTests
-{
-    [Theory]
-    [InlineData(RikoSound.LandingChirp)]
-    [InlineData(RikoSound.WingFlaps)]
-    [InlineData(RikoSound.Giggle)]
-    [InlineData(RikoSound.HappyTrill)]
-    [InlineData(RikoSound.SleepyPeep)]
-    [InlineData(RikoSound.Pop)]
-    [InlineData(RikoSound.Fanfare)]
-    [InlineData(RikoSound.Bell)]
-    public void EverySoundIsAValidShortWav(RikoSound sound)
-    {
-        byte[] wav = Chiptune.Wav(sound, 50);
-        Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
-        Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(wav, 8, 4));
-        int dataBytes = BitConverter.ToInt32(wav, 40);
-        Assert.Equal(wav.Length - 44, dataBytes);
-        Assert.InRange(Chiptune.Length(sound).TotalSeconds, 0.04, 1.0);
-    }
-
-    [Fact]
-    public void VolumeZeroIsSilent()
-    {
-        byte[] wav = Chiptune.Wav(RikoSound.Fanfare, 0);
-        Assert.All(wav.Skip(44), b => Assert.Equal(0, b));
-    }
-
-    [Fact]
-    public void HigherPitchIsNotLonger()
-    {
-        Assert.True(Chiptune.Length(RikoSound.Giggle, 1.3) <= Chiptune.Length(RikoSound.Giggle, 1.0));
-    }
-
-    [Fact]
-    public void QuietDuringFocusAndWindowsQuietTime()
-    {
-        var on = new RikoSettings { Sounds = true, Volume = 20 };
-        Assert.True(SoundRules.MayPlay(on, focusing: false, windowsQuiet: false));
-        Assert.False(SoundRules.MayPlay(on, focusing: true, windowsQuiet: false));
-        Assert.False(SoundRules.MayPlay(on, focusing: false, windowsQuiet: true));
-        Assert.False(SoundRules.MayPlay(new RikoSettings { Sounds = false }, false, false));
-        Assert.False(SoundRules.MayPlay(new RikoSettings { Volume = 0 }, false, false));
-    }
-}
-
 public class MischiefTests
 {
     private static readonly DateTime T0 = new(2026, 12, 20, 9, 0, 0);

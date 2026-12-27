@@ -24,7 +24,7 @@ internal sealed class SurprisePanel : Grid
     {
         Visibility = Visibility.Collapsed;
         var shade = new Border { Background = new SolidColorBrush(Color.FromArgb(0x70, 0x1A, 0x14, 0x12)), CornerRadius = new CornerRadius(20) };
-        shade.MouseLeftButtonDown += (_, e) => { e.Handled = true; Close(); };
+        shade.MouseLeftButtonDown += (_, e) => { e.Handled = true; RikoSounds.Play(RikoSound.Close); Close(); };
         Children.Add(shade);
         _card.SetResourceReference(Border.BackgroundProperty, "Card");
         _card.SetResourceReference(Border.BorderBrushProperty, "Line");
@@ -61,7 +61,7 @@ internal sealed class SurprisePanel : Grid
 
     private Button CloseButton()
     {
-        Button close = Soft.Button("", "Round", Close);
+        Button close = Soft.Button("", "Round", () => { RikoSounds.Play(RikoSound.Close); Close(); });
         close.ToolTip = "Close";
         close.HorizontalAlignment = HorizontalAlignment.Right;
         close.VerticalAlignment = VerticalAlignment.Top;
@@ -102,7 +102,7 @@ internal sealed class SurprisePanel : Grid
 
         Button Arrow(string shape, int to, string tip)
         {
-            Button arrow = Soft.Button("", "Round", () => { RikoSounds.Play(RikoSound.Tick); ShowLetters(letters, to, friend, closed); });
+            Button arrow = Soft.Button("", "Round", () => { RikoSounds.Play(RikoSound.Page); ShowLetters(letters, to, friend, closed); });
             arrow.Tag = shape;
             arrow.ToolTip = tip;
             arrow.IsEnabled = to >= 0 && to < letters.Count;

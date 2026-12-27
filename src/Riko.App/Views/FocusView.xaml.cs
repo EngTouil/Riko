@@ -96,7 +96,7 @@ public partial class FocusView : UserControl
         Desk.SetRunning(!garden);
         if (garden) Garden.Render();
         Motion.FadeIn(garden ? Garden : TimerPage, fromY: 14, seconds: 0.3);
-        RikoSounds.Play(RikoSound.Tab);
+        RikoSounds.Play(RikoSound.Page);
     }
 
     // ------------------------------------------------------------------ the task

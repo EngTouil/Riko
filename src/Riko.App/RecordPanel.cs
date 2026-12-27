@@ -32,11 +32,11 @@ internal sealed class RecordPanel : Grid
     {
         Visibility = Visibility.Collapsed;
         var shade = new Border { Background = new SolidColorBrush(Color.FromArgb(0x70, 0x1A, 0x14, 0x12)) };
-        shade.MouseLeftButtonDown += (_, e) => { e.Handled = true; Close(); };
+        shade.MouseLeftButtonDown += (_, e) => { e.Handled = true; RikoSounds.Play(RikoSound.Close); Close(); };
         Children.Add(shade);
 
         TextBlock title = Soft.Text("Record player", size: 16, bold: true);
-        Button close = Soft.Button("", "Round", Close);
+        Button close = Soft.Button("", "Round", () => { RikoSounds.Play(RikoSound.Close); Close(); });
         close.ToolTip = "Close. The music goes on.";
         close.HorizontalAlignment = HorizontalAlignment.Right;
         close.VerticalAlignment = VerticalAlignment.Top;
@@ -62,7 +62,7 @@ internal sealed class RecordPanel : Grid
         volume.Margin = new Thickness(0, 0, 12, 0);
         _percent.Width = 38;
         _percent.TextAlignment = TextAlignment.Right;
-        _stop = Soft.Button("Stop", "TagButton", () => { RecordPlayer.Stop(); RikoSounds.Play(RikoSound.Tick); Draw(); });
+        _stop = Soft.Button("Stop", "TagButton", () => { RecordPlayer.Stop(); RikoSounds.Play(RikoSound.Needle); Draw(); });
         _stop.Margin = new Thickness(12, 0, 0, 0);
         _stop.VerticalAlignment = VerticalAlignment.Center;
         var foot = new DockPanel { Height = 30 };
@@ -117,7 +117,7 @@ internal sealed class RecordPanel : Grid
     /// <summary>The one that plays: a click stops it. Another one: it takes over.</summary>
     private void Pick(MusicRecord record)
     {
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Needle);
         if (RecordPlayer.Now == record) RecordPlayer.Stop();
         else
         {

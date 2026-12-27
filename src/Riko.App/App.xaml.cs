@@ -86,6 +86,7 @@ public partial class App : Application
         TakePresents();
         Wardrobe.Apply(_wallet);
         RikoSounds.Apply(_settings.Effective());
+        RikoSounds.ListenToButtons();
         RikoSounds.IsFocusing = () => _focus.Phase == FocusPhase.Focus;
         _moodSaver.Tick += (_, _) =>
         {
@@ -154,7 +155,6 @@ public partial class App : Application
         {
             _mood.TaskDone();
             _bird?.NoticeMe();
-            RikoSounds.Play(RikoSound.Pop);
         };
         main.GamePlayed += (rival, _) =>
         {
@@ -208,6 +208,7 @@ public partial class App : Application
             Sleep = on => { sleeping = on; bird.SetSleepMode(on); },
             Quit = () =>
             {
+                RikoSounds.Close();       // silent at once, also in the middle of his song
                 main.AllowClose = true;   // the main window normally only hides when closed
                 Shutdown();
             },
@@ -293,6 +294,7 @@ public partial class App : Application
     /// </summary>
     private void OnGameChanged()
     {
+        if (GameGuard.IsGameRunning) RikoSounds.Hush();
         if (GameGuard.IsGameRunning && _settings.CloseForGames)
         {
             // Extra safe: not even in the list of running programs. Everything is saved on the way out.
@@ -351,6 +353,7 @@ public partial class App : Application
 
     private void StartFocus(FocusPreset preset, TodoItem? task)
     {
+        RikoSounds.Play(RikoSound.Calm);
         _focusPausedForGame = false;
         _focusTask = task;
         _garden.Begin(preset, DateTime.Now, _rng, task);
@@ -589,6 +592,7 @@ public partial class App : Application
             SaveMood();
             SaveFlock();
         }
+        RikoSounds.Close();
         _tray?.Dispose();
         if (_singleInstance is not null)
         {

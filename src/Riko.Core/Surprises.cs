@@ -124,7 +124,7 @@ public static class Surprises
         }
     }
 
-    /// <summary>You opened it: a letter goes into the letter box, a treasure into the chest in the shop, seeds into your purse.</summary>
+    /// <summary>You opened it: a letter goes into the letter box, a treasure into the chest, seeds into your purse.</summary>
     public static Surprise? Open(SurpriseData data, WalletData wallet, DateTime now)
     {
         if (data.Waiting is not { } gift) return null;

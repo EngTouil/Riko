@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -151,6 +152,7 @@ public sealed partial class RikoRoom : Grid
             if (IsDecorating) StopDecorating();
             _records.Close();
             _tick.Stop();
+            RikoSounds.Around(default);
             _surprise.Close();
             EndMoment();
             _outside.SetRunning(false);
@@ -240,7 +242,7 @@ public sealed partial class RikoRoom : Grid
         for (int i = 0; i < 6; i++) { int frame = i; After(0.16 * i, () => { Show(smoke, $"smoke{frame % 2}"); Place(smoke, 49, 38 - frame); smoke.Opacity = 1 - frame * 0.16; }); }
         After(1, () => _shine.Children.Remove(smoke));
         CandleBlown?.Invoke();
-        RikoSounds.Play(RikoSound.Fanfare);
+        RikoSounds.Play(RikoSound.Done);
         _mood.Played();
         After(0.3, () => { if (CanMove && !_body.Player.IsPlayingOnce) _body.PlayOnce("dance_jump"); });
         After(2, () => { if (!_now.Asleep) Say(SpecialDay.Birthday == Birthday.Rikos ? "Thank you! I wished for one more year with you." : "Yay! I won't ask what you wished for. (What was it?)", 5); });
@@ -302,6 +304,8 @@ public sealed partial class RikoRoom : Grid
     {
         MindTheBubble();
         _flicker++;
+        bool looking = Window.GetWindow(this)?.IsActive == true;          // working in another window: quiet
+        RikoSounds.Around(!looking ? default : new(_outside.Weather == Weather.Rain, _plan.Shown.Any(t => t.Thing.Use == RoomUse.Fire && IsOn(t.Thing.Id)), _plan.Shown.Any(t => t.Thing.Use == RoomUse.Tank)));
         if (_flame is not null) Show(_flame, $"flame{_flicker % 2}");
         Burn();
         MoveThings();
@@ -430,6 +434,7 @@ public sealed partial class RikoRoom : Grid
         _onArrive = null;
         if (_spot.Name is "swing" or "horse")
         {
+            if (_spot.Name == "horse") RikoSounds.Play(RikoSound.Horse);
             _swingStart = _clock.Elapsed;
             _frames.Start();
             _nextMove = DateTime.UtcNow.AddSeconds(12 + _rng.NextDouble() * 10);     // enjoys it for a while
@@ -477,7 +482,6 @@ public sealed partial class RikoRoom : Grid
             return;
         }
         _body.ReactToClick();
-        RikoSounds.Play(RikoSound.Giggle);
     }
 
     private void WatchPetting()
@@ -511,6 +515,7 @@ public sealed partial class RikoRoom : Grid
     private void ClickWindow()
     {
         if (_starFlies) { Wish(); return; }
+        RikoSounds.Play(RikoSound.Piece);              // knock knock
         if (Often(_windowClicks, 3, 5) && _pigeon.Visibility != Visibility.Visible)
         {
             // Knock knock knock: somebody comes to look.
@@ -541,7 +546,7 @@ public sealed partial class RikoRoom : Grid
         _treat.RenderTransform = new TranslateTransform();
         _treat.RenderTransform.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(-60, 0, TimeSpan.FromSeconds(0.5)) { EasingFunction = new BounceEase { Bounces = 2, Bounciness = 3 } });
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Bowl);
         After(0.6, GoEat);
     }
 
@@ -570,7 +575,8 @@ public sealed partial class RikoRoom : Grid
             {
                 _treat.Visibility = Visibility.Collapsed;
                 _mood.Ate();
-                RikoSounds.Play(RikoSound.HappyTrill);
+                RikoSounds.Play(RikoSound.Crunch);
+                After(0.5, () => RikoSounds.Play(RikoSound.Trill));
                 if (_home.TreatsLeft(DateTime.Now) == 0) After(1.2, () => Say("Mmm. That was the last one for me today!", 3.5));
                 else if (_rng.Next(2) == 0) After(1.2, () => Say(new[] { "Yum!", "Crunchy!", "My favorite!", "Mmm, thank you!" }[_rng.Next(4)], 2.5));
             });

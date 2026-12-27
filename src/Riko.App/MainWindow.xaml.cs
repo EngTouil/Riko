@@ -153,7 +153,7 @@ public partial class MainWindow : Window
         SettingsPage.DizzyRequested += () => _bird()?.GetDizzy();
 
         MinimizeButton.Click += (_, _) => WindowState = WindowState.Minimized;
-        CloseButton.Click += (_, _) => HideSmooth();
+        CloseButton.Click += (_, _) => { RikoSounds.Play(RikoSound.Close); HideSmooth(); };
         PreviewMouseLeftButtonDown += OnTopPressed;
         PreviewMouseMove += OnTopDragged;
         PreviewMouseLeftButtonUp += (_, _) => _grabbed = null;
@@ -420,7 +420,7 @@ public partial class MainWindow : Window
             Reveal(page);
             return;
         }
-        RikoSounds.Play(RikoSound.Tab);
+        RikoSounds.Play(RikoSound.Page);
         bool ready = Pages.First(p => p.Page == page).View.Visibility == Visibility.Hidden;
         foreach (var (_, view) in Pages) view.Visibility = Away;
         Shape.Show(page);

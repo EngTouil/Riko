@@ -68,7 +68,6 @@ internal sealed class GameTable : Canvas
             {
                 if (bird.IsBusy || Asleep) return;
                 bird.Body.ReactToClick();
-                RikoSounds.Play(RikoSound.Giggle, bird == _friend ? RikoSounds.FriendPitch : 1);
             };
         _tick.Tick += (_, _) => Live();
         _frames.Tick += (_, _) => Frame();

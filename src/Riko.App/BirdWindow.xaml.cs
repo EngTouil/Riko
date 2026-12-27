@@ -92,7 +92,7 @@ public partial class BirdWindow : Window
         _breaks = new BreakTracker(TimeSpan.FromMinutes(settings.BreakMinutes));
         _isNight = IsNightNow();
 
-        _body = new BirdAnimator(Sprite, Anim, LayoutSprite, () => { if (_state == State.Perched) PlayRestingAnimation(); }, _rng);
+        _body = new BirdAnimator(Sprite, Anim, LayoutSprite, () => { if (_state == State.Perched) PlayRestingAnimation(); }, _rng) { OnDesktop = true };
         _player = _body.Player;
 
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = BehaviorTick };
@@ -124,7 +124,7 @@ public partial class BirdWindow : Window
     /// <summary>Called from the tray menu.</summary>
     public void SetSleepMode(bool on)
     {
-        if (on && !_sleepMode && !_idleAsleep) RikoSounds.Play(RikoSound.SleepyPeep);
+        if (on && !_sleepMode && !_idleAsleep) RikoSounds.Play(RikoSound.Sleepy);
         _sleepMode = on;
         if (on)
         {
@@ -180,7 +180,7 @@ public partial class BirdWindow : Window
     private static readonly string[] ShowMoves = { "click_puff", "dance_spin", "dance_jump", "dance_wave", "click_spin", "dance_step", "dance_jump", "dizzy", "click_bow" };
 
     /// <summary>The secret show: everything Riko can do, one after the other, and a bow.</summary>
-    public void CrazyShow() => Perform(ShowMoves, RikoSound.Fanfare);
+    public void CrazyShow() => Perform(ShowMoves, RikoSound.Done);
 
     /// <summary>You wrote his name in your to-do list: a little dance.</summary>
     public void DanceForYou() => Perform(new[] { "dance_step", "dance_spin", "dance_jump", "dance_wave" }, RikoSound.Giggle);
@@ -485,6 +485,7 @@ public partial class BirdWindow : Window
     public void PlayedWith()
     {
         _playfulness.PlayedWith(DateTime.UtcNow);
+        RikoSounds.Touched();
         if (Pace != Pace.Playful) return;
         DateTime walk = DateTime.UtcNow.AddSeconds(_rng.Next(8, 20)), fly = DateTime.UtcNow.AddSeconds(_rng.Next(45, 120));
         if (_nextWalkAt > walk) _nextWalkAt = walk;
@@ -502,7 +503,7 @@ public partial class BirdWindow : Window
         if (!IsFree || !_player.Has(Anim(animation))) return false;
         Face(faceRight);
         _body.PlayOnce(animation);
-        RikoSounds.Play(RikoSound.HappyTrill);
+        RikoSounds.PlayAlone(RikoSound.Trill);
         Mood?.Socialized();
         return true;
     }
@@ -513,7 +514,7 @@ public partial class BirdWindow : Window
         if (!IsFree) return false;
         _chase = path;
         _state = State.Flying;
-        RikoSounds.Play(RikoSound.HappyTrill);
+        RikoSounds.PlayAlone(RikoSound.Trill);
         Play(Anim("fly"));
         _flightClock.Restart();
         _motionTimer.Start();
@@ -569,7 +570,7 @@ public partial class BirdWindow : Window
     private void LeavePerch()
     {
         _hasLeft = true;
-        if (_flapWhenLeaving) RikoSounds.Play(RikoSound.WingFlaps);
+        if (_flapWhenLeaving) RikoSounds.PlayAlone(RikoSound.Wings);
     }
 
     /// <summary>
@@ -597,7 +598,7 @@ public partial class BirdWindow : Window
             Math.Max(work.Left + EdgeMargin, work.Right - EdgeMargin),
             Math.Max(top + 40 * _scale, target.Y - 8 * _scale));   // wander above the perch, not below it
 
-        RikoSounds.Play(RikoSound.WingFlaps);
+        RikoSounds.PlayAlone(RikoSound.Wings);
         _flight = null;
         _state = State.Flying;
         _flightTarget = target;
@@ -648,7 +649,6 @@ public partial class BirdWindow : Window
         {
             // Touchdown: knees bend, a little wobble, wings fold. Once in a while it trips
             // and acts like nothing happened.
-            RikoSounds.Play(RikoSound.LandingChirp);
             _body.PlayOnce(_rng.Next(14) == 0 && !_focusing && !Asleep ? "stumble" : "touchdown");
         }
         ScheduleNextFlight();
@@ -971,7 +971,6 @@ public partial class BirdWindow : Window
             _idleAsleep = true;
             if (!_sleepMode)
             {
-                RikoSounds.Play(RikoSound.SleepyPeep);
                 _body.PlayOnce("fall_asleep");
             }
         }
@@ -1088,7 +1087,8 @@ public partial class BirdWindow : Window
         }
         if (DateTime.UtcNow < RikoSounds.PlayingUntil) return;   // that's Riko's own chirp, not music
         bool wasPlaying = _music.IsPlaying;
-        _music.Update(_audio.Peak(), BehaviorTick);
+        float peak = _audio.Peak();
+        _music.Update(peak > RikoSounds.RoomPeak * 2.5f ? peak : 0, BehaviorTick);      // rain in his room is no music
         if (wasPlaying != _music.IsPlaying)
         {
             // A new song starts with a plain groove; when the music stops, so do the moves.

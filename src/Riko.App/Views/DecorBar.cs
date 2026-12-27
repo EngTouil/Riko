@@ -172,7 +172,7 @@ public sealed class DecorBar : Grid
     {
         if (_room.TakeOut(thing.Id)) return;
         _noRoomUntil = DateTime.UtcNow.AddSeconds(4);
-        RikoSounds.Play(RikoSound.SleepyPeep);
+        RikoSounds.Play(RikoSound.Nope);
         Draw();
         Pixels.After(4.1, () => { if (IsVisible) Draw(); });
     }

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Riko.Core;
 
 namespace Riko.App;
 
@@ -97,6 +98,7 @@ public static class SoftMenu
         line.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
+            RikoSounds.Play(RikoSound.Click);
             Close();
             choice.Do();
         };

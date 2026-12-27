@@ -262,7 +262,7 @@ public partial class BirdWindow
         _freeFlight = null;
         _state = State.Flying;
         _body.Fly(ride.Path.GoesRight);
-        RikoSounds.Play(RikoSound.WingFlaps);
+        RikoSounds.PlayAlone(RikoSound.Wings);
         _flightClock.Restart();
         _motionTimer.Start();
         return true;
@@ -291,7 +291,7 @@ public partial class BirdWindow
             ride.Arrived = true;
             ride.LastTime = t;
             ride.EndsAt = t + 45 + _rng.NextDouble() * 45;
-            RikoSounds.Play(RikoSound.LandingChirp);
+            RikoSounds.PlayAlone(RikoSound.Land);
             Play(Anim("idle"));
             return;
         }

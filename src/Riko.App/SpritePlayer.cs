@@ -25,7 +25,11 @@ public sealed class SpritePlayer
     private Clip? _current;
     private int _run;
     private readonly System.Diagnostics.Stopwatch _shown = new();   // how long the current picture has been up
+    private bool _quietly;
     private int _late;             // milliseconds the pictures are behind; the next ones catch up, so singing stays on the music
+    /// <summary>A picture is shown: which animation, from which moment to which (milliseconds from its start).</summary>
+    public event Action<string, int, int>? Shown;
+
     private Action? _onFinished;   // set for animations that play once instead of looping
 
     public string? CurrentName { get; private set; }
@@ -67,7 +71,9 @@ public sealed class SpritePlayer
         _onFinished = onFinished;
         _run = start;
         _late = 0;
+        _quietly = start > 0;            // the loop only goes on in another position
         ShowRun();
+        _quietly = false;
     }
 
     /// <summary>How long an animation takes, in milliseconds.</summary>
@@ -106,7 +112,10 @@ public sealed class SpritePlayer
 
     public void Resume()
     {
-        if (_current is not null) ShowRun();
+        if (_current is null) return;
+        _quietly = true;                 // the same picture again
+        ShowRun();
+        _quietly = false;
     }
 
     private void Advance()
@@ -138,5 +147,9 @@ public sealed class SpritePlayer
             _timer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, run.Ms - _late));
             _timer.Start();
         }
+        if (Shown is not { } shown || _quietly) return;
+        int from = 0;
+        for (int i = 0; i < _run; i++) from += clip.Runs[i].Ms;
+        shown(CurrentName!, from, from + run.Ms);
     }
 }

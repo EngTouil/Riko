@@ -44,6 +44,29 @@ public sealed class BirdAnimator
         _rng = rng;
         _acts = new IdleActs(rng, DateTime.UtcNow);
         _headTimer.Tick += (_, _) => StepHead();
+        _player.Shown += Hear;
+    }
+
+    /// <summary>Set for the birds on the desktop: on their own they are quiet (see <see cref="QuietBird"/>).</summary>
+    public bool OnDesktop { get; init; }
+
+    /// <summary>The wings, the feet, a yawn: every sound belongs to a picture, so it always fits.</summary>
+    private void Hear(string fullName, int from, int to)
+    {
+        bool friend = fullName.StartsWith("friend_");
+        string move = (friend ? fullName[7..] : fullName).Split('~')[0];                  // "walk~pink": the color makes no sound
+        for (int cut = move.Length; cut > 0; cut = move.LastIndexOf('_', cut - 1))         // "yawn_night" sounds like "yawn"
+        {
+            var sounds = SoundList.OfMove(move[..cut]);
+            if (sounds.Count == 0) continue;
+            foreach (var (ms, sound) in sounds)
+            {
+                if (ms < from || ms >= to) continue;
+                if (OnDesktop) RikoSounds.PlayAlone(sound, friend);
+                else RikoSounds.Play(sound, friend);
+            }
+            return;
+        }
     }
 
     private int _clothes = Wardrobe.Changes;
@@ -192,7 +215,8 @@ public sealed class BirdAnimator
     {
         _held.Reset(FacingRight);
         _heldClock.Restart();
-        Play(_name($"held_{HeldPose.Middle}"));
+        Play(_name($"held_{HeldPose.Middle}"));                                     // this also ends his song
+        RikoSounds.Play(RikoSound.Squeak, _name("idle").StartsWith("friend_"));
     }
 
     /// <summary>While you carry the bird. Speeds in physical pixels per second.</summary>

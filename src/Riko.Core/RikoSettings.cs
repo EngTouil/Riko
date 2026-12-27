@@ -48,10 +48,13 @@ public sealed class RikoSettings
     public bool CursorThief { get; set; } = true;
     /// <summary>Peekaboo from the screen edge, staring and silent screen tapping.</summary>
     public bool Playful { get; set; } = true;
-    /// <summary>Little 8-bit chirps.</summary>
+    /// <summary>All the little sounds.</summary>
     public bool Sounds { get; set; } = false;   // off until you turn it on
-    /// <summary>Sound volume, 0–100. Quiet by default.</summary>
-    public int Volume { get; set; } = 20;
+    /// <summary>Sound volume, 0–100. Quiet by default. (Another name in the file than before 1.8: the old beeps were much louder.)</summary>
+    [JsonPropertyName("SoundVolume")]
+    public int Volume { get; set; } = 50;
+    /// <summary>Rain, the fire and the fish tank while you look at his room.</summary>
+    public bool RoomSounds { get; set; } = true;
     /// <summary>A little thought in a speech bubble when you go back to the desktop.</summary>
     public bool Quotes { get; set; } = true;
     [JsonConverter(typeof(JsonStringEnumConverter<HowOften>))]
@@ -64,7 +67,7 @@ public sealed class RikoSettings
     public bool Surprises { get; set; } = true;
     /// <summary>Once you're close friends, Riko sometimes rides on your resting cursor.</summary>
     public bool RideCursor { get; set; } = true;
-    /// <summary>Riko's own sound when you click it (separate from the 8-bit chirps).</summary>
+    /// <summary>Riko's own sound when you click it (separate from the other sounds).</summary>
     public bool ClickSound { get; set; } = true;
     /// <summary>The song's own volume, 0–100.</summary>
     public int SongVolume { get; set; } = 100;

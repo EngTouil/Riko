@@ -93,6 +93,7 @@ public partial class TodoView : UserControl
         TodoItem? item = _list?.Add(Input.Text);
         if (item is null) return;
         Input.Clear();
+        RikoSounds.Play(RikoSound.Card);
         _fadeIn.Add(item.Id);
         AfterChange();
         SmoothScroll.Stop(Scroller);
@@ -105,6 +106,7 @@ public partial class TodoView : UserControl
         if (_list is null || e.DataObject.GetData(DataFormats.UnicodeText) is not string text || !text.Trim().Contains('\n')) return;
         e.CancelCommand();
         foreach (TodoItem item in _list.AddLines(text)) _fadeIn.Add(item.Id);
+        RikoSounds.Play(RikoSound.Card);
         AfterChange();
         SmoothScroll.Stop(Scroller);
         Scroller.ScrollToTop();
@@ -170,7 +172,7 @@ public partial class TodoView : UserControl
         Render();
         FinishedArrow.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(show ? 0 : 90, show ? 90 : 0, TimeSpan.FromSeconds(0.2)) { FillBehavior = FillBehavior.Stop });
         if (show) Motion.FadeIn(FinishedPanel, fromY: -6, seconds: 0.25);
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Page);
     }
 
     private void DrawProgress(bool animate)
@@ -349,7 +351,7 @@ public partial class TodoView : UserControl
         if (_list is null || _busy) return;
         _list.ToggleStar(item.Id);
         _fadeIn.Add(item.Id);
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.SwitchOn);
         AfterChange();
     }
 
@@ -400,6 +402,7 @@ public partial class TodoView : UserControl
     {
         if (_list is null || _busy) return;
         TodoList.Removed removed = _list.Remove(which);
+        RikoSounds.Play(RikoSound.Crumple);
         if (removed.Tasks.Count == 0) return;
         _removed = removed;
         UndoText.Text = removed.Tasks.Count == 1 ? $"Deleted “{removed.Tasks[0].Item.Text}”" : $"Deleted {removed.Tasks.Count} tasks";
@@ -433,6 +436,8 @@ public partial class TodoView : UserControl
         if (_list is null || _busy) return;
         bool nowDone = _list.Toggle(item.Id);
         _save?.Invoke();
+        RikoSounds.Play(nowDone ? RikoSound.Check : RikoSound.Card);
+        if (nowDone && !_list.Open().Any()) Pixels.After(0.3, () => RikoSounds.Play(RikoSound.Success));      // everything is done!
         if (nowDone) TaskCompleted?.Invoke();
         DrawProgress(animate: true);
 
@@ -495,7 +500,7 @@ public partial class TodoView : UserControl
         card.LostMouseCapture += (_, _) => Land();
         card.CaptureMouse();
         CompositionTarget.Rendering += DragFrame;      // smooth, and it scrolls near the edges
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Cup);
         MoveDrag();
     }
 
@@ -539,6 +544,7 @@ public partial class TodoView : UserControl
     {
         if (_drag is not { Landing: false } drag) return;
         drag.Landing = true;
+        RikoSounds.Play(RikoSound.Put);
         CompositionTarget.Rendering -= DragFrame;
         var me = drag.Group[drag.From];
         double way = 0;

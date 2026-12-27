@@ -33,14 +33,17 @@ public sealed class ShopView : UserControl
     private readonly TextBox _code;
     private readonly Button _use;
     private readonly Dictionary<ShopItem, Card> _cards = new();
-    private readonly SurprisePanel _chest = new();
     private readonly Random _rng = new();
+    private readonly SurprisePanel _panel = new();
+    private readonly Image _chest = ChestPicture();
+    private readonly TextBlock _found = Soft.Text("", "Muted", 12);
+    private readonly Button _treasures;
 
     private WalletData _wallet = new();
     private FlockFriend _bird = new();
     private Func<int> _days = () => 1;
     private ShopItem? _picked;
-    private bool _filling, _running, _checking, _night;
+    private bool _filling, _running, _checking, _night, _opening;
     private DateTime _answerUntil;
 
     /// <summary>Seeds, things or clothes changed: save them, and dress the birds.</summary>
@@ -49,7 +52,7 @@ public sealed class ShopView : UserControl
     public event Action<string>? Placed;
     /// <summary>Is it in the room now?</summary>
     public Func<string, bool> IsInRoom { get; set; } = _ => false;
-    /// <summary>What is in the little chest.</summary>
+    /// <summary>What Riko found for you: the button on the counter opens it.</summary>
     public Func<SurpriseData> Treasures { get; set; } = () => new();
     /// <summary>Something to celebrate.</summary>
     public event Action? Party;
@@ -99,7 +102,17 @@ public sealed class ShopView : UserControl
         _shelf.Width = Side + 10;                        // the same with and without a scroll bar
         _shelf.HorizontalAlignment = HorizontalAlignment.Left;
         var right = new Grid { Width = Side, HorizontalAlignment = HorizontalAlignment.Right, Children = { _shelfRoom, _empty, act } };
-        var middle = new Grid { Height = _scene.Height, Margin = new Thickness(0, 6, 0, 0), Children = { _scene, right } };
+        // The treasures are one more choice, on the front of the counter.
+        TextBlock treasures = Soft.Text("Treasures", size: 13, bold: true);
+        treasures.TextWrapping = _found.TextWrapping = TextWrapping.NoWrap;
+        _treasures = Soft.Button("", "SoftButton", OpenTreasures);
+        _treasures.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { _chest, new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { treasures, _found } } } };
+        _treasures.ToolTip = "What Riko found for you";
+        (_treasures.Width, _treasures.Height, _treasures.Padding) = (144, 56, new Thickness(8, 0, 8, 0));
+        _treasures.HorizontalAlignment = HorizontalAlignment.Left;
+        _treasures.VerticalAlignment = VerticalAlignment.Top;
+        _treasures.Margin = new Thickness(186, 292, 0, 0);
+        var middle = new Grid { Height = _scene.Height, Margin = new Thickness(0, 6, 0, 0), Children = { _scene, _treasures, right } };
 
         // Your seeds today, and a place for a promo code.
         var track = new Border { Width = BarWide, Height = 6, CornerRadius = new CornerRadius(3), Child = _bar, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 14, 0) };
@@ -126,8 +139,32 @@ public sealed class ShopView : UserControl
 
         foreach (ShopItem item in Shop.Items.Concat(Shop.ForRoom).Concat(Shop.Colors)) _cards[item] = new Card(item, () => Pick(item));
         var page = new StackPanel { Width = Wide, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = { top, middle, bottom } };
-        _scene.ChestClicked += OpenChest;
-        Content = new Grid { Children = { page, _chest } };
+        Content = new Grid { Children = { page, _panel } };
+    }
+
+    private static Image ChestPicture()
+    {
+        BitmapSource closed = SpriteAssets.Picture("s_chest0.png");
+        var chest = new Image { Source = closed, Width = closed.PixelWidth * 3, Height = closed.PixelHeight * 3, Stretch = Stretch.Fill, VerticalAlignment = VerticalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(chest, BitmapScalingMode.NearestNeighbor);
+        return chest;
+    }
+
+    /// <summary>First you see the lid open, then what is in it.</summary>
+    private void OpenTreasures()
+    {
+        if (_opening || _panel.IsOpen) return;
+        _opening = true;
+        _chest.Source = SpriteAssets.Picture("s_chest1.png");
+        RikoSounds.Play(RikoSound.Chest);
+        Pixels.After(0.3, () =>
+        {
+            _opening = false;
+            if (_running) _panel.ShowTreasures(Treasures(), CloseLid);
+            else CloseLid();
+        });
+
+        void CloseLid() => _chest.Source = SpriteAssets.Picture("s_chest0.png");
     }
 
     private static Border Box(Thickness padding, UIElement child)
@@ -159,18 +196,6 @@ public sealed class ShopView : UserControl
         _bird = friend;
         _days = days;
         Fill();
-    }
-
-    /// <summary>The little chest on the shelf: the treasures Riko found for you.</summary>
-    private void OpenChest()
-    {
-        _scene.OpenChest(true);
-        RikoSounds.Play(RikoSound.Tab);
-        Pixels.After(0.35, () =>                                   // first you see the lid open
-        {
-            if (_running) _chest.ShowTreasures(Treasures(), () => _scene.OpenChest(false));
-            else _scene.OpenChest(false);
-        });
     }
 
     private bool ForFriend => _friendTab.IsChecked == true;
@@ -211,10 +236,10 @@ public sealed class ShopView : UserControl
             if (!Mine) Pixels.After(0.5, () => { if (_running && _picked is null) _scene.Say(ForRoom ? OneOf("Welcome! Look around.", "Something for the room?") : OneOf("Welcome! Look around.", "Hello! Try something on.", "Oh, a customer!")); });
             return;
         }
-        _chest.Close();
         _picked = null;
         _scene.ShowThing(null);
         _scene.TryOn(Wardrobe.Of(ForFriend), hop: false);        // what he only tried on stays in the shop
+        _panel.Close();
         _code.Clear();
         _answerUntil = default;
     }
@@ -225,7 +250,7 @@ public sealed class ShopView : UserControl
     {
         if (_filling) return;
         _picked = null;
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Page);
         Fill();
         ShowBird();
         Motion.FadeIn(_shelf, 6, 0.2);
@@ -277,6 +302,7 @@ public sealed class ShopView : UserControl
                 missing > 0 ? $"{SeedPurse.Words(missing)} more {(missing == 1 ? "seed" : "seeds")} to go." : now.About;
         }
 
+        _found.Text = $"{Treasures().Treasures.Count} of {Riko.Core.Treasures.All.Count}";
         int today = _wallet.Today(Clock.Now);
         _today.Text = today >= WalletData.PerDay ? $"All {WalletData.PerDay} for today" : $"{today} of {WalletData.PerDay} today";
         _bar.Width = BarWide * today / WalletData.PerDay;
@@ -300,7 +326,7 @@ public sealed class ShopView : UserControl
     {
         bool again = item == _picked;
         _picked = again ? null : item;
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(ForRoom || again || Feathering ? RikoSound.Click : RikoSound.Cloth);
         if (ForRoom) _scene.ShowThing(_picked?.Id);
         else _scene.TryOn(Wardrobe.Outfit(_wallet, ForFriend, _picked), hop: !again);
         Draw();
@@ -311,7 +337,7 @@ public sealed class ShopView : UserControl
         if (_picked is not { } item || !Shop.Buy(_wallet, item)) return;
         if (!ForRoom) Use(item);
         Changed?.Invoke();
-        RikoSounds.Play(item.Price >= Shop.Special ? RikoSound.Fanfare : RikoSound.HappyTrill);
+        RikoSounds.Play(RikoSound.Seeds);
         if (item.Price >= Shop.Special) Party?.Invoke();
         if (!ForRoom) _scene.TryOn(Wardrobe.Outfit(_wallet, ForFriend), hop: true);
         _scene.Say(ForRoom ? OneOf("Good choice!", "Where will it stand?", "His room will love it!", "Careful, it's new!") : OneOf("Good choice!", "It fits perfectly!", "Ooh, look at you!", "Thank you! Come again!"));
@@ -331,7 +357,7 @@ public sealed class ShopView : UserControl
         if (!Use(off ? null : item)) return;
         if (off) _picked = null;
         Changed?.Invoke();
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Cloth);
         _scene.TryOn(Wardrobe.Outfit(_wallet, ForFriend), hop: true);
         Draw();
     }
@@ -359,7 +385,8 @@ public sealed class ShopView : UserControl
         Motion.FadeIn(_how, 4, 0.2);
         if (result != CodeResult.Yes) return;
         Changed?.Invoke();
-        RikoSounds.Play(RikoSound.HappyTrill);
+        RikoSounds.Play(RikoSound.Seeds);
+        RikoSounds.Play(RikoSound.Success);
         Party?.Invoke();
         Draw();
     }

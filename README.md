@@ -93,11 +93,11 @@ No app can promise how every anti-cheat will judge it, because their rules are p
 Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows.
 
 - `run.bat` builds and starts Riko
-- `try-surprises.bat` starts Riko with the next surprise right away
-- `test.bat` runs the automatic tests
+- `tools\try-surprises.bat` starts Riko with the next surprise right away
+- `tools\test.bat` runs the automatic tests
 - `publish.bat` makes `publish\Riko.exe` and, with [Inno Setup](https://jrsoftware.org/isdl.php) 6 or 7 installed, the installer
 
-The three songs of the record player come with the installer only. They were made with ElevenLabs and are not part of the source code or its license. Without them everything else works.
+The three songs of the record player and the small sounds come with the released app only. They were made with ElevenLabs and are not part of the source code or its license. Without them everything else works.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 

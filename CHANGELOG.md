@@ -2,11 +2,22 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.8.0: Little sounds
+- All new sounds, soft ones of wood, paper and small bells. The old 8-bit beeps are gone
+- Riko chirps like a real little cockatiel, and his friend has her own, higher voice
+- Every button, tab, switch and slider answers, and so do the shop, the to-do list, the games, letters, gifts and everything in his room
+- You hear his wings, a landing, tiny steps, a yawn, and seeds in his beak. Always together with the picture
+- Rain on the window, the fireplace and the fish tank, very quiet, only while you look at his room. They have their own switch
+- On the desktop he stays quiet on his own. You mostly hear him when you play with him
+- Sounds play together now and never cut each other off. A double click is one sound, and nothing sounds the same twice in a row
+- Sounds are off until you want them: the welcome tour asks, or Settings, Sounds
+- "Let's focus!" starts with a calm bowl. While you focus Riko is quiet, and only what you press answers. Silent during games and presentations. His song stops at once when you quit
+
 ## 1.7.0: Little surprises
 - About twice a week something waits on the floor of Riko's room, never two on one day. Riko tells you when you open his window
 - Letters: funny stories from his day, kind words when you worked a lot, and special ones for 30 days, 100 days and every year together. Sometimes his friend takes the pencil
 - A red letter box keeps all your letters, to read again
-- Little treasures to collect: twelve of them, from a shiny button to a moon pebble, in a small chest in the shop. Click it to open it
+- Little treasures to collect: twelve of them, from a shiny button to a moon pebble, in a small wooden chest. Open them with the Treasures button on the shop counter
 - Sometimes a few seeds for your purse
 - Rare moments: a shooting star to wish on, a butterfly that comes in through the window, and an evening when the lights go out
 - A rainbow after the rain, in his room and on the branch

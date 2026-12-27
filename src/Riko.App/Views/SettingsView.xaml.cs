@@ -104,7 +104,6 @@ public partial class SettingsView : UserControl
         SyncAll();
         SettingsChanged?.Invoke(_settings.Clone());
         if (!touched) return;
-        RikoSounds.Play(RikoSound.Tick);
         Touched?.Invoke();
     }
 
@@ -157,10 +156,12 @@ public partial class SettingsView : UserControl
         Switch(card, "Song when you click him", "Sings his little song", "Click without dragging. He sings with every note, and stops if you pick him up.",
                s => s.ClickSound, (s, on) => s.ClickSound = on, quiet: true);
         Volume(card, "Song volume", s => s.SongVolume, (s, v) => s.SongVolume = v, s => s.ClickSound, RikoSounds.PreviewSong);
-        Switch(card, "Chirps", "Tiny 8-bit sounds, also in this window", "Quiet while you focus and during presentations.",
+        Switch(card, "Sounds", "Soft little sounds for Riko and this window", "Riko is quiet while you focus; only what you press answers. Silent during games and presentations. On the desktop you mostly hear him when you play with him.",
                s => s.Sounds, (s, on) => s.Sounds = on, quiet: true);
-        Volume(card, "Chirp volume", s => s.Volume, (s, v) => s.Volume = v, s => s.Sounds || s.EndSound == true,
-               () => RikoSounds.Preview(RikoSound.LandingChirp), last: true);
+        Volume(card, "Sound volume", s => s.Volume, (s, v) => s.Volume = v, s => s.Sounds || s.EndSound == true,
+               RikoSounds.Preview);
+        Switch(card, "Room sounds", "Rain, the fireplace and the fish tank, very quiet", "Only while you look at his room, and only when Sounds is on.",
+               s => s.RoomSounds, (s, on) => s.RoomSounds = on, quiet: true, last: true);
     }
 
     private void BuildFocus(StackPanel page)
@@ -170,7 +171,7 @@ public partial class SettingsView : UserControl
                s => s.BreakReminder, (s, on) => s.BreakReminder = on);
         Choice(card, "Remind me after", "Minutes of work", null, RikoSettings.BreakChoices.Select(m => ($"{m} min", m)).ToArray(),
                s => s.BreakMinutes, (s, v) => s.BreakMinutes = v, s => s.BreakReminder);
-        Switch(card, "Sound at the end", "A small ta-da when a focus session ends", "It uses the chirp volume, and works even when the chirps are off.",
+        Switch(card, "Sound at the end", "A small music box when a focus session ends", "It uses the sound volume, and works even when the sounds are off.",
                s => s.EndSound == true, (s, on) => s.EndSound = on, quiet: true, last: true);
     }
 
@@ -501,7 +502,6 @@ public partial class SettingsView : UserControl
             Scroller.ScrollToTop();
             if (!IsVisible) return;
             Motion.FadeIn(page, 10, 0.26);
-            RikoSounds.Play(RikoSound.Tick);
         };
         MenuPanel.Children.Add(item);
         _groups[item] = page;

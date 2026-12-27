@@ -95,7 +95,7 @@ public sealed class BranchScene : Canvas
         Clickable(_lantern, () =>
         {
             _lanternOff = !_lanternOff;
-            RikoSounds.Play(RikoSound.Tick);
+            RikoSounds.Play(RikoSound.Lamp);
             LookOutside();
         });
         Clickable(_bush, ClickBush);
@@ -213,6 +213,7 @@ public sealed class BranchScene : Canvas
 
     private void DropLeaves(int count)
     {
+        if (count > 1) RikoSounds.Play(RikoSound.Leaves);         // one leaf falls without a sound
         string season = Outside.SeasonOf(Clock.Now).ToString().ToLowerInvariant();
         for (int i = 0; i < count && _leaves.Count < 24; i++)
         {
@@ -673,7 +674,7 @@ public sealed class BranchScene : Canvas
         _bugX = null;
         _bugCaught = false;
         _bug.Visibility = Visibility.Collapsed;
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Crunch);
         await peck;
         Say(bird, new[] { "Crunchy.", "Sorry, little one.", "Hm. Tastes like red.", "What ladybug?" }[_rng.Next(4)], 2.8);
         await (bird == _riko ? _friend : _riko).Do("startled", stop);
@@ -705,7 +706,6 @@ public sealed class BranchScene : Canvas
         if (_asleep) { bird.Body.PlayOnce("startled"); return; }
         if (bird == _friend) _who.Mood.Played();
         bird.Body.ReactToClick();
-        RikoSounds.Play(RikoSound.Giggle);
     }
 
     private bool _found;

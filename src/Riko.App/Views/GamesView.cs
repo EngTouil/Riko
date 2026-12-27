@@ -328,12 +328,13 @@ public sealed class GamesView : UserControl
         _after.Visibility = Visibility.Visible;
         Motion.FadeIn(_after, 6, 0.25);
 
+        if (rival == Rival.Alone || result != 0) RikoSounds.Play(rival == Rival.Alone || result > 0 ? RikoSound.Success : RikoSound.Lose);
         BranchBird bird = _table.Rival, other = _table.Watcher;
-        double pitch = rival == Rival.Friend ? RikoSounds.FriendPitch : 1;
+        bool friend = rival == Rival.Friend;
         if (other.Picture.Visibility == Visibility.Visible) _table.Meanwhile(() => _table.Act(stop => other.Do(_table.Rng.Next(2) == 0 ? "dance_jump" : "click_puff", stop)));
         if (rival == Rival.Alone || result < 0)
         {
-            RikoSounds.Play(RikoSound.HappyTrill, pitch);
+            Pixels.After(0.6, () => RikoSounds.Play(RikoSound.Trill, friend));
             if (rival == Rival.Alone) _table.Say(bird, record ? "Wow! A record!" : "Nice! I would have needed more.", 4);
             else _table.Say(bird, BirdWins[_table.Rng.Next(BirdWins.Length)], 4);
             await _table.Act(stop => bird.Do("dance_jump", stop));
@@ -354,7 +355,6 @@ public sealed class GamesView : UserControl
                 break;
             case 1:
                 _table.Say(bird, "Well played!", 4);
-                RikoSounds.Play(RikoSound.Giggle, pitch);
                 await _table.Act(stop => bird.Do("click_bow", stop));
                 break;
             default:

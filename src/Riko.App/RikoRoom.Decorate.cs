@@ -334,12 +334,12 @@ public sealed partial class RikoRoom
         {
             case RoomUse.Light or RoomUse.Fire or RoomUse.Tv:
                 _switched[thing.Id] = !IsSwitchedOn(thing.Id);
-                RikoSounds.Play(RikoSound.Tick);
+                RikoSounds.Play(RikoSound.Lamp);
                 DrawLight();
                 break;
             case RoomUse.Plant:
                 Wiggle(thing.Id == RoomCatalog.Garden ? _grown : _views[thing.Id]);
-                RikoSounds.Play(RikoSound.Tick);
+                RikoSounds.Play(RikoSound.Leaves);
                 break;
             case RoomUse.Wardrobe: WardrobeOpened?.Invoke(); break;
             case RoomUse.Music: ChooseRecord(); break;
@@ -347,19 +347,19 @@ public sealed partial class RikoRoom
             case RoomUse.Bowl: ClickBowl(); break;
             case RoomUse.Clock:
                 Wiggle(_views[thing.Id]);
-                RikoSounds.Play(RikoSound.LandingChirp);
+                RikoSounds.Play(RikoSound.Clock);
                 if (CanMove) Say($"Cuckoo! It's {Clock.Now:t}.", 3);
                 break;
             case RoomUse.Picture:
                 Wiggle(_views[thing.Id]);
-                RikoSounds.Play(RikoSound.Tick);
+                RikoSounds.Play(RikoSound.Piece);
                 if (CanMove && _rng.Next(2) == 0) Say(thing.Id switch { "f_pic_hills" => "One day I'll fly there.", "f_pic_friends" => "That's us! I'm the handsome one.", _ => "That's me. Great artist, wasn't it?" }, 3);
                 break;
             default:
                 if (thing.Use == RoomUse.Ball) Roll(away: _rng.Next(2) == 0);
                 if (thing.Use == RoomUse.Bell) Ring();
                 if (thing.Use == RoomUse.Train) Drive();
-                if (thing.Use == RoomUse.Tank) RikoSounds.Play(RikoSound.Pop);
+                if (thing.Use == RoomUse.Tank) RikoSounds.Play(RikoSound.Bubbles);
                 if (CanMove && !_now.Focusing && _spot.Thing != thing.Id && SpotAt(thing.Id) is { } spot) FlyTo(spot);
                 break;
         }
@@ -368,7 +368,7 @@ public sealed partial class RikoRoom
     /// <summary>The records, and how loud. It only plays when you ask for it.</summary>
     private void ChooseRecord()
     {
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Click);
         if (RecordPlayer.Records.Count == 0) { if (CanMove) Say("My records are missing! They come with the installer.", 4); return; }
         HideBubble();
         RecordPlayer.SetVolume(_home.RecordVolume);
@@ -402,7 +402,7 @@ public sealed partial class RikoRoom
     {
         if (_spot.Name != "bath" || !Sitting || _plan.Where(_spot.Thing) is not { } bath) return;
         Image drops = Put(_shine, "f_splash0", bath.X, bath.Y - 14);
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Splash);
         After(0.12, () => Show(drops, "f_splash1"));
         After(0.26, () => Show(drops, "f_splash2"));
         After(0.42, () => _shine.Children.Remove(drops));
@@ -419,7 +419,7 @@ public sealed partial class RikoRoom
         var there = new DoubleAnimation(train.X * U, (train.X + far) * U, TimeSpan.FromSeconds(1 + Math.Abs(far) / 32)) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }, AutoReverse = true, FillBehavior = FillBehavior.Stop };
         there.Completed += (_, _) => _driving = false;
         _views["f_train"].BeginAnimation(Canvas.LeftProperty, there);
-        RikoSounds.Play(RikoSound.WingFlaps);
+        RikoSounds.Play(RikoSound.Train);
     }
 
     private void Ring()
@@ -441,7 +441,7 @@ public sealed partial class RikoRoom
         there.Completed += (_, _) => _rolling = false;
         _views["f_ball"].BeginAnimation(Canvas.LeftProperty, there);
         Turning("f_ball").BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, far / 28.3 * 360, TimeSpan.FromSeconds(0.9)) { EasingFunction = Motion.EaseOut, AutoReverse = true, FillBehavior = FillBehavior.Stop });
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Ball);
     }
 
     private bool _rolling;
@@ -610,7 +610,7 @@ public sealed partial class RikoRoom
             _moved = true;
             _views[thing.Id].BeginAnimation(Canvas.LeftProperty, null);
             _views[thing.Id].BeginAnimation(Canvas.TopProperty, null);
-            RikoSounds.Play(RikoSound.Tick);
+            RikoSounds.Play(RikoSound.Cup);
         }
         Point at = p - _grip;
         _carriedAt = new Point(Math.Clamp(at.X, 0, RoomW - thing.W), thing.Zone == Zone.Ceiling ? 0 : Math.Clamp(at.Y, Math.Min(0, 4 - thing.H), RoomH - thing.H));
@@ -661,7 +661,7 @@ public sealed partial class RikoRoom
         if (Math.Abs(down) >= 1)
             view.BeginAnimation(Canvas.TopProperty, new DoubleAnimation(from.Y * U, place.Y * U, TimeSpan.FromSeconds(down > 6 ? 0.2 + Math.Sqrt(down) * 0.045 : 0.18))
             { EasingFunction = down > 6 ? new BounceEase { Bounces = 2, Bounciness = 4 } : Motion.EaseOut, FillBehavior = FillBehavior.Stop });
-        if (down > 6) RikoSounds.Play(RikoSound.Pop);
+        if (down > 1) RikoSounds.Play(RikoSound.Put);
     }
 
     // ------------------------------------------------------------------ the buttons under the room
@@ -673,7 +673,7 @@ public sealed partial class RikoRoom
         if (_plan.Put(id, thing.Home.X, thing.Home.Y) is not { } place) return false;
         _lastMoved = id;
         _picked = id;
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Put);
         Settled(id, new Point(place.X, thing.Zone is Zone.Floor or Zone.Small ? place.Y - 10 : place.Y));
         return true;
     }
@@ -699,7 +699,7 @@ public sealed partial class RikoRoom
         if (!_plan.PutAway(id)) return;
         _picked = null;
         if (_lastMoved == id) _lastMoved = null;
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Crumple);
         _save();
         Arrange();
         foreach (var (rider, was) in riders) Fall(rider, was);
@@ -711,7 +711,7 @@ public sealed partial class RikoRoom
     {
         if (_picked is not { } id) return;
         _plan.Move(id, front);
-        RikoSounds.Play(RikoSound.Tick);
+        RikoSounds.Play(RikoSound.Cup);
         _save();
         Arrange();
     }
@@ -719,7 +719,7 @@ public sealed partial class RikoRoom
     public void Paint(string id)
     {
         if (!_plan.Paint(id)) return;
-        RikoSounds.Play(RikoSound.Pop);
+        RikoSounds.Play(RikoSound.Page);
         _save();
         Arrange();
         Motion.FadeIn(RoomCatalog.Find(id)!.Zone switch { Zone.Wallpaper => _wall, Zone.Boards => _boards, Zone.Curtains => _curtains, _ => _views[RoomCatalog.Bowl] }, 0, 0.35);
@@ -730,7 +730,7 @@ public sealed partial class RikoRoom
     {
         _plan.StartAgain();
         _picked = _lastMoved = null;
-        RikoSounds.Play(RikoSound.HappyTrill);
+        RikoSounds.Play(RikoSound.Success);
         _save();
         Arrange();
         ShowFrame();

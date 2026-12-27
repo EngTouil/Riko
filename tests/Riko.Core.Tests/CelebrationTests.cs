@@ -74,7 +74,7 @@ public class CelebrationTests
         Assert.Equal((0, 0), (s.BirthMonth, s.BirthDay));      // there is no 31 April
         Assert.Equal(2, s.MoonShift);
         RikoSettings fresh = s.Reset();
-        Assert.Equal(("Mo hammed", true, 20), (fresh.UserName, fresh.Ramadan, fresh.Volume));
+        Assert.Equal(("Mo hammed", true, 50), (fresh.UserName, fresh.Ramadan, fresh.Volume));
     }
 
     [Fact]

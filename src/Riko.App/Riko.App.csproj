@@ -13,7 +13,7 @@
     <AssemblyName>Riko</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\icon\riko.ico</ApplicationIcon>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <!-- WPF needs the DPI setting in app.manifest; this WinForms hint about it does not apply. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Product>Riko</Product>
@@ -43,6 +43,8 @@
     <Resource Include="..\..\CHANGELOG.md" Link="Assets\CHANGELOG.md" />
     <Resource Include="..\..\assets\icon\riko.ico" Link="Assets\riko.ico" />
     <Resource Include="..\..\assets\sounds\riko_click.wav" Link="Assets\riko_click.wav" />
+    <!-- The small sounds. They are not in the source code on GitHub (see README): without them everything else works. -->
+    <Resource Include="..\..\assets\sfx\riko-sounds.bin" Condition="Exists('..\..\assets\sfx\riko-sounds.bin')" Link="Assets\riko-sounds.bin" />
   </ItemGroup>
 
   <!-- The records for the record player. They are not in the source code on GitHub (see README): without them everything else works. -->
