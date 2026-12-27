@@ -182,9 +182,10 @@ public partial class FocusView : UserControl
         DeepChoice.IsChecked == true ? FocusPreset.Deep : FocusPreset.Short;
 
     /// <summary>Called a few times a second while the page is open.</summary>
-    public void Update(FocusSession session, RoomMood riko, DateTime now)
+    public void Update(FocusSession session, RoomMood riko)
     {
-        TodayText.Text = _garden.TodayLine(now);
+        DateTime now = session.Time.Now;
+        TodayText.Text = _garden.TodayLine(DateTime.Now);
         ShowTask();
         int plants = _garden.Plants.Count;
         Desk.ShowShelf(plants > 0 ? _garden.Plants[^1] : null, plants > 1 ? _garden.Plants[^2] : null);

@@ -520,13 +520,12 @@ public partial class MainWindow : Window
     public void RefreshNow()
     {
         if (!IsVisible) return;
-        DateTime now = DateTime.Now;
         BirdWindow? bird = _bird();
         ShowMoodDot();
         Purse.Show(_wallet.Seeds);
         var riko = new RoomMood(bird?.IsAsleep == true, bird?.IsFocusing == true, bird?.IsDancing == true, bird?.IsNight == true);
-        if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(now));
-        else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko, now);   // only the page you see is refreshed
+        if (_page == MainPage.Home) HomePage.Refresh(riko, FocusLine(_focus.Time.Now));
+        else if (_page == MainPage.Focus) FocusPage.Update(_focus, riko);   // only the page you see is refreshed
         else if (_page == MainPage.Flock) FlockPage.Refresh(riko);
         else if (_page == MainPage.Games) GamesPage.Refresh(riko);
         else if (_page == MainPage.Shop) ShopPage.Refresh(riko);

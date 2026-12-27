@@ -42,6 +42,98 @@ public class FocusSessionTests
     }
 }
 
+public class WorkClockTests
+{
+    private TimeSpan _steady = TimeSpan.FromHours(5);
+    private readonly WorkClock _clock;
+    private readonly FocusSession _session = new();
+
+    public WorkClockTests() => _clock = new WorkClock(() => _steady);
+
+    /// <summary>The timer of the app: a tick every second. Returns what happened last.</summary>
+    private FocusEvent Work(double minutes)
+    {
+        for (int i = 0; i < minutes * 60; i++)
+        {
+            _steady += TimeSpan.FromSeconds(1);
+            _session.Slept(_clock.Tick(), _clock.Now);
+            if (_session.Update(_clock.Now) is not FocusEvent.None and var happened) return happened;
+        }
+        return FocusEvent.None;
+    }
+
+    /// <summary>The PC sleeps: no ticks. True if the focus was paused for it.</summary>
+    private bool Sleep(TimeSpan time)
+    {
+        _steady += time;
+        return _session.Slept(_clock.Tick(), _clock.Now);
+    }
+
+    [Fact]
+    public void Sleeping_PausesTheFocus_AndCountsNothing()
+    {
+        _session.Start(FocusPreset.Short, _clock.Now);
+        Work(1);
+        Assert.True(Sleep(TimeSpan.FromHours(3)));
+        Assert.True(_session.IsPaused);
+        Assert.Equal(FocusEvent.None, Work(60));                       // awake again, but you didn't press Resume
+        Assert.Equal(1, _session.Worked(_clock.Now).TotalMinutes, 2);
+
+        _session.Resume(_clock.Now);
+        Assert.Equal(FocusEvent.None, Work(23.9));
+        Assert.Equal(FocusEvent.FocusEnded, Work(0.2));                // 25 real minutes, not one less
+    }
+
+    [Fact]
+    public void TheTimeOnTheBoard_StandsStill_RightAfterSleeping()
+    {
+        _session.Start(FocusPreset.Short, _clock.Now);
+        Work(10);
+        _steady += TimeSpan.FromHours(8);                              // the window looks before the timer ticks
+        Assert.Equal(15, _session.Remaining(_clock.Now).TotalMinutes, 2);
+    }
+
+    [Fact]
+    public void ABreak_GoesOn_WhileThePcSleeps()
+    {
+        _session.Start(FocusPreset.Short, _clock.Now);
+        Assert.Equal(FocusEvent.FocusEnded, Work(26));
+        Assert.False(Sleep(TimeSpan.FromMinutes(20)));
+        Assert.Equal(FocusEvent.BreakEnded, Work(0.1));
+    }
+
+    [Fact]
+    public void AShortHang_IsNoSleep()
+    {
+        _session.Start(FocusPreset.Short, _clock.Now);
+        Assert.False(Sleep(TimeSpan.FromSeconds(20)));
+        Assert.Equal(20, _session.Worked(_clock.Now).TotalSeconds, 2);
+    }
+
+    [Fact]
+    public void AlreadyPaused_StaysAsItWas()
+    {
+        _session.Start(FocusPreset.Short, _clock.Now);
+        Work(5);
+        _session.Pause(_clock.Now);
+        Assert.False(Sleep(TimeSpan.FromHours(1)));
+        Assert.Equal(20, _session.Remaining(_clock.Now).TotalMinutes, 2);
+    }
+
+    /// <summary>The clock of the PC can't change it, because nobody asks it: also not in the app.</summary>
+    [Fact]
+    public void TheRealClock_OnlyGoesForward()
+    {
+        var clock = new WorkClock();
+        DateTime before = clock.Now;
+        Thread.Sleep(20);
+        Assert.Equal(TimeSpan.Zero, clock.Tick());
+        Assert.InRange((clock.Now - before).TotalMilliseconds, 15, 5000);
+        clock.Restart();
+        Assert.InRange((clock.Now - before).TotalMilliseconds, 15, 5000);
+    }
+}
+
 public class TodoTests
 {
     [Fact]

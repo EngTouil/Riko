@@ -13,6 +13,44 @@ public enum FocusPhase { Off, Focus, Break }
 public enum FocusEvent { None, FocusEnded, BreakEnded }
 
 /// <summary>
+/// The time you are really here, for the focus timer. It doesn't look at the clock of the PC, so changing that does nothing,
+/// and it stands still while the PC sleeps. Call <see cref="Tick"/> every second while the timer runs.
+/// </summary>
+public sealed class WorkClock
+{
+    /// <summary>No tick for longer than this: the PC was asleep.</summary>
+    public static readonly TimeSpan TooLong = TimeSpan.FromSeconds(30);
+
+    private readonly Func<TimeSpan> _steady;
+    private TimeSpan _last;
+    private DateTime _at = new(2000, 1, 1);      // any day will do: only the differences count
+
+    /// <param name="steady">Time since any moment, that only goes forward.</param>
+    public WorkClock(Func<TimeSpan> steady)
+    {
+        _steady = steady;
+        _last = steady();
+    }
+
+    public WorkClock() : this(() => System.Diagnostics.Stopwatch.GetElapsedTime(0)) { }
+
+    public DateTime Now => _steady() - _last is var gap && gap <= TooLong ? _at + gap : _at;
+
+    /// <summary>The timer starts: what was before doesn't count.</summary>
+    public void Restart() => _last = _steady();
+
+    /// <summary>Returns how long the PC slept since the last tick. Zero: it didn't.</summary>
+    public TimeSpan Tick()
+    {
+        TimeSpan now = _steady(), gap = now - _last;
+        _last = now;
+        if (gap > TooLong) return gap;
+        _at += gap;
+        return TimeSpan.Zero;
+    }
+}
+
+/// <summary>
 /// One focus round: focus for the preset's minutes, then a break, then off. Can be paused.
 /// Time is passed in, so it can be tested without waiting.
 /// </summary>
@@ -20,6 +58,9 @@ public sealed class FocusSession
 {
     private DateTime _phaseEndsAt;
     private TimeSpan _pausedRemaining;
+
+    /// <summary>The clock for every "now" below.</summary>
+    public WorkClock Time { get; } = new();
 
     public FocusPhase Phase { get; private set; } = FocusPhase.Off;
     public FocusPreset? Preset { get; private set; }
@@ -54,6 +95,19 @@ public sealed class FocusSession
         if (!IsPaused) return;
         _phaseEndsAt = now + _pausedRemaining;
         IsPaused = false;
+    }
+
+    /// <summary>The PC slept. A focus waits on pause until you say so (true); a break is a break, also asleep.</summary>
+    public bool Slept(TimeSpan time, DateTime now)
+    {
+        if (Phase == FocusPhase.Off || IsPaused || time <= TimeSpan.Zero) return false;
+        if (Phase == FocusPhase.Break)
+        {
+            _phaseEndsAt -= time;
+            return false;
+        }
+        Pause(now);
+        return true;
     }
 
     public TimeSpan Remaining(DateTime now)

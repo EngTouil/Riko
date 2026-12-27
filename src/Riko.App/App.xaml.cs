@@ -191,7 +191,7 @@ public partial class App : Application
         _tray.MenuRequested += () => TrayMenu.Open(new TrayActions
         {
             Mood = sleeping ? "Riko is asleep" : main.MoodWords,
-            Focus = main.FocusLine(DateTime.Now),
+            Focus = main.FocusLine(_focus.Time.Now),
             Paused = _focus.IsPaused,
             Sleeping = sleeping,
             Open = () => main.Open(),
@@ -357,7 +357,8 @@ public partial class App : Application
         _focusPausedForGame = false;
         _focusTask = task;
         _garden.Begin(preset, DateTime.Now, _rng, task);
-        _focus.Start(preset, DateTime.Now);
+        _focus.Time.Restart();
+        _focus.Start(preset, _focus.Time.Now);
         _bird?.NoticeMe();
         _bird?.StartFocus();
         _focusTimer.Start();
@@ -376,19 +377,19 @@ public partial class App : Application
 
     private void PauseFocus()
     {
-        _focus.Pause(DateTime.Now);
+        _focus.Pause(_focus.Time.Now);
         FocusChanged();
     }
 
     private void ResumeFocus()
     {
-        _focus.Resume(DateTime.Now);
+        _focus.Resume(_focus.Time.Now);
         FocusChanged();
     }
 
     private void StopFocus()
     {
-        WorkedOnTask(_garden.StopEarly(_focus.Worked(DateTime.Now), DateTime.Now));
+        WorkedOnTask(_garden.StopEarly(_focus.Worked(_focus.Time.Now), DateTime.Now));
         SaveGarden();
         _focus.Stop();
         _focusTimer.Stop();
@@ -398,7 +399,10 @@ public partial class App : Application
 
     private void OnFocusTick()
     {
-        FocusEvent happened = _focus.Update(DateTime.Now);
+        TimeSpan slept = _focus.Time.Tick();
+        if (_focus.Slept(slept, _focus.Time.Now))
+            _tray?.Notify("Your PC took a nap", "So I paused your focus. Open me and press Resume when you're ready.");
+        FocusEvent happened = _focus.Update(_focus.Time.Now);
         if (happened == FocusEvent.FocusEnded)
         {
             _bird?.EndFocus(completed: true);
@@ -419,7 +423,7 @@ public partial class App : Application
 
     private void FocusChanged()
     {
-        _tray?.SetFocusStatus(_focus.Status(DateTime.Now), _focus.Phase != FocusPhase.Off);
+        _tray?.SetFocusStatus(_focus.Status(_focus.Time.Now), _focus.Phase != FocusPhase.Off);
         _main?.RefreshNow();
     }
 
