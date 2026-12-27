@@ -25,6 +25,120 @@ public sealed class JsonStoreTests : IDisposable
         Assert.Single(new TodoStore(path).Load().Items);
     }
 
+    // ------------------------------------------------------------------ a copy of every day
+
+    private static readonly DateTime Today = new(2026, 12, 27, 9, 30, 0);
+
+    /// <summary>A to-do file with one task, and its copy of that day.</summary>
+    private TodoStore Day(DateTime day, string task)
+    {
+        var store = new TodoStore(File_("todo.json"));
+        var list = new TodoList();
+        list.Add(task);
+        store.Save(list);
+        store.KeepCopy(day);
+        return store;
+    }
+
+    private string[] CopiesNow => Directory.GetFiles(File_("copies")).Select(f => Path.GetFileName(f)!).Order().ToArray();
+
+    [Theory]
+    [InlineData("{ \"Items\": [ { \"Text\": \"hal")]      // cut off
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("\0\0\0\0\0\0\0\0")]                   // after a power cut
+    [InlineData("{ \"Items\": [ { \"Text\": \"x\", \"FocusMinutes\": \"many\" } ] }")]      // one wrong value
+    public void DamagedFile_GetsTheNewestCopy_AndIsKept(string damage)
+    {
+        Day(Today.AddDays(-2), "older");
+        Day(Today.AddDays(-1), "yesterday");
+        File.WriteAllText(File_("todo.json"), damage);
+
+        var store = new TodoStore(File_("todo.json"));
+        Assert.Equal("yesterday", Assert.Single(store.Load().Items).Text);
+        Assert.True(store.WasDamaged);
+        Assert.Equal(Today.AddDays(-1).Date, store.CopyFrom);
+        Assert.Equal(damage, File.ReadAllText(File_("todo.json.broken")));
+
+        // Good again, without a new save: the next start says nothing.
+        var next = new TodoStore(File_("todo.json"));
+        Assert.Equal("yesterday", Assert.Single(next.Load().Items).Text);
+        Assert.False(next.WasDamaged);
+    }
+
+    [Fact]
+    public void DamagedCopy_IsSkipped()
+    {
+        Day(Today.AddDays(-2), "older");
+        Day(Today.AddDays(-1), "yesterday");
+        File.WriteAllText(File_("todo.json"), "{");
+        File.WriteAllText(Path.Combine(File_("copies"), "todo.2026-12-26.json"), "{ also bad");
+        var store = new TodoStore(File_("todo.json"));
+        Assert.Equal("older", Assert.Single(store.Load().Items).Text);
+        Assert.Equal(Today.AddDays(-2).Date, store.CopyFrom);
+    }
+
+    [Fact]
+    public void WithoutACopy_ItStartsFresh_AndSaysSo()
+    {
+        File.WriteAllText(File_("todo.json"), "{");
+        var store = new TodoStore(File_("todo.json"));
+        Assert.Empty(store.Load().Items);
+        Assert.True(store.WasDamaged);
+        Assert.Null(store.CopyFrom);
+        Assert.Equal("{", File.ReadAllText(File_("todo.json.broken")));
+    }
+
+    [Fact]
+    public void Copies_OneADay_AndOnlyTheLastThree()
+    {
+        for (int d = 5; d >= 0; d--) Day(Today.AddDays(-d), "day " + d);
+        Day(Today, "later today");       // today has its copy already
+        Assert.Equal(new[] { "todo.2026-12-25.json", "todo.2026-12-26.json", "todo.2026-12-27.json" }, CopiesNow);
+        Assert.Contains("day 0", File.ReadAllText(Path.Combine(File_("copies"), "todo.2026-12-27.json")));
+    }
+
+    [Fact]
+    public void Copies_NeverOfADamagedFile_AndNotFromTheFuture()
+    {
+        TodoStore store = Day(new DateTime(2099, 1, 1), "wrong clock");
+        File.WriteAllText(store.Path, "{");
+        store.KeepCopy(Today);
+        Assert.Equal(new[] { "todo.2099-01-01.json" }, CopiesNow);
+        Day(Today, "right clock");
+        Assert.Equal(new[] { "todo.2026-12-27.json" }, CopiesNow);
+    }
+
+    [Fact]
+    public void EveryFileHasItsOwnCopies()
+    {
+        Day(Today, "a task");
+        var garden = new GardenStore(File_("garden.json"));
+        garden.Save(new GardenData());
+        garden.KeepCopy(Today);
+        File.WriteAllText(garden.Path, "{");
+        Assert.Empty(new GardenStore(garden.Path).Load().Plants);
+        Assert.False(File.Exists(File_("todo.json.broken")));
+    }
+
+    [Fact]
+    public void TheMessage_SaysWhatHappened()
+    {
+        Day(Today.AddDays(-1), "yesterday");
+        File.WriteAllText(File_("todo.json"), "{");
+        File.WriteAllText(File_("garden.json"), "{");
+        var todo = new TodoStore(File_("todo.json"));
+        var garden = new GardenStore(File_("garden.json"));
+        var games = new GamesStore(File_("games.json"));
+        todo.Load(); garden.Load(); games.Load();
+        string words = DamagedFiles.Words([("To-do list", todo), ("Plants", garden), ("Game scores", games)])!;
+        Assert.Contains("2 of my memory files", words);
+        Assert.Contains("To-do list: I put back my copy from 26 Dec 2026", words);
+        Assert.Contains("Plants: I had no copy yet", words);
+        Assert.DoesNotContain("Game scores", words);
+        Assert.Null(DamagedFiles.Words([("Game scores", games)]));      // a missing file is no damage
+    }
+
     [Fact]
     public void GoodFile_LeavesNoCopy()
     {

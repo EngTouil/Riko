@@ -79,6 +79,8 @@ public partial class App : Application
         _games = _gamesStore.Load();
         _wallet = _walletStore.Load();
         _flock = _flockStore.Load();
+        if (DamagedFiles.Words(Memories) is { } trouble) MessageBox.Show(trouble, "Riko", MessageBoxButton.OK, MessageBoxImage.Warning);
+        KeepCopies();
         FlockFriend friend = _flock.Ensure(_rng, DateTime.Now);      // everybody has a friend from the start
         friend.OpenUp(DateTime.Now, _rng);
         friend.Mood.CatchUp(DateTime.Now);
@@ -103,6 +105,7 @@ public partial class App : Application
             if (_wallet.Minute(Clock.Now) || _wallet.RanToday % 30 == 0) SaveWallet();
             TakePresents();
             LookForSurprises();
+            KeepCopies();
             SaveMood();
             SaveFlock();
         };
@@ -253,6 +256,22 @@ public partial class App : Application
     }
 
     // ------------------------------------------------------------------ backup
+
+    private (string What, IMemoryFile File)[] Memories =>
+    [
+        ("Settings", _store), ("To-do list", _todoStore), ("Plants and focus minutes", _gardenStore), ("Seeds and what you bought", _walletStore),
+        ("Riko's room, letters and treasures", _homeStore), ("Game scores", _gamesStore), ("Riko's mood and your friendship", _moodStore), ("Riko's friend", _flockStore),
+    ];
+
+    private DateTime _copiesFrom;
+
+    /// <summary>Once a day a copy of every memory file, for when one gets damaged.</summary>
+    private void KeepCopies()
+    {
+        if (_copiesFrom == DateTime.Today) return;
+        _copiesFrom = DateTime.Today;
+        foreach (var (_, file) in Memories) file.KeepCopy(_copiesFrom);
+    }
 
     private static string MemoryFolder => Path.GetDirectoryName(SettingsStore.DefaultPath)!;
     private bool _restored;     // the files were just replaced: don't write the old memories over them
