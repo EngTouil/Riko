@@ -78,6 +78,7 @@ public partial class App : Application
 
         _settings = _store.Load();
         _settings.Normalize();              // a brand new file too
+        DesktopSensors.ChosenScreen = _settings.Screen;
         Theme.Apply(_settings.DarkMode);
         _todo = _todoStore.Load();
         _mood = _moodStore.Load();
@@ -269,6 +270,7 @@ public partial class App : Application
         if (startupChanged && _settings.FirstRunDone) StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);
         RikoSounds.Apply(_settings.Effective());
         SpecialDay.Apply(_settings, _mood.FirstMet);
+        DesktopSensors.ChosenScreen = _settings.Screen;
         _bird?.ApplySettings(_settings.Effective());
         _main?.UseSurprises(_settings.Surprises);
         if (gamesChanged) GameGuard.ScanInBackground();

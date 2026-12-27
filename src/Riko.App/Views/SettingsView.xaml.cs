@@ -117,6 +117,7 @@ public partial class SettingsView : UserControl
                s => s.Wandering, (s, on) => s.Wandering = on);
         Choice(card, "Where he can go", "Your windows too, or only the taskbar", "On \"Taskbar only\" he never sits on your windows. The friend follows him.",
                new[] { ("Everywhere", false), ("Taskbar only", true) }, s => s.TaskbarOnly, (s, v) => s.TaskbarOnly = v);
+        ScreenChoice(card);
         Switch(card, "Hide in fullscreen", "When a window fills your screen", "Off: he also sits on top of your big windows and fullscreen videos. For the games he knows he always hides; add your own under PC games.",
                s => s.HideInFullscreen, (s, on) => s.HideInFullscreen = on);
         Switch(card, "Nap when you're away", "Falls asleep when you don't use the PC", "He only knows how long the mouse and keyboard were not used, never what you typed.",
@@ -620,6 +621,38 @@ public partial class SettingsView : UserControl
         }
         if (enabled is not null) _sync.Add(() => { pills.IsEnabled = enabled(_settings); });
         AddRow(card, Row(Label(title, line, help), pills), quiet, last);
+    }
+
+    /// <summary>Only there when you have more than one screen. It looks again each time you open the page.</summary>
+    private void ScreenChoice(StackPanel card)
+    {
+        var place = new StackPanel();
+        card.Children.Add(place);
+        (string Text, string Value)[] shown = [];
+        void Look()
+        {
+            var now = Screens.Choices(DesktopSensors.AllScreens());
+            if (now.SequenceEqual(shown)) return;
+            shown = now;
+            place.Children.Clear();
+            if (now.Length < 2) return;
+            var pills = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var (text, value) in now)
+            {
+                var pill = new RadioButton { Content = text, GroupName = "ChoiceScreen", Style = (Style)FindResource("Pill"), FontSize = 13, Margin = new Thickness(6, 0, 0, 0), Tag = value };
+                AutomationProperties.SetName(pill, "His screen: " + text);
+                pill.Checked += (_, _) => Change(s => s.Screen = value);
+                pills.Children.Add(pill);
+            }
+            AddRow(place, Row(Label("His screen", "Where Riko and his friend live", "If you unplug that screen, he waits on the main one. A fullscreen game or video hides him on every screen."), pills), quiet: false, last: false);
+        }
+        void Mark()
+        {
+            foreach (RadioButton pill in place.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<StackPanel>()).SelectMany(p => p.Children.OfType<RadioButton>()))
+                pill.IsChecked = (string)pill.Tag == (shown.Any(s => s.Value == _settings.Screen) ? _settings.Screen : "");
+        }
+        _sync.Add(() => { Look(); Mark(); });
+        IsVisibleChanged += (_, _) => { if (IsVisible) SyncAll(); };
     }
 
     private void Volume(StackPanel card, string title, Func<RikoSettings, int> get, Action<RikoSettings, int> set, Func<RikoSettings, bool> enabled,

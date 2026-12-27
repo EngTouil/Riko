@@ -139,6 +139,7 @@ public partial class BirdWindow : Window
     /// <summary>Called when the user saves the settings window.</summary>
     public void ApplySettings(RikoSettings settings)
     {
+        bool moved = settings.Screen != _settings.Screen;
         _settings = settings;
         _breaks.Interval = TimeSpan.FromMinutes(settings.BreakMinutes);
         if (!settings.BreakReminder) _breakDue = false;
@@ -152,7 +153,12 @@ public partial class BirdWindow : Window
         }
         _isNight = IsNightNow();
         if (_state != State.Perched || _quiet) return;
-        if (settings.TaskbarOnly && _perchWindow != 0) StartFlight(ChooseNewPerch());   // down from that window
+        if (moved)
+        {
+            PixelRect work = DesktopSensors.WorkArea();        // his new home: he flies over
+            StartFlight(PerchPlanner.OnTaskbar((work.Left + work.Right) / 2, work, EdgeMargin));
+        }
+        else if (settings.TaskbarOnly && _perchWindow != 0) StartFlight(ChooseNewPerch());   // down from that window
         else if (!_player.IsPlayingOnce) PlayRestingAnimation();
     }
 

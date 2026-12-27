@@ -82,13 +82,13 @@ public class GameRulesTests
     [Fact]
     public void ScreenCover_LooksNearEveryEdge()
     {
-        var points = ScreenCover.Points(1920, 1080).ToList();
+        var points = ScreenCover.Points(new PixelRect(0, 0, 1920, 1080)).ToList();
         // Windows Settings in the middle doesn't hide the fullscreen window behind it.
         Assert.Contains(points, p => p.X < 100 && p.Y < 100);
         Assert.Contains(points, p => p.X > 1820 && p.Y > 980);
         Assert.All(points, p => Assert.True(p.X is >= 0 and < 1920 && p.Y is >= 0 and < 1080));
-        Assert.True(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1088), 1920, 1080));
-        Assert.False(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1040), 1920, 1080));   // maximized: the taskbar shows
+        Assert.True(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1088), new PixelRect(0, 0, 1920, 1080)));
+        Assert.False(ScreenCover.Covers(new PixelRect(-8, -8, 1928, 1040), new PixelRect(0, 0, 1920, 1080)));   // maximized: the taskbar shows
     }
 
     [Fact]

@@ -38,17 +38,16 @@ public static class ScreenCover
     /// Points to look at: some close to every edge, so a fullscreen window is still seen when a smaller
     /// window (Windows Settings, a chat) is open on top of it.
     /// </summary>
-    public static IEnumerable<PixelPoint> Points(int width, int height)
+    public static IEnumerable<PixelPoint> Points(PixelRect screen)
     {
         double[] at = { 0.02, 0.26, 0.5, 0.74, 0.98 };
         foreach (double y in at)
             foreach (double x in at)
-                yield return new PixelPoint((int)(width * x), (int)(height * y));
+                yield return new PixelPoint(screen.Left + (int)(screen.Width * x), screen.Top + (int)(screen.Height * y));
     }
 
     /// <summary>The window covers the whole screen, taskbar included.</summary>
-    public static bool Covers(PixelRect window, int width, int height) =>
-        window.Left <= 0 && window.Top <= 0 && window.Right >= width && window.Bottom >= height;
+    public static bool Covers(PixelRect window, PixelRect screen) => Fills(window, screen);
 
     /// <summary>A maximized window that fills the screen next to a taskbar that is always there.</summary>
     public static bool Fills(PixelRect window, PixelRect workArea) =>

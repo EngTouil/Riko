@@ -26,6 +26,8 @@ public sealed class RikoSettings
     public bool? Lively { get; set; }
     /// <summary>Stays on the taskbar instead of visiting windows.</summary>
     public bool TaskbarOnly { get; set; }
+    /// <summary>The screen he lives on, by its name in Windows. Empty: the main one.</summary>
+    public string Screen { get; set; } = "";
     /// <summary>Hides while a window fills the screen: maximized, or a fullscreen app or video. (Games always hide it.)</summary>
     public bool HideInFullscreen { get; set; } = true;
     /// <summary>Falls asleep when the user is away from the PC.</summary>
@@ -136,6 +138,7 @@ public sealed class RikoSettings
         Lively = null;
         EndSound ??= Sounds;
         MyGames ??= "";
+        Screen = Screen is { Length: <= 32 } ? Screen : "";
         UserName = Hello.CleanName(UserName);
         if (BirthMonth is < 1 or > 12 || BirthDay < 1 || BirthDay > Birthdays.DaysIn(BirthMonth)) BirthMonth = BirthDay = 0;
         MoonShift = Math.Clamp(MoonShift, -Holidays.MaxShift, Holidays.MaxShift);

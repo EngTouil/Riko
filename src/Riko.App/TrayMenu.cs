@@ -86,7 +86,7 @@ public sealed class TrayMenu : Window
         nint self = new WindowInteropHelper(this).Handle;
         double scale = WindowTools.Dpi(self) / 96.0;
         int w = (int)(ActualWidth * scale), h = (int)(ActualHeight * scale);
-        PixelRect work = DesktopSensors.WorkArea();
+        PixelRect work = DesktopSensors.WorkAreaAt(_at);
         int x = Math.Clamp(_at.X - w / 2, work.Left + 4, Math.Max(work.Left + 4, work.Right - w - 4));
         int y = _at.Y - h - 6 >= work.Top ? _at.Y - h - 6 : _at.Y + 12;
         WindowTools.Move(self, x, Math.Clamp(y, work.Top + 4, Math.Max(work.Top + 4, work.Bottom - h - 4)));

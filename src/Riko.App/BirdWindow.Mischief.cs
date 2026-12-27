@@ -247,6 +247,8 @@ public partial class BirdWindow
     {
         PixelRect work = DesktopSensors.WorkArea();
         int edge = _rng.Next(2) == 0 ? -1 : 1;
+        if (DesktopSensors.HasNeighbour(edge)) edge = -edge;
+        if (DesktopSensors.HasNeighbour(edge)) return;      // a screen on both sides: nowhere to hide
         var trick = new Trick { Kind = MischiefKind.Peekaboo, Phase = TrickPhase.FlyIn, Edge = edge };
         PickPeekSpot(trick, work);
         BeginTrick(trick, trick.HiddenAt);

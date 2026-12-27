@@ -32,9 +32,62 @@ public static class DesktopSensors
         return TimeSpan.FromMilliseconds(millis);
     }
 
-    /// <summary>The primary screen minus the taskbar.</summary>
+    // ------------------------------------------------------------------ screens
+
+    /// <summary>The name of the screen you chose for Riko. Empty: the main one.</summary>
+    public static string ChosenScreen { get; set; } = "";
+
+    /// <summary>All screens that are on now.</summary>
+    public static IReadOnlyList<ScreenInfo> AllScreens()
+    {
+        var all = new List<ScreenInfo>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr _, ref RECT _, IntPtr _) =>
+        {
+            if (Screen(monitor) is { } screen) all.Add(screen);
+            return true;
+        }, IntPtr.Zero);
+        return all;
+    }
+
+    private static ScreenInfo? Screen(IntPtr monitor)
+    {
+        var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>(), szDevice = "" };
+        if (!GetMonitorInfo(monitor, ref info)) return null;
+        RECT b = info.rcMonitor, w = info.rcWork;
+        return new ScreenInfo(info.szDevice, new PixelRect(b.Left, b.Top, b.Right, b.Bottom), new PixelRect(w.Left, w.Top, w.Right, w.Bottom), (info.dwFlags & MONITORINFOF_PRIMARY) != 0);
+    }
+
+    private sealed record Found(string For, long At, ScreenInfo? Screen);
+    private static Found? _found;
+
+    /// <summary>The chosen screen, or null for the main one (also when the chosen one is unplugged). Asked every frame, so it looks 4 times a second.</summary>
+    private static ScreenInfo? Chosen()
+    {
+        if (ChosenScreen.Length == 0) return null;
+        long now = Environment.TickCount64;
+        if (_found is not { } found || found.For != ChosenScreen || now - found.At > 250)
+            _found = found = new Found(ChosenScreen, now, Screens.Pick(AllScreens(), ChosenScreen) is { IsMain: false } screen ? screen : null);
+        return found.Screen;
+    }
+
+    /// <summary>Riko's whole screen.</summary>
+    private static PixelRect ScreenBounds() => Chosen()?.Bounds ?? new PixelRect(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
+    /// <summary>Another screen behind this side (1: right, -1: left) of Riko's screen.</summary>
+    public static bool HasNeighbour(int side)
+    {
+        IReadOnlyList<ScreenInfo> all = AllScreens();
+        return all.Count > 1 && Screens.Pick(all, ChosenScreen) is { } here && Screens.HasNeighbour(all, here, side);
+    }
+
+    /// <summary>The screen at this point, minus the taskbar: for the menu, that opens where you click.</summary>
+    public static PixelRect WorkAreaAt(PixelPoint point) =>
+        Screen(MonitorFromPoint(new POINT { X = point.X, Y = point.Y }, MONITOR_DEFAULTTONEAREST))?.Work ?? WorkArea();
+
+    /// <summary>Riko's screen minus the taskbar.</summary>
     public static PixelRect WorkArea()
     {
+        if (Chosen() is { } chosen) return chosen.Work;
         var r = new RECT();
         if (SystemParametersInfo(SPI_GETWORKAREA, 0, ref r, 0))
             return new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
@@ -104,31 +157,30 @@ public static class DesktopSensors
         if (state == QUNS_BUSY) return true;
 
         // Borderless fullscreen (videos, many games) doesn't always set the state above.
-        int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
-        PixelRect work = WorkArea();
+        PixelRect screen = ScreenBounds(), work = WorkArea();
         IntPtr fg = GetForegroundWindow();
-        if (CoversScreen(fg, self, width, height, work)) return true;
+        if (CoversScreen(fg, self, screen, work)) return true;
 
         IntPtr last = IntPtr.Zero;
-        foreach (PixelPoint p in ScreenCover.Points(width, height))
+        foreach (PixelPoint p in ScreenCover.Points(screen))
         {
             IntPtr hit = WindowFromPoint(new POINT { X = p.X, Y = p.Y });
             IntPtr root = hit == IntPtr.Zero ? hit : GetAncestor(hit, GA_ROOT);
             if (root == last) continue;      // the same window as the point before
             last = root;
-            if (CoversScreen(root, self, width, height, work)) return true;
+            if (CoversScreen(root, self, screen, work)) return true;
         }
         return false;
     }
 
-    private static bool CoversScreen(IntPtr hWnd, IntPtr self, int width, int height, PixelRect work)
+    private static bool CoversScreen(IntPtr hWnd, IntPtr self, PixelRect screen, PixelRect work)
     {
         if (hWnd == IntPtr.Zero || hWnd == self || OwnWindows.Contains(hWnd)) return false;
         // Any window that covers the whole screen counts, including a maximized app when the
         // taskbar auto-hides: Riko steps aside (and comes back quietly).
         if (!GetWindowRect(hWnd, out var r)) return false;
         var window = new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
-        if (!ScreenCover.Covers(window, width, height) &&
+        if (!ScreenCover.Covers(window, screen) &&
             !(IsZoomed(hWnd) && ScreenCover.Fills(window, work))) return false;
         // Not the wallpaper, and not a see-through layer some tools put over everything.
         long ex = GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64();
