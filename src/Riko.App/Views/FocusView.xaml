@@ -54,7 +54,7 @@
                 <StackPanel x:Name="QuestionRow" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock x:Name="QuestionText" FontSize="14.5" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" MaxWidth="420" VerticalAlignment="Center" />
                     <Button x:Name="YesButton" Style="{StaticResource Primary}" Content="Yes!" Width="90" Margin="20,0,0,0" />
-                    <Button x:Name="NotYetButton" Style="{StaticResource SoftButton}" Content="Not yet" Width="100" Margin="10,0,0,0" />
+                    <Button x:Name="NotYetButton" Style="{StaticResource SoftButton}" Content="Not yet" Width="110" Margin="10,0,0,0" />
                 </StackPanel>
             </Grid>
             <Popup x:Name="TaskPopup" PlacementTarget="{Binding ElementName=TaskButton}" Placement="Custom" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">

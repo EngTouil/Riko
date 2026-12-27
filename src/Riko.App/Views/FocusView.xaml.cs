@@ -16,11 +16,14 @@ public partial class FocusView : UserControl
     public event Action? PauseRequested;
     public event Action? ResumeRequested;
     public event Action? StopRequested;
+    /// <summary>Go on with the focus that was cut off when Riko closed.</summary>
+    public event Action? ContinueRequested;
     /// <summary>"Did we finish it?" Yes.</summary>
     public event Action<TodoItem>? TaskFinished;
 
     private TodoList _todo = new();
     private GardenData _garden = new();
+    private Action _saveGarden = () => { };
     private Guid? _taskId;
     private bool _paused;
     private bool _running;
@@ -72,6 +75,7 @@ public partial class FocusView : UserControl
     {
         _todo = todo;
         _garden = garden;
+        _saveGarden = saveGarden;
         Garden.Attach(garden, saveGarden);
     }
 
@@ -150,6 +154,17 @@ public partial class FocusView : UserControl
 
     private void Answer(bool finished)
     {
+        if (_garden.AskAbout is null && _garden.Unfinished is not null)
+        {
+            if (finished) ContinueRequested?.Invoke();
+            else
+            {
+                _garden.Unfinished = null;       // the minutes you did are counted already
+                _saveGarden();
+                ShowTask();
+            }
+            return;
+        }
         TodoItem? item = _todo.Items.Find(i => i.Id == _garden.AskAbout);
         _garden.AskAbout = null;
         if (finished)
@@ -163,8 +178,12 @@ public partial class FocusView : UserControl
     private void ShowTask()
     {
         TodoItem? ask = _garden.AskAbout is { } id ? _todo.Items.Find(i => i.Id == id && !i.Done) : null;
-        bool asking = ask is not null;
-        if (asking) QuestionText.Text = $"Did we finish “{ask!.Text}”?";
+        UnfinishedFocus? cut = ask is null && !_running && _garden.CanContinue(DateTime.Now) ? _garden.Unfinished : null;
+        bool asking = ask is not null || cut is not null;
+        if (ask is not null) QuestionText.Text = $"Did we finish “{ask.Text}”?";
+        else if (cut is not null) QuestionText.Text = $"We stopped at {(int)cut.Worked.TotalMinutes} of {cut.Plant.Minutes} min. Go on?";
+        YesButton.Content = cut is null ? "Yes!" : "Go on";
+        NotYetButton.Content = cut is null ? "Not yet" : "No thanks";
         Show(QuestionRow, asking);
         Show(TaskRow, !asking && !_running);         // while it runs, the board says it
         Show(TodayText, !asking && !_running);

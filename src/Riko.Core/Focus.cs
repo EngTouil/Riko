@@ -69,10 +69,12 @@ public sealed class FocusSession
     /// <summary>Full length of the current phase (for the countdown ring).</summary>
     public TimeSpan PhaseLength { get; private set; }
 
-    public void Start(FocusPreset preset, DateTime now)
+    /// <param name="already">What you did of it before (Riko was closed in the middle).</param>
+    public void Start(FocusPreset preset, DateTime now, TimeSpan already = default)
     {
         Preset = preset;
         BeginPhase(FocusPhase.Focus, TimeSpan.FromMinutes(preset.FocusMinutes), now);
+        _phaseEndsAt -= already;
     }
 
     public void Stop()

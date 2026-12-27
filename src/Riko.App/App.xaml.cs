@@ -75,6 +75,7 @@ public partial class App : Application
             _home.Surprises.Last = default;
         }
         _garden = _gardenStore.Load();
+        RecoverFocus();
         _games = _gamesStore.Load();
         _wallet = _walletStore.Load();
         _flock = _flockStore.Load();
@@ -147,6 +148,7 @@ public partial class App : Application
         main.PauseFocusRequested += PauseFocus;
         main.ResumeFocusRequested += ResumeFocus;
         main.StopFocusRequested += StopFocus;
+        main.ContinueFocusRequested += ContinueFocus;
         main.SettingsChanged += ApplySettings;
         main.SettingTouched += () => _bird?.Nod();
         main.BackupRequested += SaveBackup;
@@ -209,11 +211,18 @@ public partial class App : Application
             Quit = () =>
             {
                 RikoSounds.Close();       // silent at once, also in the middle of his song
+                SaveOnTheWayOut();
                 main.AllowClose = true;   // the main window normally only hides when closed
                 Shutdown();
             },
         });
-        SessionEnding += (_, _) => main.AllowClose = true;   // Windows is logging off or shutting down
+        SessionEnding += (_, _) =>
+        {
+            SaveOnTheWayOut();            // Windows is logging off or shutting down, and doesn't wait long
+            main.AllowClose = true;
+        };
+        if (_garden.CanContinue(DateTime.Now) && _garden.Unfinished is { Preset: { } half } cut)
+            _tray.Notify("We were in the middle of a focus", $"{(int)cut.Worked.TotalMinutes} of {half.FocusMinutes} min are done and saved. Open me if you want to go on.");
 
         if (_settings.FirstRunDone)
             StartupRegistration.Apply(_settings.StartWithWindows, Environment.ProcessPath);   // keeps the path current
@@ -297,7 +306,8 @@ public partial class App : Application
         if (GameGuard.IsGameRunning) RikoSounds.Hush();
         if (GameGuard.IsGameRunning && _settings.CloseForGames)
         {
-            // Extra safe: not even in the list of running programs. Everything is saved on the way out.
+            // Extra safe: not even in the list of running programs.
+            SaveOnTheWayOut();
             if (_main is not null) _main.AllowClose = true;
             Shutdown();
             return;
@@ -356,6 +366,7 @@ public partial class App : Application
         RikoSounds.Play(RikoSound.Calm);
         _focusPausedForGame = false;
         _focusTask = task;
+        _keptAt = 0;
         _garden.Begin(preset, DateTime.Now, _rng, task);
         _focus.Time.Restart();
         _focus.Start(preset, _focus.Time.Now);
@@ -363,6 +374,43 @@ public partial class App : Application
         _bird?.StartFocus();
         _focusTimer.Start();
         FocusChanged();
+    }
+
+    /// <summary>Riko was closed in the middle of a focus: the minutes you worked count, today and for the task.</summary>
+    private void RecoverFocus()
+    {
+        if (_garden.Unfinished is not { } cut) return;
+        int minutes = _garden.Recover(DateTime.Now);
+        _focusTask = _todo.Items.Find(i => i.Id == cut.TaskId);
+        WorkedOnTask(minutes);
+        SaveGarden();
+    }
+
+    /// <summary>"Go on?" Yes: the rest of the same focus.</summary>
+    private void ContinueFocus()
+    {
+        if (_garden.Continue() is not { Preset: { } preset } cut) return;
+        RikoSounds.Play(RikoSound.Calm);
+        _focusPausedForGame = false;
+        _focusTask = _todo.Items.Find(i => i.Id == cut.TaskId);
+        _focus.Time.Restart();
+        _focus.Start(preset, _focus.Time.Now, cut.Worked);
+        KeepFocus();
+        _bird?.NoticeMe();
+        _bird?.StartFocus();
+        _focusTimer.Start();
+        FocusChanged();
+    }
+
+    private int _keptAt = -1;      // the minute of the focus that is already in the file
+
+    private void KeepFocus()
+    {
+        if (_focus.Phase != FocusPhase.Focus) return;
+        TimeSpan worked = _focus.Worked(_focus.Time.Now);
+        _keptAt = (int)worked.TotalMinutes;
+        _garden.Keep(worked, DateTime.Now);
+        SaveGarden();
     }
 
     private TodoItem? _focusTask;
@@ -406,13 +454,14 @@ public partial class App : Application
         if (happened == FocusEvent.FocusEnded)
         {
             _bird?.EndFocus(completed: true);
-            if (_garden.Finish(DateTime.Now) is { } plant) WorkedOnTask(plant.Minutes);
+            if (_garden.Finish(DateTime.Now) is { } plant) WorkedOnTask(plant.Minutes - _garden.CountedBefore);
             SaveGarden();
             _mood.FocusCompleted();
             SaveMood();
             RikoSounds.PlaySessionEnd();
             _tray?.Notify("You did it!", $"Time for a {_focus.Preset?.BreakMinutes ?? 5}-minute break. I'm stretching too!");
         }
+        else if (_focus.Phase == FocusPhase.Focus && (int)_focus.Worked(_focus.Time.Now).TotalMinutes != _keptAt) KeepFocus();
         else if (happened == FocusEvent.BreakEnded)
         {
             _focusTimer.Stop();
@@ -587,15 +636,20 @@ public partial class App : Application
 
     // ------------------------------------------------------------------ exit
 
+    /// <summary>What isn't written at every change. First of all when closing: the windows can take a moment.</summary>
+    private void SaveOnTheWayOut()
+    {
+        if (!_ownsMutex || _restored) return;
+        FlushSettings();
+        KeepFocus();            // a focus is running: next time you can go on
+        SaveMood();
+        SaveFlock();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
-        FlushSettings();
+        SaveOnTheWayOut();
         if (_main is not null) _main.AllowClose = true;
-        if (_ownsMutex && !_restored)
-        {
-            SaveMood();
-            SaveFlock();
-        }
         RikoSounds.Close();
         _tray?.Dispose();
         if (_singleInstance is not null)

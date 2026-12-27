@@ -66,6 +66,20 @@ public sealed class GardenPlant
     public string Story => Gift ? FormattableString.Invariant($"A gift from Riko, {PlantedAt:d MMM yyyy}") : FormattableString.Invariant($"Grew on {PlantedAt:d MMM yyyy} at {PlantedAt:HH:mm}, in {Minutes} minutes");
 }
 
+/// <summary>A focus that was still running when Riko closed.</summary>
+public sealed class UnfinishedFocus
+{
+    public GardenPlant Plant { get; set; } = new();
+    public Guid? TaskId { get; set; }
+    public double WorkedSeconds { get; set; }
+    /// <summary>These minutes are already in today's minutes and in the task.</summary>
+    public int Counted { get; set; }
+    public DateTime SavedAt { get; set; }
+
+    [JsonIgnore] public TimeSpan Worked => TimeSpan.FromSeconds(WorkedSeconds);
+    [JsonIgnore] public FocusPreset? Preset => Array.Find(FocusPreset.All, p => p.FocusMinutes == Plant.Minutes);
+}
+
 /// <summary>The plants from your focus sessions, the one in the pot, and how much you focused today.</summary>
 public sealed class GardenData
 {
@@ -77,6 +91,12 @@ public sealed class GardenData
     public DateTime Day { get; set; }
     public int MinutesToday { get; set; }
     public int SessionsToday { get; set; }
+    /// <summary>Written every minute while you focus, so nothing gets lost, whatever happens.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UnfinishedFocus? Unfinished { get; set; }
+
+    /// <summary>Of the focus now: the minutes that were counted before Riko was closed.</summary>
+    [JsonIgnore] public int CountedBefore { get; private set; }
 
     /// <summary>Growing right now.</summary>
     [JsonIgnore] public GardenPlant? Growing { get; private set; }
@@ -109,9 +129,53 @@ public sealed class GardenData
             Task = task?.Text,
             TaskId = task?.Id,
         };
+        CountedBefore = 0;
+        Potted();
+    }
+
+    private void Potted()
+    {
+        Unfinished = null;
         InPot = null;
         Sprout = false;
         AskAbout = null;
+    }
+
+    /// <summary>Remembers how far you are. Save the garden after it.</summary>
+    public void Keep(TimeSpan worked, DateTime now)
+    {
+        if (Growing is not { } plant) return;
+        Unfinished = new UnfinishedFocus { Plant = plant, TaskId = plant.TaskId, WorkedSeconds = Math.Max(0, worked.TotalSeconds), Counted = CountedBefore, SavedAt = now };
+    }
+
+    /// <summary>Riko starts. If a focus was cut off, its minutes count now. Returns the minutes that are new, for the task.</summary>
+    public int Recover(DateTime now)
+    {
+        if (Unfinished is not { } cut) return 0;
+        int all = (int)cut.Worked.TotalMinutes, more = Math.Max(0, all - cut.Counted);
+        if (all == 0)
+        {
+            Unfinished = null;
+            return 0;
+        }
+        cut.Counted = Math.Max(cut.Counted, all);
+        if (cut.SavedAt.Date == now.Date) Count(more, now);
+        Sprout = true;
+        return more;
+    }
+
+    /// <summary>Riko asks if you want to go on, for one day.</summary>
+    public bool CanContinue(DateTime now) => Growing is null && Unfinished is { } cut && (now - cut.SavedAt).Duration() < TimeSpan.FromDays(1);
+
+    /// <summary>You go on where you stopped, with the same plant.</summary>
+    public UnfinishedFocus? Continue()
+    {
+        if (Unfinished is not { } cut) return null;
+        Growing = cut.Plant;
+        Growing.TaskId = cut.TaskId;
+        CountedBefore = cut.Counted;
+        Potted();
+        return cut;
     }
 
     /// <summary>The whole session is done: the plant is grown. Null if nothing was growing.</summary>
@@ -119,10 +183,11 @@ public sealed class GardenData
     {
         if (Growing is not { } plant) return null;
         Growing = null;
-        if (now.Date > plant.PlantedAt.Date) plant.Kind = PlantKind.Moon;     // you worked past midnight: a surprise
+        Unfinished = null;
+        if (CountedBefore == 0 && now.Date > plant.PlantedAt.Date) plant.Kind = PlantKind.Moon;     // you worked past midnight: a surprise
         InPot = plant;
         AskAbout = plant.TaskId;
-        Count(plant.Minutes, now);
+        Count(plant.Minutes - CountedBefore, now);
         SessionsToday++;
         if (IsFull) Waiting.Add(plant);
         else Plants.Add(plant);
@@ -134,8 +199,9 @@ public sealed class GardenData
     {
         if (Growing is null) return 0;
         Growing = null;
-        int minutes = Math.Max(0, (int)worked.TotalMinutes);
-        Sprout = minutes > 0;
+        Unfinished = null;
+        int minutes = Math.Max(0, (int)worked.TotalMinutes - CountedBefore);
+        Sprout = worked >= TimeSpan.FromMinutes(1);
         Count(minutes, now);
         return minutes;
     }
@@ -194,6 +260,9 @@ public sealed class GardenStore : JsonStore<GardenData>
             list.RemoveAll(p => p is null || !Enum.IsDefined(p.Kind));
             foreach (GardenPlant p in list) p.Size = Math.Clamp(p.Size, 0, 2);
         }
+        if (data.Unfinished is { } cut && (cut.Plant is null || !Enum.IsDefined(cut.Plant.Kind) || cut.Preset is not { } preset ||
+                                           !(cut.WorkedSeconds >= 0 && cut.WorkedSeconds < preset.FocusMinutes * 60) || cut.Counted < 0 || cut.Counted > preset.FocusMinutes))
+            data.Unfinished = null;
         data.MinutesToday = Math.Max(0, data.MinutesToday);
         data.SessionsToday = Math.Max(0, data.SessionsToday);
     }

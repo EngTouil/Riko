@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public event Action? PauseFocusRequested;
     public event Action? ResumeFocusRequested;
     public event Action? StopFocusRequested;
+    public event Action? ContinueFocusRequested;
     public event Action<RikoSettings>? SettingsChanged;
     /// <summary>The tour is over. True: went through to the end.</summary>
     public event Action<bool>? TourDone;
@@ -133,6 +134,7 @@ public partial class MainWindow : Window
         FocusPage.PauseRequested += () => PauseFocusRequested?.Invoke();
         FocusPage.ResumeRequested += () => ResumeFocusRequested?.Invoke();
         FocusPage.StopRequested += () => StopFocusRequested?.Invoke();
+        FocusPage.ContinueRequested += () => ContinueFocusRequested?.Invoke();
 
         SettingsPage.SettingsChanged += s => SettingsChanged?.Invoke(s);
         SettingsPage.TourRequested += () => TourRequested?.Invoke();

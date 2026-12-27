@@ -125,3 +125,123 @@ public class GardenTests
         Assert.Equal(TimeSpan.FromMinutes(7), f.Worked(Noon.AddMinutes(32)));
     }
 }
+
+/// <summary>Riko closes (or the power goes) in the middle of a focus.</summary>
+public sealed class UnfinishedFocusTests : IDisposable
+{
+    private static readonly DateTime T0 = new(2026, 12, 27, 14, 0, 0);
+    private readonly string _path = Path.Combine(Path.GetTempPath(), "riko-garden-" + Guid.NewGuid() + ".json");
+    public void Dispose() => File.Delete(_path);
+
+    private static readonly TodoItem Homework = new() { Text = "TP6" };
+
+    /// <summary>A 90 minute focus, <paramref name="worked"/> long; then Riko closes and comes back.</summary>
+    private GardenData CloseAfter(double worked, DateTime? back = null, Action<GardenData>? before = null)
+    {
+        var garden = new GardenData();
+        before?.Invoke(garden);
+        garden.Begin(FocusPreset.Deep, T0, new Random(1), Homework);
+        garden.Keep(TimeSpan.FromMinutes(worked), T0.AddMinutes(worked));
+        new GardenStore(_path).Save(garden);
+        GardenData again = new GardenStore(_path).Load();
+        Minutes = again.Recover(back ?? T0.AddMinutes(worked + 5));
+        return again;
+    }
+
+    private int Minutes { get; set; }
+
+    [Fact]
+    public void TheMinutes_AreSaved_AndCountedOnce()
+    {
+        GardenData garden = CloseAfter(37.6);
+        Assert.Equal(37, Minutes);                                 // for the task
+        Assert.Equal("Today: 37 minutes", garden.TodayLine(T0.AddHours(1)));
+        new GardenStore(_path).Save(garden);
+        GardenData third = new GardenStore(_path).Load();
+        Assert.Equal(0, third.Recover(T0.AddHours(1)));            // started once more: not again
+        Assert.Equal(37, third.MinutesToday);
+    }
+
+    [Fact]
+    public void GoingOn_GivesTheSamePlant_AndOnlyTheRest()
+    {
+        GardenData garden = CloseAfter(40);
+        Assert.True(garden.CanContinue(T0.AddHours(2)));
+        PlantKind kind = garden.Unfinished!.Plant.Kind;
+        UnfinishedFocus cut = garden.Continue()!;
+        Assert.Equal(Homework.Id, cut.TaskId);
+
+        var session = new FocusSession();
+        session.Start(cut.Preset!, T0, cut.Worked);
+        Assert.Equal(50, session.Remaining(T0).TotalMinutes, 3);
+        Assert.Equal(FocusEvent.None, session.Update(T0.AddMinutes(49)));
+        Assert.Equal(FocusEvent.FocusEnded, session.Update(T0.AddMinutes(50)));
+
+        GardenPlant plant = garden.Finish(T0.AddHours(3))!;
+        Assert.Equal((kind, 90), (plant.Kind, plant.Minutes));
+        Assert.Equal(50, plant.Minutes - garden.CountedBefore);    // for the task
+        Assert.Equal("Today: 1 session, 90 minutes", garden.TodayLine(T0.AddHours(3)));
+        Assert.Null(garden.Unfinished);
+    }
+
+    [Fact]
+    public void ClosedTwice_StillCountsEveryMinuteOnce()
+    {
+        GardenData garden = CloseAfter(30);
+        garden.Continue();
+        garden.Keep(TimeSpan.FromMinutes(45), T0.AddHours(1));
+        new GardenStore(_path).Save(garden);
+        GardenData again = new GardenStore(_path).Load();
+        Assert.Equal(15, again.Recover(T0.AddHours(1)));
+        Assert.Equal(45, again.MinutesToday);
+        again.Continue();
+        Assert.Equal(5, again.StopEarly(TimeSpan.FromMinutes(50), T0.AddHours(2)));
+        Assert.Equal(50, again.MinutesToday);
+        Assert.Null(again.Unfinished);
+    }
+
+    [Fact]
+    public void TheNextDay_TheTaskGetsItsMinutes_ButTodayIsEmpty()
+    {
+        GardenData garden = CloseAfter(20, back: T0.AddDays(1).AddHours(-3));
+        Assert.Equal(20, Minutes);
+        Assert.Equal("No focus yet today", garden.TodayLine(T0.AddDays(1).AddHours(-3)));
+        Assert.True(garden.CanContinue(T0.AddDays(1).AddHours(-3)));
+        Assert.False(garden.CanContinue(T0.AddDays(2)));           // too long ago to ask
+        garden.Continue();
+        Assert.NotEqual(PlantKind.Moon, garden.Finish(T0.AddDays(1))!.Kind);      // that one is for working past midnight
+    }
+
+    [Fact]
+    public void LessThanAMinute_IsNothingToAskAbout()
+    {
+        GardenData garden = CloseAfter(0.7);
+        Assert.Equal(0, Minutes);
+        Assert.False(garden.CanContinue(T0.AddMinutes(5)));
+    }
+
+    [Fact]
+    public void ANewFocus_ForgetsTheOldOne()
+    {
+        GardenData garden = CloseAfter(37);
+        garden.Begin(FocusPreset.Short, T0.AddHours(1), new Random(2));
+        Assert.Null(garden.Unfinished);
+        Assert.Equal(0, garden.CountedBefore);
+        garden.Finish(T0.AddHours(2));
+        Assert.Equal(37 + 25, garden.MinutesToday);
+    }
+
+    [Theory]
+    [InlineData("{\"Plant\":null}")]
+    [InlineData("{\"Plant\":{\"Kind\":99,\"Minutes\":25}}")]
+    [InlineData("{\"Plant\":{\"Kind\":1,\"Minutes\":26}}")]
+    [InlineData("{\"Plant\":{\"Kind\":1,\"Minutes\":25},\"WorkedSeconds\":99999}")]
+    [InlineData("{\"Plant\":{\"Kind\":1,\"Minutes\":25},\"WorkedSeconds\":60,\"Counted\":-5}")]
+    public void ADamagedOne_IsDropped_AndThePlantsStay(string cut)
+    {
+        File.WriteAllText(_path, "{\"Plants\":[{\"Kind\":2,\"Minutes\":25}],\"Unfinished\":" + cut + "}");
+        GardenData garden = new GardenStore(_path).Load();
+        Assert.Null(garden.Unfinished);
+        Assert.Single(garden.Plants);
+    }
+}
