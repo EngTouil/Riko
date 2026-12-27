@@ -100,7 +100,7 @@ public partial class App : Application
             }
             friend.OpenUp(DateTime.Now, _rng);
             SpecialDay.Look();
-            if (_wallet.Minute(Clock.Now)) SaveWallet();
+            if (_wallet.Minute(Clock.Now) || _wallet.RanToday % 30 == 0) SaveWallet();
             TakePresents();
             LookForSurprises();
             SaveMood();

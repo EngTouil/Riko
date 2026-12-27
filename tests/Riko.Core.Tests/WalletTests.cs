@@ -19,6 +19,54 @@ public class WalletTests
     }
 
     [Fact]
+    public void Moving_the_clock_back_and_forth_gives_nothing()
+    {
+        var wallet = new WalletData();
+        DateTime today = new(2026, 12, 27, 10, 0, 0);
+        for (int flip = 0; flip < 10; flip++)
+            for (int i = 0; i < 130; i++) wallet.Minute(today.AddDays(flip % 2));
+        Assert.Equal(330, wallet.Seeds);                       // not even two whole days (before 1.8.1: 1300)
+        for (int i = 0; i < 100; i++) wallet.Minute(today.AddDays(1));
+        Assert.Equal(330, wallet.Seeds);                       // and when tomorrow really comes, it was used already
+        Assert.Equal(200, wallet.Today(today));
+        Assert.True(wallet.Minute(today.AddDays(2)));
+    }
+
+    /// <summary>An empty battery on the mainboard can make it 2099 for a moment. That must not stop the seeds for years.</summary>
+    [Fact]
+    public void A_wrong_year_heals_after_a_day_of_running()
+    {
+        var wallet = new WalletData();
+        wallet.Minute(new DateTime(2099, 1, 1));
+        DateTime now = new(2026, 12, 27);
+        for (int i = 0; i < 24 * 60; i++) wallet.Minute(now.AddMinutes(i));
+        Assert.InRange(wallet.Seeds, 200, 202);
+        for (int i = 0; i < 300; i++) wallet.Minute(now.AddDays(1).AddMinutes(i));
+        Assert.InRange(wallet.Seeds, 400, 402);
+        Assert.Equal(200, wallet.Today(now.AddDays(1)));
+    }
+
+    [Fact]
+    public void Honest_days_give_200_each_also_when_you_never_close_Riko()
+    {
+        var wallet = new WalletData();
+        DateTime start = new(2026, 12, 27, 18, 0, 0);
+        for (int i = 0; i < 6 * 60 + 3 * 24 * 60; i++) wallet.Minute(start.AddMinutes(i));
+        Assert.Equal(4 * 200, wallet.Seeds);
+    }
+
+    [Fact]
+    public void A_file_from_1_8_0_keeps_everything()
+    {
+        var wallet = System.Text.Json.JsonSerializer.Deserialize<WalletData>("""{"Seeds":5123,"Day":"2026-12-27T00:00:00","EarnedToday":150,"UsedCodes":["abc"],"Owned":["beanie"],"RikoWears":"beanie"}""")!;
+        wallet.Repair();
+        for (int i = 0; i < 100; i++) wallet.Minute(new DateTime(2026, 12, 27, 20, 0, 0));
+        Assert.Equal(5173, wallet.Seeds);
+        Assert.Equal("abc", Assert.Single(wallet.UsedCodes));
+        Assert.Contains("beanie", wallet.Owned);
+    }
+
+    [Fact]
     public void A_code_works_once()
     {
         string code = PromoCodes.Fingerprint("RIKO-TEST-TEST-TEST-TEST")!;

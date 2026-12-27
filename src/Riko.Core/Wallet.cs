@@ -9,8 +9,11 @@ public sealed class WalletData
     public const int PerDay = 200;
 
     public long Seeds { get; set; }
+    /// <summary>The newest day that gave seeds. It never goes back, so an older date on the clock of the PC gives nothing new.</summary>
     public DateTime Day { get; set; }
     public int EarnedToday { get; set; }
+    /// <summary>Minutes Riko was here since that day began. A whole day of them is a new day, whatever the clock says.</summary>
+    public int RanToday { get; set; }
     /// <summary>Fingerprints of the promo codes used on this PC.</summary>
     public List<string> UsedCodes { get; set; } = new();
     /// <summary>What you bought or got as a present (<see cref="ShopItem.Id"/>).</summary>
@@ -25,23 +28,25 @@ public sealed class WalletData
     /// <summary>Riko was here for one more minute: one seed, up to 200 a day.</summary>
     public bool Minute(DateTime now)
     {
-        if (Day.Date != now.Date)
+        if (now.Date > Day.Date || RanToday >= 24 * 60)
         {
             Day = now.Date;
-            EarnedToday = 0;
+            EarnedToday = RanToday = 0;
         }
+        RanToday++;
         if (EarnedToday >= PerDay) return false;
         EarnedToday++;
         Seeds++;
         return true;
     }
 
-    public int Today(DateTime now) => Day.Date == now.Date ? EarnedToday : 0;
+    public int Today(DateTime now) => now.Date > Day.Date ? 0 : EarnedToday;
 
     public void Repair()
     {
         Seeds = Math.Clamp(Seeds, 0, 1_000_000_000);
         EarnedToday = Math.Clamp(EarnedToday, 0, PerDay);
+        RanToday = Math.Clamp(RanToday, 0, 24 * 60);
         UsedCodes ??= new();
         UsedCodes.RemoveAll(code => code is null);
         Shop.Repair(this);
