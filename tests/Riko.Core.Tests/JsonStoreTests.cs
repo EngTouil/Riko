@@ -139,6 +139,19 @@ public sealed class JsonStoreTests : IDisposable
         Assert.Null(DamagedFiles.Words([("Game scores", games)]));      // a missing file is no damage
     }
 
+    /// <summary>After "Restore", the app still runs for a moment with the old memories.</summary>
+    [Fact]
+    public void AClosedFile_IsNotWrittenAnymore()
+    {
+        TodoStore store = Day(Today.AddDays(-1), "old");
+        File.WriteAllText(store.Path, "{ \"Items\": [ { \"Text\": \"restored\" } ] }");
+        store.Close();
+        store.Save(new TodoList());
+        store.KeepCopy(Today);
+        Assert.Equal("restored", Assert.Single(new TodoStore(store.Path).Load().Items).Text);
+        Assert.Single(CopiesNow);
+    }
+
     [Fact]
     public void GoodFile_LeavesNoCopy()
     {

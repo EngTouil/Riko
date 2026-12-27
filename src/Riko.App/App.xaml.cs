@@ -310,6 +310,7 @@ public partial class App : Application
         }
         _saveTimer?.Stop();
         _restored = true;
+        foreach (var (_, file) in Memories) file.Close();       // nothing writes the old memories over it, not even the minute timer
         if (_main is not null) _main.AllowClose = true;
         Shutdown();
     }
