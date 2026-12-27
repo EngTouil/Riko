@@ -15,6 +15,7 @@ public partial class App : Application
 {
     private Mutex? _singleInstance;
     private bool _ownsMutex;
+    private Doorbell? _doorbell;
     private TrayIcon? _tray;
     private BirdWindow? _bird;
     private MainWindow? _main;
@@ -66,9 +67,11 @@ public partial class App : Application
         }
         if (!_ownsMutex)
         {
-            // Don't vanish silently: say why nothing new appeared.
-            MessageBox.Show("Riko is already running.\n\nQuit it first (right-click Riko's icon near the clock → Quit), then start Riko again.",
-                            "Riko", MessageBoxButton.OK, MessageBoxImage.Information);
+            // He is here already: he opens his window for you.
+            WindowTools.LetOthersComeForward();
+            if (!Doorbell.Ring(TimeSpan.FromSeconds(5), () => EventWaitHandle.TryOpenExisting(Doorbell.Name, out EventWaitHandle? bell) ? bell : null))
+                MessageBox.Show("Riko is already running.\n\nQuit it first (right-click Riko's icon near the clock → Quit), then start Riko again.",      // an older Riko
+                                "Riko", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -231,6 +234,7 @@ public partial class App : Application
                 Shutdown();
             },
         });
+        _doorbell = new Doorbell(new EventWaitHandle(false, EventResetMode.AutoReset, Doorbell.Name), () => Dispatcher.BeginInvoke(() => { if (!main.AllowClose) main.Open(); }));
         SessionEnding += (_, _) =>
         {
             SaveOnTheWayOut();            // Windows is logging off or shutting down, and doesn't wait long
@@ -723,6 +727,7 @@ public partial class App : Application
         SaveOnTheWayOut();
         if (_main is not null) _main.AllowClose = true;
         RikoSounds.Close();
+        _doorbell?.Dispose();
         _tray?.Dispose();
         if (_singleInstance is not null)
         {

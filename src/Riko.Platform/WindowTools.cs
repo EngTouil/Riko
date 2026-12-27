@@ -31,6 +31,9 @@ public static class WindowTools
     public static void StepBack(IntPtr self) =>
         SetWindowPos(self, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
+    /// <summary>You started a program that isn't needed: another one may bring its window to the front instead.</summary>
+    public static void LetOthersComeForward() => AllowSetForegroundWindow(-1);
+
     /// <summary>The window's DPI (96 = 100% scaling).</summary>
     public static int Dpi(IntPtr self)
     {
