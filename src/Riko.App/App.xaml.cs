@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Riko.Core;
@@ -43,6 +44,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        _startedWith = e.Args;
+        DispatcherUnhandledException += (_, x) => { x.Handled = true; Crashed(x.Exception, onUiThread: true); };
+        AppDomain.CurrentDomain.UnhandledException += (_, x) => { if (x.ExceptionObject is Exception error) Crashed(error, onUiThread: false); };
+        TaskScheduler.UnobservedTaskException += (_, x) => { x.SetObserved(); NoteDown(x.Exception); };      // something small in the background: Riko goes on
 
         if (e.Args is ["--speed-test", var report])
         {
@@ -53,6 +58,12 @@ public partial class App : Application
 
         // Only one Riko at a time.
         _singleInstance = new Mutex(initiallyOwned: true, "Riko.DesktopPet.SingleInstance", out _ownsMutex);
+        if (!_ownsMutex && !CrashRule.ComesBack(e.Args))
+        {
+            // Back after a crash: the crashed one is still closing.
+            try { _ownsMutex = _singleInstance.WaitOne(TimeSpan.FromSeconds(10)); }
+            catch (AbandonedMutexException) { _ownsMutex = true; }
+        }
         if (!_ownsMutex)
         {
             // Don't vanish silently: say why nothing new appeared.
@@ -79,6 +90,7 @@ public partial class App : Application
         _games = _gamesStore.Load();
         _wallet = _walletStore.Load();
         _flock = _flockStore.Load();
+        _loaded = true;
         if (DamagedFiles.Words(Memories) is { } trouble) MessageBox.Show(trouble, "Riko", MessageBoxButton.OK, MessageBoxImage.Warning);
         KeepCopies();
         FlockFriend friend = _flock.Ensure(_rng, DateTime.Now);      // everybody has a friend from the start
@@ -224,7 +236,9 @@ public partial class App : Application
             SaveOnTheWayOut();            // Windows is logging off or shutting down, and doesn't wait long
             main.AllowClose = true;
         };
-        if (_garden.CanContinue(DateTime.Now) && _garden.Unfinished is { Preset: { } half } cut)
+        if (!CrashRule.ComesBack(e.Args))
+            _tray.Notify("Oops, I fell off my branch", "Something went wrong, but I'm back and your things are saved. A small note about it stays on this PC.");
+        else if (_garden.CanContinue(DateTime.Now) && _garden.Unfinished is { Preset: { } half } cut)
             _tray.Notify("We were in the middle of a focus", $"{(int)cut.Worked.TotalMinutes} of {half.FocusMinutes} min are done and saved. Open me if you want to go on.");
 
         if (_settings.FirstRunDone)
@@ -274,6 +288,7 @@ public partial class App : Application
     }
 
     private static string MemoryFolder => Path.GetDirectoryName(SettingsStore.DefaultPath)!;
+    private bool _loaded;       // before that there is nothing to save: an empty memory must never replace yours
     private bool _restored;     // the files were just replaced: don't write the old memories over them
 
     private void SaveBackup(string path)
@@ -654,12 +669,49 @@ public partial class App : Application
         }
     }
 
+    // ------------------------------------------------------------------ a crash
+
+    private string[] _startedWith = [];
+    private int _crashed;
+
+    private static string CrashFile => CrashLog.PathIn(MemoryFolder);
+
+    private static void NoteDown(Exception error) =>
+        CrashLog.Add(CrashFile, CrashLog.Note(error, typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?", Environment.OSVersion.Version.ToString(), DateTime.Now));
+
+    /// <summary>A small note, save what can be saved, and Riko comes back. Only once: see <see cref="CrashRule"/>.</summary>
+    private void Crashed(Exception error, bool onUiThread)
+    {
+        if (Interlocked.Exchange(ref _crashed, 1) != 0) return;
+        NoteDown(error);
+        bool back = CrashRule.ComesBack(_startedWith);
+        if (onUiThread)      // on another thread the memories can be in use right now
+        {
+            Quietly(SaveOnTheWayOut);
+            Quietly(RikoSounds.Close);
+            Quietly(() => _tray?.Dispose());
+            Quietly(() => { if (_ownsMutex) _singleInstance?.ReleaseMutex(); });
+        }
+        if (back && Environment.ProcessPath is { } self)
+            Quietly(() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(self, CrashRule.AfterCrash) { UseShellExecute = false }));
+        else
+            MessageBox.Show($"Oops, something went wrong again, so I stay closed for now. You can start me again whenever you like.\n\nA small note about it is in:\n{CrashFile}\n\nIt stays on this PC, without your tasks or your name.",
+                            "Riko", MessageBoxButton.OK, MessageBoxImage.Warning);
+        System.Diagnostics.Process.GetCurrentProcess().Kill();      // right away: nothing half broken goes on
+
+        static void Quietly(Action what)
+        {
+            try { what(); }
+            catch (Exception) { }
+        }
+    }
+
     // ------------------------------------------------------------------ exit
 
     /// <summary>What isn't written at every change. First of all when closing: the windows can take a moment.</summary>
     private void SaveOnTheWayOut()
     {
-        if (!_ownsMutex || _restored) return;
+        if (!_ownsMutex || !_loaded || _restored) return;
         FlushSettings();
         KeepFocus();            // a focus is running: next time you can go on
         SaveMood();
