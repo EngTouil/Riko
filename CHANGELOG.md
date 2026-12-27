@@ -2,6 +2,16 @@
 
 All of Riko was built in December 2026, one small, tested step at a time.
 
+## 1.8.1: A safer Riko
+- Your focus minutes are never lost: if Riko closes in the middle, they are saved, and he asks if you want to go on
+- When your PC sleeps, the focus waits on pause. Changing the clock of your PC does nothing to it, and gives no extra seeds
+- If something goes wrong, Riko comes back by himself, once. A small note about it stays on your PC, without your tasks or your name
+- Riko keeps a copy of his memories from the last three days. If a file gets damaged, he tells you and puts the newest copy back
+- He tells you when he can't save, for example because the disk is full
+- Two screens or more? Choose where he lives in Settings, under Riko
+- Starting Riko a second time opens his window
+- With the keyboard you now see where you are, the space bar checks a task, and screen readers know every button
+
 ## 1.8.0: Little sounds
 - All new sounds, soft ones of wood, paper and small bells. The old 8-bit beeps are gone
 - Riko chirps like a real little cockatiel, and his friend has her own, higher voice
